@@ -544,69 +544,35 @@ input[type=checkbox] {
 
 .scene-partition {
 	anchor-scope: --scene-viewport;
+	background-color: var(--theme-mantle);
 
 	> .heaps-scene {
 		anchor-name: --scene-viewport;
 	}
-}
 
-.prefab-partition {
-	position: relative;
-	display: flex;
-	flex: 1;
-	min-height: 0;
-	overflow: hidden;
-	background-color: var(--theme-crust);
-
-	.tree-column {
-		display: flex;
-		flex-direction: column;
-		gap: 3px;
-	}
-
-	.scene-tree-panel {
-		position: relative;
-		display: flex;
-	}
-
-	.scene-tree-panel, .render-props-edition {
-		flex: 2;
-		min-height: 0;
-	}
-
-	.hide-scenetree {
-		min-height: 0;
-	}
-
-	.header-actions {
-		position: absolute;
-		top: 0;
-		right: 0;
-		height: 28px;
-		box-sizing: border-box;
-		background: none;
-	}
-
-	&.reduced-columns {
-		.scene-tree-panel > .header-actions {
-			right: 52px;
-		}
-
-		.tree-column {
-			min-width: 322px;
-			max-width: 1402px;
-		}
-
-		.props-column {
-			flex: 3;
-			width: auto !important;
-			min-height: 0;
+	.props-column {
+		.hide-toolbar {
+			padding-bottom: 4px;
 		}
 	}
 }
 
 .tree-column {
 	max-width: 1002px;
+}
+
+/* The split container sizes the panes */
+hide-split-container > .tree-column {
+	position: relative;
+	max-width: none;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+
+	.hide-scenetree {
+		max-width: none;
+		min-height: 0;
+	}
 }
 
 .splitter {
@@ -714,14 +680,12 @@ input[type=checkbox] {
 
 .hide-scenetree {
 	flex: 1;
-	background-color : #111;
-	border : 1px solid #444;
 	max-width: 1000px;
 	overflow-y: auto;
 	min-height : 350px;
 	box-sizing: border-box;
-	margin-bottom: 1px;
-	border-radius: 3px;
+	border-radius: var(--theme-border-radius);
+	background-color: var(--theme-surface-0);
 }
 
 .hide-scenetree {
@@ -835,6 +799,13 @@ input[type=checkbox] {
 	min-width : 16px !important;
 	height : 16px !important;
 	font-size: 12px !important;
+}
+
+.scene-partition .show-cols-btn {
+	position: absolute;
+	top: 0;
+	margin-top: 2px;
+	right: 0px;
 }
 
 .hide-toolbar {
@@ -1314,8 +1285,14 @@ input[type=checkbox] {
 .props-column {
 	display: flex;
 	flex-direction: column;
-	min-width: 320px;
-	width: 320px;
+	height : 100%;
+	background-color: #111;
+	min-height: 0;
+
+	.hide-toolbar {
+		width: 100%;
+		vertical-align: middle;
+	}
 }
 
 .hide-properties {

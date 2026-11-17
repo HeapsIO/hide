@@ -177,7 +177,9 @@ class Prefab extends hide.view.FileView {
 	var layerToolbar : hide.comp.Toolbar;
 	var layerButtons : Map<PrefabElement, hide.comp.Toolbar.ToolToggle>;
 
-	var resizablePanel : hide.comp.ResizablePanel;
+	var partition : js.html.Element;
+	var treeColumn : js.html.Element;
+	var propsSplit : js.html.Element;
 
 	// autoSync
 	var autoSync : Bool;
@@ -298,78 +300,119 @@ class Prefab extends hide.view.FileView {
 			currentSign = ide.makeSignature(content);
 		}
 
-		element.empty();
-		hide.html.Html.build(element[0],
+		element.html('
 			<div class="flex vertical">
 				<div id="prefab-toolbar"></div>
 
-				<div class="scene-partition prefab-partition">
-					<div id="heaps-scene" class="heaps-scene"></div>
-					<div id="tree-column" class="tree-column">
-						<div class="scene-tree-panel">
-							<hide-tab-container fixed>
-								<hide-panel label="Scene" icon={HideRes.icon.list.entry.path}>
-									<div id="scene-tree" class="hide-scenetree"></div>
-								</hide-panel>
-							</hide-tab-container>
-							<hide-toolbar class="small header-actions">
-								<hide-button class="collapse-btn" title="Collapse all" onclick={() -> sceneEditor.collapseTree()}><div class="ico ico-reply-all"></div></hide-button>
-							</hide-toolbar>
+				<hide-split-container class="scene-partition" style="flex: 1; min-height: 0;">
+					<div class="heaps-scene">
+						<div
+							class="button show-cols-btn close-btn"
+							title="Show Tree & Props (${config.get("key.sceneeditor.toggleLayout")})"
+						>
+							<div class="icon ico ico-chevron-left"></div>
 						</div>
-						<hide-tab-container fixed class="render-props-edition">
-							<hide-panel label="Render props" icon={HideRes.icon.world.entry.path}>
-								<div id="render-props-tree" class="hide-scenetree"></div>
-							</hide-panel>
-						</hide-tab-container>
-						<hide-toolbar class="small header-actions">
-							<hide-button class="combine-btn" title="Toggle columns layout" onclick={() -> setCombine(!isCombined())}><div class="combine-icon ico"></div></hide-button>
-							<hide-button class="hide-cols-btn" title={'Hide Tree & Props (${config.get("key.sceneeditor.toggleLayout")})'} onclick={() -> hideColumns()}><div class="ico ico-chevron-right"></div></hide-button>
-						</hide-toolbar>
+					</div>
+					<div class="tree-column" anchor="next" size="${ide.globalState.get("sceneEditor.treeWidth", 300)}">
+						<div class="flex vertical">
+							<div class="hide-toolbar">
+								<div class="toolbar-label">
+									<div class="icon ico ico-sitemap"></div>
+									Scene
+								</div>
+								<div class="button collapse-btn" title="Collapse all">
+									<div class="icon ico ico-reply-all"></div>
+								</div>
+
+								<div class="button combine-btn layout-btn" title="Toggle columns layout">
+									<div class="icon ico ico-compress"></div>
+								</div>
+								<div class="button separate-btn layout-btn" title="Toggle columns layout">
+									<div class="icon ico ico-expand"></div>
+								</div>
+
+								<div
+									class="button hide-cols-btn close-btn"
+									title="Hide Tree & Props (${config.get("key.sceneeditor.toggleLayout")})"
+								>
+									<div class="icon ico ico-chevron-right"></div>
+								</div>
+							</div>
+							<div class="hide-scenetree"></div>
+
+							<div class="render-props-edition">
+								<div class="hide-toolbar">
+									<div class="toolbar-label">
+										<div class="icon ico ico-sun-o"></div>
+										Render props
+									</div>
+								</div>
+								<div class="hide-scenetree"></div>
+							</div>
+						</div>
 					</div>
 
-					<div id="props-column" class="props-column">
-						<hide-tab-container fixed>
-							<hide-panel label="Properties" icon={HideRes.icon.settings.entry.path}>
-								<div id="props-scroll" class="hide-scroll"></div>
-							</hide-panel>
-						</hide-tab-container>
-					</div>
-
-					<hide-toolbar class="small header-actions show-cols-btn">
-						<hide-button title={'Show Tree & Props (${config.get("key.sceneeditor.toggleLayout")})'} onclick={() -> showColumns()}><div class="ico ico-chevron-left"></div></hide-button>
-					</hide-toolbar>
-				</div>
+					<hide-split-container
+						class="props-split"
+						direction="vertical"
+						anchor="next"
+						size="${ide.globalState.get("sceneEditor.propsWidth", 320)}"
+						style="--min-panel-size: 320px"
+					>
+						<div class="props-column">
+							<div class="hide-toolbar">
+								<div class="toolbar-label">
+									<div class="icon ico ico-sitemap"></div>
+									Properties
+								</div>
+							</div>
+								<div class="hide-scroll"></div>
+						</div>
+					</hide-split-container>
+				</hide-split-container>
 			</div>
-		);
+		');
 
 		layerToolbar = new hide.comp.Toolbar(null,element.find(".layer-buttons"));
 		currentVersion = undo.currentID;
 
 		createEditor();
-		sceneTree.append(sceneEditor.sceneTree.element[0]);
-		renderPropsTree.append(sceneEditor.renderPropsTree.element[0]);
-		propsScroll.append(properties.element[0]);
-		heapsScene.append(scene.element[0]);
+		element.find(".hide-scenetree").first().append(sceneEditor.sceneTree.element);
+		element.find(".render-props-edition").find('.hide-scenetree').append(sceneEditor.renderPropsTree.element);
+		element.find(".hide-scroll").first().append(properties.element);
+		element.find(".heaps-scene").first().prepend(scene.element);
 
-		resizablePanel = new hide.comp.ResizablePanel(Horizontal, new Element(treeColumn));
-		resizablePanel.displayState.setParent(globalState, "treeColumn");
-		resizablePanel.onResize = () -> @:privateAccess if( scene.window != null) scene.window.checkResize();
+		var root = element.get(0);
+		partition = root.querySelector(".scene-partition");
+		treeColumn = root.querySelector(".tree-column");
+		propsSplit = root.querySelector(".props-split");
 
-		var resizablePanel2 = new hide.comp.ResizablePanel(Horizontal, new Element(propsColumn));
-		resizablePanel2.displayState.setParent(globalState, "propsColunm");
-		resizablePanel2.onResize = () -> @:privateAccess if( scene.window != null) scene.window.checkResize();
-
+		partition.addEventListener("split-resize", (_) -> {
+			if( treeColumn.parentElement == partition )
+				ide.globalState.set("sceneEditor.treeWidth", treeColumn.offsetWidth);
+			ide.globalState.set("sceneEditor.propsWidth", propsSplit.offsetWidth);
+		});
+		propsSplit.addEventListener("split-resize", (_) -> ide.globalState.set("sceneEditor.treeHeight", treeColumn.offsetHeight));
 
 		sceneEditor.sceneTree.element.addClass("small");
 		sceneEditor.renderPropsTree.element.addClass("small");
 
 		refreshColLayout();
+		element.find(".combine-btn").first().click((_) -> setCombine(true));
+		element.find(".separate-btn").first().click((_) -> setCombine(false));
+
+		element.find(".show-cols-btn").first().click(showColumns);
+		element.find(".hide-cols-btn").first().click(hideColumns);
+
+		element.find(".collapse-btn").click(function(e) {
+			sceneEditor.collapseTree();
+		});
 
 		var rpEditionvisible = Ide.inst.currentConfig.get("sceneeditor.renderprops.edit", false);
 		setRenderPropsEditionVisibility(rpEditionvisible);
 
 		keys.register("sceneeditor.toggleLayout", () -> {
-			if( element.find(".tree-column").first().css('display') == 'none' )
+			if( propsSplit.hidden )
 				showColumns();
 			else
 				hideColumns();
@@ -388,13 +431,12 @@ class Prefab extends hide.view.FileView {
 	}
 
 	function refreshColLayout() {
-		setCombine(isCombined());
+		setCombine(ide.globalState.get("sceneEditor.colsCombined", false));
 
 		if( ide.globalState.get("sceneEditor.colsVisible", true) )
 			showColumns();
 		else
 			hideColumns();
-		if (resizablePanel != null) resizablePanel.setSize();
 	}
 
 	override function onActivate() {
@@ -429,40 +471,37 @@ class Prefab extends hide.view.FileView {
 	}
 
 	public function hideColumns(?_ : Dynamic) {
-		element.find(".tree-column").first().hide();
-		element.find(".props-column").first().hide();
-		element.find(".splitter").first().hide();
-		element.find(".show-cols-btn").first().show();
-		ide.globalState.set("sceneEditor.colsVisible", false);
-		@:privateAccess if( scene.window != null) scene.window.checkResize();
+		setColumnsVisible(false);
 	}
 
 	public function showColumns(?_ : Dynamic) {
-		element.find(".tree-column").first().show();
-		element.find(".props-column").first().show();
-		element.find(".splitter").first().show();
-		element.find(".show-cols-btn").first().hide();
-		ide.globalState.set("sceneEditor.colsVisible", true);
+		setColumnsVisible(true);
+	}
+
+	function setColumnsVisible(visible : Bool) {
+		treeColumn.hidden = !visible;
+		propsSplit.hidden = !visible;
+		element.get(0).querySelector(".show-cols-btn").style.display = visible ? "none" : "";
+		ide.globalState.set("sceneEditor.colsVisible", visible);
 		@:privateAccess if( scene.window != null) scene.window.checkResize();
 	}
 
-	function isCombined() : Bool {
-		return ide.globalState.get("sceneEditor.colsCombined", false);
-	}
-
+	/**
+		Moves the tree above the properties (`val`) or back to its own column. The properties column keeps its width.
+	**/
 	function setCombine(val) {
-		var fullscene = element.find(".scene-partition").first();
-		var props = element.find(".props-column").first();
-		fullscene.toggleClass("reduced-columns", val);
+		var root = element.get(0);
 		if( val ) {
-			element.find(".tree-column").first().append(props);
-			resizablePanel.setSize();
+			treeColumn.setAttribute("anchor", "previous");
+			treeColumn.setAttribute("size", "" + ide.globalState.get("sceneEditor.treeHeight", 300));
+			propsSplit.moveBefore(treeColumn, propsSplit.firstElementChild);
 		} else {
-			fullscene.append(props);
+			treeColumn.setAttribute("anchor", "next");
+			treeColumn.setAttribute("size", "" + ide.globalState.get("sceneEditor.treeWidth", 300));
+			partition.moveBefore(treeColumn, propsSplit);
 		}
-		var icon = element[0].querySelector(".combine-icon");
-		icon.classList.toggle("ico-expand", val);
-		icon.classList.toggle("ico-compress", !val);
+		root.querySelector(".combine-btn").style.display = val ? "none" : "";
+		root.querySelector(".separate-btn").style.display = val ? "" : "none";
 		ide.globalState.set("sceneEditor.colsCombined", val);
 		@:privateAccess if( scene.window != null) scene.window.checkResize();
 	}
@@ -1012,8 +1051,14 @@ class Prefab extends hide.view.FileView {
 	}
 
 	public function setRenderPropsEditionVisibility(visible : Bool) {
-		var renderPropsSection = element[0].querySelector(".render-props-edition");
-		renderPropsSection.style.display = visible ? "" : "none";
+		var renderPropsEditionEl = this.element.find('.render-props-edition');
+
+		if (!visible) {
+			renderPropsEditionEl.css({ display : 'none' });
+			return;
+		}
+
+		renderPropsEditionEl.css({ display : 'block' });
 	}
 
 	function getDisplayColor(p: PrefabElement) : Null<Int> {

@@ -52,6 +52,7 @@ class DomPatch {
 			function replaceChildren(nodes : haxe.extern.Rest<haxe.extern.EitherType<js.html.Node, String>>) : Void;
 			function moveBefore(node : js.html.Node, child : js.html.Node) : Void;
 			function attachInternals() : hide.html.ElementInternals;
+			function moveBefore(node : js.html.Node, child : js.html.Node) : Void;
 		}).fields);
 	}
 
