@@ -38,3 +38,7 @@
 :host(.tiny) {
 	--button-size: tiny;
 }
+
+::slotted(.toolbar-right) {
+	margin-left: auto;
+}

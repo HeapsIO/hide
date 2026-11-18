@@ -21,15 +21,19 @@ class KitRoot #if !macro extends Element #end {
 		#if js
 		native = js.Browser.document.createElement("kit-root");
 
+		var header = js.Browser.document.createElement("kit-header");
+		native.addChild(header);
+
+
 		var title = js.Browser.document.createElement("kit-title");
 		var titleText = prefab.getHideProps().name;
 		if (editedPrefabsProperties.length > 1)
 			titleText += ' (${editedPrefabsProperties.length})';
 		title.textContent = titleText;
-		native.addChild(title);
+		header.appendChild(title);
 
 		var toolbar = js.Browser.document.createElement("kit-toolbar");
-		native.addChild(toolbar);
+		header.appendChild(toolbar);
 		var copyButton = new hide.Element('<fancy-button title="Copy all properties">').append(new hide.Element('<div class="icon ico ico-copy">'))[0];
 		toolbar.appendChild(copyButton);
 		copyButton.addEventListener("click", (e: js.html.MouseEvent) -> {

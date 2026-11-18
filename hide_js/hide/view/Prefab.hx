@@ -180,6 +180,8 @@ class Prefab extends hide.view.FileView {
 	var partition : js.html.Element;
 	var treeColumn : js.html.Element;
 	var propsSplit : js.html.Element;
+	var columnLayoutToggle : hide.html.comp.Button;
+	var columnsToggle : hide.html.comp.Button;
 
 	// autoSync
 	var autoSync : Bool;
@@ -301,56 +303,26 @@ class Prefab extends hide.view.FileView {
 		}
 
 		element.html('
-			<div class="flex vertical">
+			<div class="flex vertical prefab-main-layout">
 				<div id="prefab-toolbar"></div>
 
 				<hide-split-container class="scene-partition" style="flex: 1; min-height: 0;">
-					<div class="heaps-scene">
-						<div
-							class="button show-cols-btn close-btn"
-							title="Show Tree & Props (${config.get("key.sceneeditor.toggleLayout")})"
-						>
-							<div class="icon ico ico-chevron-left"></div>
-						</div>
-					</div>
-					<div class="tree-column" anchor="next" size="${ide.globalState.get("sceneEditor.treeWidth", 300)}">
+					<div class="heaps-scene"></div>
+					<hide-split-container class="tree-column" direction="vertical" anchor="next" size="${ide.globalState.get("sceneEditor.treeWidth", 300)}">
 						<div class="flex vertical">
-							<div class="hide-toolbar">
-								<div class="toolbar-label">
-									<div class="icon ico ico-sitemap"></div>
-									Scene
-								</div>
-								<div class="button collapse-btn" title="Collapse all">
-									<div class="icon ico ico-reply-all"></div>
-								</div>
-
-								<div class="button combine-btn layout-btn" title="Toggle columns layout">
-									<div class="icon ico ico-compress"></div>
-								</div>
-								<div class="button separate-btn layout-btn" title="Toggle columns layout">
-									<div class="icon ico ico-expand"></div>
-								</div>
-
-								<div
-									class="button hide-cols-btn close-btn"
-									title="Hide Tree & Props (${config.get("key.sceneeditor.toggleLayout")})"
-								>
-									<div class="icon ico ico-chevron-right"></div>
-								</div>
+							<div class="prefab-col-title">
+								Scene tree
 							</div>
 							<div class="hide-scenetree"></div>
-
-							<div class="render-props-edition">
-								<div class="hide-toolbar">
-									<div class="toolbar-label">
-										<div class="icon ico ico-sun-o"></div>
-										Render props
-									</div>
-								</div>
-								<div class="hide-scenetree"></div>
-							</div>
 						</div>
-					</div>
+
+						<div class="render-props-edition flex vertical" anchor="next" size="${ide.globalState.get("sceneEditor.renderPropsHeight", 300)}">
+							<div class="prefab-col-title">
+								Render props
+							</div>
+							<div class="hide-scenetree"></div>
+						</div>
+					</hide-split-container>
 
 					<hide-split-container
 						class="props-split"
@@ -360,12 +332,9 @@ class Prefab extends hide.view.FileView {
 						style="--min-panel-size: 320px"
 					>
 						<div class="props-column">
-							<div class="hide-toolbar">
-								<div class="toolbar-label">
-									<div class="icon ico ico-sitemap"></div>
-									Properties
+								<div class="prefab-col-title">
+									Inspector
 								</div>
-							</div>
 								<div class="hide-scroll"></div>
 						</div>
 					</hide-split-container>
@@ -393,30 +362,17 @@ class Prefab extends hide.view.FileView {
 			ide.globalState.set("sceneEditor.propsWidth", propsSplit.offsetWidth);
 		});
 		propsSplit.addEventListener("split-resize", (_) -> ide.globalState.set("sceneEditor.treeHeight", treeColumn.offsetHeight));
+		treeColumn.addEventListener("split-resize", (_) -> ide.globalState.set("sceneEditor.renderPropsHeight", treeColumn.querySelector(".render-props-edition").offsetHeight));
 
 		sceneEditor.sceneTree.element.addClass("small");
 		sceneEditor.renderPropsTree.element.addClass("small");
 
 		refreshColLayout();
-		element.find(".combine-btn").first().click((_) -> setCombine(true));
-		element.find(".separate-btn").first().click((_) -> setCombine(false));
-
-		element.find(".show-cols-btn").first().click(showColumns);
-		element.find(".hide-cols-btn").first().click(hideColumns);
-
-		element.find(".collapse-btn").click(function(e) {
-			sceneEditor.collapseTree();
-		});
 
 		var rpEditionvisible = Ide.inst.currentConfig.get("sceneeditor.renderprops.edit", false);
 		setRenderPropsEditionVisibility(rpEditionvisible);
 
-		keys.register("sceneeditor.toggleLayout", () -> {
-			if( propsSplit.hidden )
-				showColumns();
-			else
-				hideColumns();
-		});
+		keys.register("sceneeditor.toggleLayout", toggleColumns);
 
 		refreshSceneFilters();
 		refreshGraphicsFilters();
@@ -443,8 +399,9 @@ class Prefab extends hide.view.FileView {
 		super.onActivate();
 		if( element == null )
 			return;
-		if( sceneEditor != null )
-			refreshColLayout();
+		if (sceneEditor == null)
+			return;
+		refreshColLayout();
 		refreshToggles();
 
 		setRenderPropsEditionVisibility(Ide.inst.currentConfig.get("sceneeditor.renderprops.edit", false));
@@ -478,10 +435,17 @@ class Prefab extends hide.view.FileView {
 		setColumnsVisible(true);
 	}
 
+	function toggleColumns() {
+		setColumnsVisible(propsSplit.hidden);
+	}
+
 	function setColumnsVisible(visible : Bool) {
 		treeColumn.hidden = !visible;
 		propsSplit.hidden = !visible;
-		element.get(0).querySelector(".show-cols-btn").style.display = visible ? "none" : "";
+		if( columnsToggle != null ) {
+			columnsToggle.title = '${visible ? "Hide" : "Show"} Tree & Props (${config.get("key.sceneeditor.toggleLayout")})';
+			columnsToggle.querySelector("hide-icon").style.transform = visible ? "" : "scaleX(-1)";
+		}
 		ide.globalState.set("sceneEditor.colsVisible", visible);
 		@:privateAccess if( scene.window != null) scene.window.checkResize();
 	}
@@ -490,7 +454,6 @@ class Prefab extends hide.view.FileView {
 		Moves the tree above the properties (`val`) or back to its own column. The properties column keeps its width.
 	**/
 	function setCombine(val) {
-		var root = element.get(0);
 		if( val ) {
 			treeColumn.setAttribute("anchor", "previous");
 			treeColumn.setAttribute("size", "" + ide.globalState.get("sceneEditor.treeHeight", 300));
@@ -500,8 +463,7 @@ class Prefab extends hide.view.FileView {
 			treeColumn.setAttribute("size", "" + ide.globalState.get("sceneEditor.treeWidth", 300));
 			partition.moveBefore(treeColumn, propsSplit);
 		}
-		root.querySelector(".combine-btn").style.display = val ? "none" : "";
-		root.querySelector(".separate-btn").style.display = val ? "" : "none";
+		columnLayoutToggle?.icon = val ? HideRes.icon.split_vertical.entry.path : HideRes.icon.split_horizontal.entry.path;
 		ide.globalState.set("sceneEditor.colsCombined", val);
 		@:privateAccess if( scene.window != null) scene.window.checkResize();
 	}
@@ -573,10 +535,20 @@ class Prefab extends hide.view.FileView {
 					<hide-button class="dropdown" onmenu={popup((e) -> new hide.comp.SceneEditor.RenderPropsPopup(e, this, sceneEditor, true))} label="Render props"/>
 				</hide-group>
 				<hide-button title="Help" onmenu={popup((e) -> new hide.comp.SceneEditor.HelpPopup(e, sceneEditor))} icon={HideRes.icon.question_mark}/>
+
+				<hide-group class="toolbar-right">
+					<hide-button id="columnLayout" title="Toggle columns layout" onclick={(_) -> setCombine(ide.globalState.get("sceneEditor.colsCombined", false) == false)} icon={HideRes.icon.split_vertical}/>
+					<hide-button id="columnsVisibility" onclick={toggleColumns}><hide-icon icon={HideRes.icon.chevron_right}/></hide-button>
+				</hide-group>
 			</hide-toolbar>
 		);
 
 		localTransformToggle = localTransformsToggle;
+		columnLayoutToggle = columnLayout;
+		columnsToggle = columnsVisibility;
+		setColumnsVisible(!propsSplit.hidden);
+
+		setCombine(ide.globalState.get("sceneEditor.colsCombined", false));
 
 		toggles = [snapToGroundToggle, toggleSnap, showViewportOverlays];
 		for (b in toggles) {
@@ -618,7 +590,7 @@ class Prefab extends hide.view.FileView {
 			initGraphicsFilters();
 			initSceneFilters();
 		}
-
+		onActivate();
 	}
 
 	function transformMenu(e: js.html.Element) {
@@ -1051,14 +1023,7 @@ class Prefab extends hide.view.FileView {
 	}
 
 	public function setRenderPropsEditionVisibility(visible : Bool) {
-		var renderPropsEditionEl = this.element.find('.render-props-edition');
-
-		if (!visible) {
-			renderPropsEditionEl.css({ display : 'none' });
-			return;
-		}
-
-		renderPropsEditionEl.css({ display : 'block' });
+		element.get(0).querySelector(".render-props-edition").hidden = !visible;
 	}
 
 	function getDisplayColor(p: PrefabElement) : Null<Int> {

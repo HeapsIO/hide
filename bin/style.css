@@ -14,6 +14,7 @@
 	--theme-surface-2: #2B2B2B;
 
 	--theme-text: #aaa;
+	--theme-text-dimmed: oklch(68.295% 0.00008 271.152);
 	--theme-foreground: #ddd;
 
 	/* --theme-blue: oklch(0.766 0.111 259.885); */
@@ -544,16 +545,9 @@ input[type=checkbox] {
 
 .scene-partition {
 	anchor-scope: --scene-viewport;
-	background-color: var(--theme-mantle);
 
 	> .heaps-scene {
 		anchor-name: --scene-viewport;
-	}
-
-	.props-column {
-		.hide-toolbar {
-			padding-bottom: 4px;
-		}
 	}
 }
 
@@ -571,6 +565,10 @@ hide-split-container > .tree-column {
 
 	.hide-scenetree {
 		max-width: none;
+		min-height: 0;
+	}
+
+	> * {
 		min-height: 0;
 	}
 }
@@ -799,13 +797,6 @@ hide-split-container > .tree-column {
 	min-width : 16px !important;
 	height : 16px !important;
 	font-size: 12px !important;
-}
-
-.scene-partition .show-cols-btn {
-	position: absolute;
-	top: 0;
-	margin-top: 2px;
-	right: 0px;
 }
 
 .hide-toolbar {
@@ -1286,7 +1277,7 @@ hide-split-container > .tree-column {
 	display: flex;
 	flex-direction: column;
 	height : 100%;
-	background-color: #111;
+	border-radius: var(--theme-border-radius);
 	min-height: 0;
 
 	.hide-toolbar {
@@ -3940,6 +3931,20 @@ body.kit-sub-window.popup-sub-window {
 	  }
 }
 
+.prefab-main-layout {
+	hide-toolbar {
+		background-color: var(--theme-surface-0);
+		border-radius: var(--basic-border-radius);
+	}
+	gap: 1px;
+	background-color: var(--theme-crust);
+
+	.prefab-col-title {
+		color: var(--theme-text-dimmed);
+		padding: 4px;
+	}
+}
+
 div.color-picker {
 	--window-padding: 8px;
 	padding: var(--window-padding);
@@ -5802,10 +5807,10 @@ hide-popover {
 
 	height: 100vh;
 	width: 100vw;
+	background-color: var(--theme-crust);
 
 	> .layout-root {
 		flex-grow: 1;
-		background-color: var(--theme-crust);
 		min-height: 0;
 		min-width: 0;
 

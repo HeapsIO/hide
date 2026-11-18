@@ -2129,7 +2129,7 @@ class SceneEditor {
 					}
 					tree.collapseItem(curItem.item);
 				} },
-				{ label : "Collapse All", enabled : p != null, click : collapseTree },
+				{ label : "Collapse All", click : collapseTree },
 			];
 
 			var isObj = p != null && (p.to(Object3D) != null || p.to(Object2D) != null);

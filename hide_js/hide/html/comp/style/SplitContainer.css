@@ -31,8 +31,9 @@ slot {
 	border-top-right-radius: var(--theme-border-radius); 
 }
 
+/* !important: a hidden pane has no grid track, it must not render even when the page sets its display */
 ::slotted([hidden]) {
-	display: none;
+	display: none !important;
 }
 
 /* Centered on the gap before its pane, --splitter-hitbox wide */

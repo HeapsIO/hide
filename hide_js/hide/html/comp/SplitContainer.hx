@@ -105,6 +105,11 @@ class SplitContainer extends WebComponent {
 		}
 		readStyles();
 		applyLayout();
+
+		// A nested container moved here built while unslotted: its computed styles were empty
+		for (i in 0...children.length)
+			if (Std.isOfType(children[i], SplitContainer))
+				(cast children[i] : SplitContainer).build();
 	}
 
 	function defaultSize(p : Element) {
