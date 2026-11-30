@@ -36,24 +36,17 @@ class Gradient extends Prefab {
 
 	override function edit2(ctx: hrt.prefab.EditContext2) {
 		super.edit2(ctx);
+		var colorModes = [for (i => mode in hrt.impl.ColorSpace.colorModes) { label: mode.name, value: i }];
 		ctx.build(
 			<category("Parameters")>
-				<gradient label="Gradient" field={data}/>
+				<gradient label="Gradient" field={data} isEditingSettings={false}/>
+				<select(["Linear", "Constant", "Cubic"]) label="Interpolation" field={data.interpolation}/>
+				<select(colorModes) label="Color Space" field={data.colorMode}/>
 			</category>
 		);
 	}
 
 	#if editor
-	override function edit(ctx: hide.prefab.EditContext) {
-		super.edit(ctx);
-		ctx.properties.add(new hide.Element('<div class="group" name="Parameters">
-			<dl>
-				<dt>Gradient</dt><dd><input type="gradient" field="data"/></dd>
-			</dl></div>'), this, function(pname) {
-			ctx.onChange(this, pname);
-		});
-	}
-
 	override function getHideProps() : hide.prefab.HideProps {
 		return { icon : "eyedropper", name : "Gradient", allowParent : FX.inFX, allowChildren : _ -> false };
 	}
