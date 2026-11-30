@@ -190,6 +190,13 @@ interface BaseFX {
 	#end
 }
 
+interface IFXAnimation {
+	public var playSpeed : Float;
+	public var startDelay : Float;
+	public var loop : Bool;
+	public var duration : Float;
+}
+
 class BaseFXTools {
 	public static var useAutoPerInstance = true;
 
@@ -281,7 +288,7 @@ class BaseFXTools {
 	**/
 	public static function getAnimatedChildren(elt: PrefabElement) : haxe.ds.ReadOnlyArray<PrefabElement> {
 		var ref = Std.downcast(elt, hrt.prefab.Reference);
-		if (ref == null || ref.refInstance == null || Std.isOfType(ref, SubFX) || Std.isOfType(ref.refInstance, FX) || @:privateAccess !ref.shouldBeInstanciated())
+		if (ref == null || ref.refInstance == null || Std.isOfType(ref, SubFX) || Std.isOfType(ref.refInstance, BaseFX) || @:privateAccess !ref.shouldBeInstanciated())
 			return elt.children;
 		return elt.children.concat([ref.refInstance]);
 	}

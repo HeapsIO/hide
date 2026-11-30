@@ -19,7 +19,7 @@ enum FXPlayState {
 	Finished;
 }
 @:allow(hrt.prefab.fx.FX)
-class FXAnimation extends h3d.scene.Object {
+class FXAnimation extends h3d.scene.Object implements BaseFX.IFXAnimation {
 	public static var defaultCullingDistance = 0.0;
 
 	public static var debugFX(default, null) = false;
@@ -48,7 +48,7 @@ class FXAnimation extends h3d.scene.Object {
 	public var playSpeed : Float = 0;
 	public var localTime : Float = 0.0;
 	public var startDelay : Float = 0.0;
-	public var loop(default, set) : Bool = false;
+	public var loop : Bool = false;
 	public var loopStart: Float = -1;
 	public var loopEnd: Float = -1;
 	public var hasLoopPoints(default, null): Bool = false;
@@ -59,11 +59,6 @@ class FXAnimation extends h3d.scene.Object {
 	static var fxCount = 0;
 
 	public var debugShader : DebugFXShader;
-
-	function set_loop(v: Bool) {
-		loop = v;
-		return loop;
-	}
 
 	function set_playState(newPlayState: FXPlayState) : FXPlayState {
 		playState = newPlayState;

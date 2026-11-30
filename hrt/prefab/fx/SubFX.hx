@@ -9,7 +9,7 @@ class SubFX extends Reference implements hrt.prefab.fx.Event.IEvent{
 	@:s public var speed(default, set) : Float = 1.0;
 	@:s public var duration : Float;
 
-	var instance : hrt.prefab.fx.FX.FXAnimation;
+	var instance : BaseFX.IFXAnimation;
 
 	public var hidden:Bool = false;
 	public var lock:Bool = false;
@@ -17,14 +17,17 @@ class SubFX extends Reference implements hrt.prefab.fx.Event.IEvent{
 
 
 	override function postMakeInstance() : Void {
-		if (refInstance != null) {
-			var fxanim : hrt.prefab.fx.FX.FXAnimation = refInstance.findFirstLocal3d().find(o -> Std.downcast(o, hrt.prefab.fx.FX.FXAnimation));
-			if(fxanim != null) {
-				fxanim.startDelay = time;
-			   fxanim.loop = loop;
-				fxanim.playSpeed = speed;
-				instance = fxanim;
-			}
+		var fxanim : BaseFX.IFXAnimation = null;
+		if (Std.isOfType(refInstance, FX2D))
+			fxanim = Std.downcast(refInstance.findFirstLocal2d(), hrt.prefab.fx.FX2D.FX2DAnimation);
+		else if (refInstance != null)
+			fxanim = refInstance.findFirstLocal3d().find(o -> Std.downcast(o, hrt.prefab.fx.FX.FXAnimation));
+
+		if(fxanim != null) {
+			fxanim.startDelay = time;
+			fxanim.loop = loop;
+			fxanim.playSpeed = speed;
+			instance = fxanim;
 		}
 	}
 
@@ -96,7 +99,7 @@ class SubFX extends Reference implements hrt.prefab.fx.Event.IEvent{
 	#if editor
 
 	public function getDisplayInfo(ctx:hide.prefab.EditContext) {
-		var ref = Std.downcast(resolve(), FX);
+		var ref : BaseFX = Std.downcast(resolve(), FX) ?? Std.downcast(resolve(), FX2D);
 		return {
 			label: ref != null ? new haxe.io.Path(source).file + (speed != 1 ? ' x${hxd.Math.fmt(speed)}' : "") : "null",
 			length: ref != null ? ref.duration / speed : 1.0,

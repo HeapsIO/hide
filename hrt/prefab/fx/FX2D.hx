@@ -6,7 +6,7 @@ import hrt.prefab.fx.BaseFX.ShaderAnimation;
 import hrt.prefab.fx.Event;
 
 @:allow(hrt.prefab.fx.FX2D)
-class FX2DAnimation extends h2d.Object {
+class FX2DAnimation extends h2d.Object implements BaseFX.IFXAnimation {
 
 	public var prefab : hrt.prefab.Prefab;
 	public var onEnd : Void -> Void;
@@ -15,6 +15,7 @@ class FX2DAnimation extends h2d.Object {
 	public var localTime : Float = 0.0;
 	var prevTime = -1.0;
 	public var startLoop : Float = 0.0;
+	public var startDelay : Float = 0.0;
 	public var duration : Float;
 
 	public var loop : Bool;
@@ -25,6 +26,8 @@ class FX2DAnimation extends h2d.Object {
 
 	var evaluator : Evaluator;
 	var random : hxd.Rand;
+	var parentFX : FX2DAnimation;
+	var subFXs : Array<FX2DAnimation> = [];
 
 	public function new(?parent) {
 		super(parent);
@@ -39,6 +42,23 @@ class FX2DAnimation extends h2d.Object {
 	}
 
 	function init(def: FX2D) {
+		subFXs = [];
+		function initSubFXs(elt: PrefabElement) {
+			var ref = Std.downcast(elt, hrt.prefab.Reference);
+			if (ref != null && (Std.isOfType(ref, SubFX) || Std.isOfType(ref.refInstance, FX2D))) {
+				var anim = Std.downcast(ref.refInstance?.findFirstLocal2d(), FX2DAnimation);
+				if (anim != null) {
+					anim.parentFX = this;
+					subFXs.push(anim);
+				}
+				return;
+			}
+
+			for (c in BaseFX.BaseFXTools.getAnimatedChildren(elt))
+				initSubFXs(c);
+		}
+		initSubFXs(def);
+
 		initEmitters(def);
 		if (def.children.length == 1 && def.children[0].name == "FXRoot")
 			events = initEvents(def.children[0]);
@@ -62,7 +82,7 @@ class FX2DAnimation extends h2d.Object {
 				}
 			}
 			else {
-				for(c in elt.children) {
+				for(c in BaseFX.BaseFXTools.getAnimatedChildren(elt)) {
 					rec(c);
 				}
 			}
@@ -83,21 +103,7 @@ class FX2DAnimation extends h2d.Object {
 			}
 		}
 
-		var sub = Std.downcast(elt, SubFX);
-		if (sub != null) {
-			var eventLen = out?.length ?? 0;
-			out = initEvents(sub.refInstance, out);
-			Std.downcast(sub.refInstance.findFirstLocal2d(), FX2DAnimation).events = null;
-			if (out != null) {
-				// Offset the start time of the events that were added to our array in
-				// init events
-				for (i in eventLen...out.length) {
-					out[i].evt.time += sub.time;
-				}
-			}
-		}
-
-		for(child in elt.children) {
+		for(child in BaseFX.BaseFXTools.getAnimatedChildren(elt)) {
 			out = initEvents(child, out);
 		}
 		return out;
@@ -171,12 +177,26 @@ class FX2DAnimation extends h2d.Object {
 
 		Event.updateEvents(events, time, prevTime, duration);
 
+		// Sub FX play speed is relative to their parent
+		for (sub in subFXs) {
+			var subTime = (time - sub.startDelay) * sub.playSpeed;
+			if (sub.loop && sub.duration > 0 && subTime > 0)
+				subTime %= sub.duration;
+			sub.setTime(subTime);
+		}
+
 		this.prevTime = localTime;
 	}
 
 	override function sync( ctx : h2d.RenderContext ) {
 		var changed = posChanged;
 		if( changed ) calcAbsPos();
+
+		// Sub FX time is driven by the parent setTime
+		if( parentFX != null ) {
+			super.sync(ctx);
+			return;
+		}
 
 		if( visible && playSpeed > 0 ) {
 			var curTime = localTime;
@@ -212,7 +232,7 @@ class FX2D extends Object2D implements BaseFX {
 
 
 	function getObjAnimations(elt: PrefabElement, anims: Array<ObjectAnimation>) {
-		for(c in elt.children) {
+		for(c in BaseFX.BaseFXTools.getAnimatedChildren(elt)) {
 			getObjAnimations(c, anims);
 		}
 
