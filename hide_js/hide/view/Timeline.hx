@@ -893,7 +893,7 @@ class Timeline extends hide.ui.View<{}> {
 							<span>${m.name}</span>
 						</div>
 						<div class="marker-range"></div>
-						<div class="marker-half start" title="Drag: move"></div>
+						<div class="marker-half start" title="Drag: start"></div>
 						<div class="marker-half end" title="Drag: duration"></div>
 					</div>
 				);
@@ -906,6 +906,7 @@ class Timeline extends hide.ui.View<{}> {
 					e.stopPropagation();
 					el.setPointerCapture(e.pointerId);
 					var target : Element = cast e.target;
+					var isResizingStart = target.classList.contains("start");
 					var isResizingEnd = target.classList.contains("end");
 
 					var isMultiSelect = e.ctrlKey || e.shiftKey;
@@ -920,7 +921,7 @@ class Timeline extends hide.ui.View<{}> {
 						setSelection([m], []);
 
 					var moved = selectedMarkers.contains(m) ? selectedMarkers.copy() : [];
-					if (isResizingEnd)
+					if (isResizingStart || isResizingEnd)
 						moved = [m];
 					var oldMarkers = [for (s in moved) { name: s.name, frame: s.frame, duration: s.duration }];
 					var lastFrame = timeToFrame(duration);
@@ -936,7 +937,12 @@ class Timeline extends hide.ui.View<{}> {
 					var startDuration = m.duration;
 					el.onpointermove = (e : PointerEvent) -> {
 						var delta = timeToFrame(px(sxFromEvent(e))) - grabFrame;
-						if (isResizingEnd) {
+						if (isResizingStart) {
+							var endFrame = startFrame + startDuration;
+							m.frame = hxd.Math.iclamp(startFrame + delta, 0, endFrame);
+							m.duration = endFrame - m.frame;
+						}
+						else if (isResizingEnd) {
 							var maxDuration = lastFrame > 0 ? lastFrame - startFrame : MAX_FRAME;
 							m.duration = hxd.Math.iclamp(startDuration + delta, 0, maxDuration);
 						}

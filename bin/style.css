@@ -7910,19 +7910,17 @@ fancy-gallery-item {
 				top: 3px;
 				bottom: 3px;
 				width: var(--half-width);
+				background: color-mix(in srgb, var(--marker-color), white 45%);
+				cursor: ew-resize;
 
 				&.start {
-					right: 100%;
+					right: calc(100% + 1px);
 					clip-path: polygon(100% 0, 0 50%, 100% 100%);
-					background: var(--marker-color);
-					cursor: grab;
 				}
 
 				&.end {
 					left: calc(100% + 1px);
 					clip-path: polygon(0 0, 100% 50%, 0 100%);
-					background: color-mix(in srgb, var(--marker-color), white 45%);
-					cursor: ew-resize;
 				}
 
 				&:hover {
