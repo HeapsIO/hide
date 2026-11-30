@@ -9,6 +9,8 @@ enum abstract HeightMaPTexturePathKind(String) {
 	var SplatMap = "splatmap";
 }
 
+typedef TexArrayCache = Map<HeightMaPTexturePathKind, { texture : h3d.mat.TextureArray, indexes : Array<Int> }>;
+
 class HeightMapShader extends hxsl.Shader {
 	static var SRC = {
 		@:import h3d.shader.BaseMesh;
@@ -249,27 +251,15 @@ class HeightMapTile {
 	public var tx(default,null) : Int;
 	public var ty(default,null) : Int;
 	public var bounds(default, null) : h3d.col.Bounds;
-	public var root(default,null) : h3d.scene.Mesh;
-	public var albedoTex : h3d.mat.Texture;
 
 	var hmap : HeightMap;
 	var height : hxd.Pixels;
-	var shader : HeightMapShader;
 
 	public function new(hmap, tx, ty) {
 		this.hmap = hmap;
 		this.tx = tx;
 		this.ty = ty;
 		bounds = h3d.col.Bounds.fromValues(tx * hmap.size, ty * hmap.size, hmap.minZ, hmap.size, hmap.size, hmap.maxZ - hmap.minZ);
-	}
-
-	public function remove() {
-		if( root != null ) {
-			root.remove();
-			root = null;
-		}
-		if ( albedoTex != null )
-			albedoTex.dispose();
 	}
 
 	public function isEmpty() {
@@ -294,6 +284,42 @@ class HeightMapTile {
 			height.convert(R32F);
 		}
 		return height;
+	}
+
+	inline function resolveTexturePath( path : String ) {
+		return hmap.resolveTexturePath(path, tx, ty);
+	}
+
+}
+
+/**
+	Render state of a tile, owned by the HeightMapMesh that displays it
+**/
+class HeightMapTileInstance {
+
+	public var tile(default, null) : HeightMapTile;
+	public var root(default,null) : h3d.scene.Mesh;
+	public var albedoTex : h3d.mat.Texture;
+
+	var hmap : HeightMap;
+	var tx : Int;
+	var ty : Int;
+	var shader : HeightMapShader;
+
+	public function new(hmap, tile) {
+		this.hmap = hmap;
+		this.tile = tile;
+		tx = tile.tx;
+		ty = tile.ty;
+	}
+
+	public function remove() {
+		if( root != null ) {
+			root.remove();
+			root = null;
+		}
+		if ( albedoTex != null )
+			albedoTex.dispose();
 	}
 
 	public function createShadows(mesh:HeightMapMesh) {
@@ -351,13 +377,13 @@ class HeightMapTile {
 		for( t in splat ) t.filter = hmap.splatNearest ? Nearest : Linear;
 
 		if( shader.albedoIsArray ) {
-			var arr = hmap.getTextureArray(Albedo);
+			var arr = hmap.getTextureArray(Albedo, mesh.texArrayCache);
 			shader.albedoArray = arr.texture;
 			shader.albedoIndexes = [for( i in arr.indexes ) new h3d.Vector4(i)];
 			shader.AlbedoCount = arr.indexes.length;
 			if( hmap.albedoNormals > 0 ) {
 				shader.hasAlbedoNormals = true;
-				shader.albedoNormals = hmap.getTextureArray(Normal).texture;
+				shader.albedoNormals = hmap.getTextureArray(Normal, mesh.texArrayCache).texture;
 				shader.albedoNormalsStrength = hmap.albedoNormals;
 				shader.albedoRoughness = hmap.albedoRoughness;
 			}
@@ -409,17 +435,16 @@ class HeightMapTile {
 		shader.bakedAlbedo = albedoTex;
 	}
 
-	inline function resolveTexturePath( path : String ) {
-		return hmap.resolveTexturePath(path, tx, ty);
-	}
-
 }
 
+@:allow(hrt.prefab.l3d.HeightMap)
 class HeightMapMesh extends h3d.scene.Object {
 
 	var hmap : HeightMap;
 	var grid : HeightGrid;
 	var shadowGrid : HeightGrid;
+	var tiles : Map<HeightMapTile, HeightMapTileInstance> = new Map();
+	var texArrayCache : TexArrayCache = new Map();
 
 	public function new(hmap, ?parent) {
 		super(parent);
@@ -428,7 +453,20 @@ class HeightMapMesh extends h3d.scene.Object {
 
 	override function onRemove() {
 		super.onRemove();
-		hmap.cleanCache();
+		cleanCache();
+	}
+
+	function cleanCache() {
+		for( k in texArrayCache )
+			k.texture.dispose();
+		texArrayCache = new Map();
+	}
+
+	function resetCache() {
+		for( t in tiles )
+			t.remove();
+		tiles = new Map();
+		cleanCache();
 	}
 
 	override function sync(ctx:h3d.scene.RenderContext) {
@@ -468,7 +506,7 @@ class HeightMapMesh extends h3d.scene.Object {
 		}
 	}
 
-	public dynamic function onTileReady( t : HeightMapTile ) {
+	public dynamic function onTileReady( t : HeightMapTileInstance ) {
 	}
 
 	public dynamic function isAssetFiltered( obj : h3d.scene.World.WorldModel, pos : h3d.Matrix ) {
@@ -477,22 +515,29 @@ class HeightMapMesh extends h3d.scene.Object {
 
 	function checkTile( ctx : h3d.scene.RenderContext, x : Int, y : Int ) {
 		var t = hmap.getTile(x,y);
+		var inst = tiles.get(t);
 		if( !ctx.camera.frustum.hasBounds(t.bounds) || t.isEmpty() ) {
-			if( t.root != null ) t.root.visible = false;
+			if( inst != null ) inst.root.visible = false;
 			return hmap.isTileInBounds(x, y);
 		}
-		if( t.root != null )
-			t.root.visible = true;
+		if( inst != null )
+			inst.root.visible = true;
 		else
 			initTile(t);
 		return true;
 	}
 
 	public function initTile( t : HeightMapTile ) {
-		if( t.root != null ) return;
-		t.create(this);
-		addChild(t.root);
-		onTileReady(t);
+		if( tiles.exists(t) ) return;
+		var inst = createTileInstance(t);
+		inst.create(this);
+		tiles.set(t, inst);
+		addChild(inst.root);
+		onTileReady(inst);
+	}
+
+	function createTileInstance( t : HeightMapTile ) : HeightMapTileInstance {
+		return new HeightMapTileInstance(hmap, t);
 	}
 
 	public function init() {
@@ -604,7 +649,10 @@ class HeightMap extends Object3D {
 	@:s public var castShadows = true;
 	public function set_castShadows(v : Bool) {
 		castShadows = v;
-		for ( t in tilesCache ) {
+		var mesh = Std.downcast(local3d, HeightMapMesh);
+		if ( mesh == null )
+			return castShadows;
+		for ( t in mesh.tiles ) {
 			var shadows = @:privateAccess t.shadows;
 			if ( !castShadows ) {
 				if ( shadows != null ) {
@@ -635,7 +683,6 @@ class HeightMap extends Object3D {
 
 	// todo : instead of storing the context, we should find a way to have a texture loader
 	var albedoProps : Array<h3d.Vector4>;
-	var texArrayCache : Map<HeightMaPTexturePathKind, { texture : h3d.mat.TextureArray, indexes : Array<Int> }>;
 
 	override function save():Dynamic {
 		var o : Dynamic = super.save();
@@ -816,15 +863,7 @@ class HeightMap extends Object3D {
 		return tl;
 	}
 
-	function cleanCache() {
-		if( texArrayCache == null ) return;
-		for( k in texArrayCache )
-			k.texture.dispose();
-		texArrayCache = null;
-	}
-
-	function getTextureArray( k : HeightMaPTexturePathKind ) {
-		if( texArrayCache == null ) texArrayCache = new Map();
+	function getTextureArray( k : HeightMaPTexturePathKind, texArrayCache : TexArrayCache ) {
 		var arr = texArrayCache.get(k);
 		if( arr != null && !arr.texture.isDisposed() )
 			return arr;
@@ -936,13 +975,17 @@ class HeightMap extends Object3D {
 		#end
 
 		albedoProps = null;
-		cleanCache();
 		super.updateInstance(propName);
 
-		for( t in tilesCache )
-			t.remove();
-		tilesCache = new Map();
 		var mesh = cast(local3d,HeightMapMesh);
+
+		// The grid is only null during make() : the height data loaded before it is kept
+		if( mesh.grid != null ) {
+			tilesCache = new Map();
+			emptyTile = null;
+		}
+
+		mesh.resetCache();
 		mesh.init();
 	}
 
