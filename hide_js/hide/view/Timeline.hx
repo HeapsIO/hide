@@ -976,8 +976,11 @@ class Timeline extends hide.ui.View<{}> {
 	}
 
 	function drawGradients(markerRowsTop : Float) {
-		var width = rightPanel.clientWidth;
-		var samples = Math.ceil(width / 8);
+		var start = sx(0);
+		var end = sx(duration);
+		var first = Math.max(start, 0);
+		var last = Math.min(end, rightPanel.clientWidth);
+		var samples = Math.ceil(Math.max(last - first, 0) / 8);
 		var color = new h3d.Vector4();
 		for (l in gradients) {
 			if (l.element == null) {
@@ -995,11 +998,14 @@ class Timeline extends hide.ui.View<{}> {
 			l.element.style.height = '${rowRect.height - 8}px';
 			var parts = [];
 			for (i in 0...samples + 1) {
-				var x = i * width / samples;
+				var x = first + i * (last - first) / samples;
 				GradientImpl.evalData(l.data, px(x), color);
-				parts.push('rgba(${Math.round(color.r * 255)}, ${Math.round(color.g * 255)}, ${Math.round(color.b * 255)}, ${color.a}) ${x}px');
+				parts.push('rgba(${Math.round(color.r * 255)}, ${Math.round(color.g * 255)}, ${Math.round(color.b * 255)}, ${color.a}) ${x - start}px');
 			}
-			(cast l.element.firstChild : Element).style.background = 'linear-gradient(to right, ${parts.join(", ")})';
+			var fill : Element = cast l.element.firstChild;
+			fill.style.left = '${start}px';
+			fill.style.width = '${Math.max(end - start, 0)}px';
+			fill.style.setProperty("--gradient", 'linear-gradient(to right, ${parts.join(", ")})');
 			drawGradientStops(l);
 		}
 	}
