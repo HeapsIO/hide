@@ -39,11 +39,13 @@ class Gradient extends Prefab {
 		var colorModes = [for (i => mode in hrt.impl.ColorSpace.colorModes) { label: mode.name, value: i }];
 		ctx.build(
 			<category("Parameters")>
-				<gradient label="Gradient" field={data} isEditingSettings={false}/>
-				<select(["Linear", "Constant", "Cubic"]) label="Interpolation" field={data.interpolation}/>
-				<select(colorModes) label="Color Space" field={data.colorMode}/>
+				<gradient label="Gradient" field={data} isEditingSettings={false} id="gradient-box"/>
+				<select(["Linear", "Constant", "Cubic"]) label="Interpolation" field={data.interpolation} id="interpolation-select"/>
+				<select(colorModes) label="Color Space" field={data.colorMode} id="color-mode-select"/>
 			</category>
 		);
+		interpolationSelect.onValueChange = (_) -> gradientBox.refreshFields();
+		colorModeSelect.onValueChange = (_) -> gradientBox.refreshFields();
 	}
 
 	#if editor
