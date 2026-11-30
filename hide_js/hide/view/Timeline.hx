@@ -977,7 +977,7 @@ class Timeline extends hide.ui.View<{}> {
 
 	function drawGradients(markerRowsTop : Float) {
 		var start = sx(0);
-		var end = sx(duration);
+		var end = duration > 0 ? sx(duration) : rightPanel.clientWidth;
 		var first = Math.max(start, 0);
 		var last = Math.min(end, rightPanel.clientWidth);
 		var samples = Math.ceil(Math.max(last - first, 0) / 8);
