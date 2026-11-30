@@ -262,8 +262,12 @@ class Ide extends hide.tools.IdeData {
 		// handle commandline parameters
 		electron.App.onOpen(function(args) {
 			if( hasReloaded ) return;
+			var isFocusNeeded = false;
 			for( arg in args )
-				openArg(arg);
+				if( !openArg(arg) )
+					isFocusNeeded = true;
+			if( isFocusNeeded )
+				window.focus();
 		});
 
 		electron.App.onGpuCrash(function(details) {
@@ -1916,17 +1920,14 @@ class Ide extends hide.tools.IdeData {
 		open(ext.component, { path : path }, onCreate, onOpen);
 	}
 
-	public function openArg( arg : String ) {
-		if( StringTools.startsWith(arg, FILE_LINK) ) {
-			openLink(arg);
-			return;
-		}
-		if( StringTools.startsWith(arg, "cdb://") ) {
-			hide.view.RemoteConsoleView.onOpenUri(arg);
-			return;
-		}
+	public function openArg( arg : String ) : Bool {
+		if( StringTools.startsWith(arg, FILE_LINK) )
+			return openLink(arg);
+		if( StringTools.startsWith(arg, "cdb://") )
+			return hide.view.RemoteConsoleView.onOpenUri(arg);
 		if( sys.FileSystem.exists(arg) )
 			openFile(arg);
+		return false;
 	}
 
 	public function getFileLink( path : String ) {
@@ -1934,22 +1935,22 @@ class Ide extends hide.tools.IdeData {
 		return FILE_LINK + StringTools.urlEncode(getProjectName(projectDir)) + "/" + parts.join("/");
 	}
 
-	function openLink( uri : String ) {
+	function openLink( uri : String ) : Bool {
 		var target = getLinkTarget(uri);
-		if( target == null ) {
-			hide.view.RemoteConsoleView.onOpenUri(uri);
-			return;
-		}
+		if( target == null )
+			return hide.view.RemoteConsoleView.onOpenUri(uri);
 		if( target.dir == projectDir ) {
 			openFile(target.file);
-			return;
+			return false;
 		}
+		window.focus();
 		for( v in views )
 			if( !v.onBeforeClose() )
-				return;
+				return false;
 		js.Browser.window.sessionStorage.setItem(PENDING_LINK, uri);
 		setProject(target.dir);
 		reload();
+		return false;
 	}
 
 	function getLinkTarget( uri : String ) : { dir : String, file : String } {

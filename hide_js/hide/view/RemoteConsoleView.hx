@@ -168,13 +168,17 @@ class RemoteConsoleView extends hide.ui.View<{}> {
 		return actions;
 	}
 
-	public static function onOpenUri( uri : String ) {
+	public static function onOpenUri( uri : String ) : Bool {
 		if( rcmd == null || !rcmd.isConnected() || rcmd.connections.length == 0)
-			return;
+			return false;
+		var isSent = false;
 		for( c in rcmd.connections ) {
-			if( c.isConnected())
+			if( c.isConnected()) {
 				c.sendCommand("handleUri", uri);
+				isSent = true;
+			}
 		}
+		return isSent;
 	}
 
 	/**
