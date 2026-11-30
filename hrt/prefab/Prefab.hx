@@ -265,7 +265,10 @@ class Prefab {
 
 	/**
 		Resets this prefab and its children to their state before make(), so that make() can be called again.
-		Fields not marked @:s, @:c or @:persist are reset to their default value. Objects created by make() are left untouched.
+		Fields not marked @:s, @:c or @:persist are reset to their default value. Objects created by make() are not disposed, instead all the prefabs in this prefab tree looses all references to them.
+		Object created by the prefabs can keep a reference to the prefab that created them, but they must only use that ref to read fields marked @:s, @:c and @:persist (or if they must modify their prefab, they
+		must check that the prefab still reference them, for example by doing `prefab.local3d == this`).
+		For that reason, it's important that these fields stay the same after a make(); clean(); make(); cycle. This can be tested with the MakeCleanTest class.
 	**/
 	public final function clean() : Void {
 		resetInstanceVars(false);
