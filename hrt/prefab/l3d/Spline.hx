@@ -23,7 +23,8 @@ class SplineObject extends h3d.scene.Object {
 
 	override function calcAbsPos() {
 		super.calcAbsPos();
-		@:privateAccess spline.worldSamples = null;
+		if (spline.local3d == this) // can be different if spline.clear has been called
+			@:privateAccess spline.worldSamples = null;
 	}
 }
 
@@ -89,6 +90,7 @@ class SplinePoint {
 		tangentOut.load(other.tangentOut);
 		t = other.t;
 		length = other.length;
+		realPointIndex = other.realPointIndex;
 	}
 }
 
@@ -100,15 +102,16 @@ class Spline extends hrt.prefab.Object3D {
 
 	@:c public var points: Array<SplinePoint> = []; // Local to spline
 	@:persist var localSamples(get, default) : Array<SplinePoint> = null;
+	@:persist var samplesDirty = false;
 	var worldSamples(get, default) : Array<SplinePoint> = null;
 	function get_localSamples() {
-		if ( localSamples == null )
+		if ( localSamples == null || samplesDirty )
 			computeSamples();
 		return localSamples;
 	}
 	function get_worldSamples() {
 		if ( worldSamples == null ) {
-			if ( @:bypassAccessor localSamples == null )
+			if ( @:bypassAccessor localSamples == null || samplesDirty )
 				computeSamples();
 			else {
 				var abs = getCachedAbsPos();
@@ -509,7 +512,7 @@ class Spline extends hrt.prefab.Object3D {
 	}
 
 	function invalidateSamples() {
-		localSamples = null;
+		samplesDirty = true;
 		worldSamples = null;
 	}
 
@@ -803,7 +806,19 @@ class Spline extends hrt.prefab.Object3D {
 	function computeSamples() {
 		sample( (this.shape == SplineShape.Linear) ? 1 : sampleResolution);
 		var invAbs = getCachedAbsPos(true);
-		localSamples = [for ( s in worldSamples ) transformSplinePoint(s, invAbs)];
+
+		// Refilled in place : localSamples must keep its identity across make() / clean() cycles
+		var samples = @:bypassAccessor localSamples ?? [];
+		samples.resize(worldSamples.length);
+		for ( i in 0...worldSamples.length ) {
+			var s = transformSplinePoint(worldSamples[i], invAbs);
+			if ( samples[i] == null )
+				samples[i] = s;
+			else
+				samples[i].loadOther(s);
+		}
+		localSamples = samples;
+		samplesDirty = false;
 	}
 
 	function sample(numPts: Int) {
