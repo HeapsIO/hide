@@ -223,9 +223,11 @@ class Material extends Prefab {
 
 		var propsToApply = currMat.renderProps();
 		propsToApply = applyOverrides(propsToApply);
+		var oldName = currMat.materialName;
 		currMat.materialName = materialName;
 
 		currMat.applyTo(local3d, propsToApply, shared);
+		currMat.materialName = oldName;
 	}
 
 	function applyOverrides(targetProps: Dynamic) {
