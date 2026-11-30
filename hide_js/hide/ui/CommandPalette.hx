@@ -21,6 +21,7 @@ class CommandPalette {
 
 	public static inline var COMMAND_PREFIX = ">";
 	public static inline var SHEET_PREFIX = "#";
+	public static inline var PROJECT_PREFIX = "~";
 	static inline var MAX_FILES = 100;
 	static inline var MAX_SHEETS = 10;
 
@@ -52,7 +53,7 @@ class CommandPalette {
 		var doc = js.Browser.document;
 		hide.html.Html.build(doc.body,
 			<div id="root" class="command-palette" popover="auto">
-				<input id="search" type="text" spellcheck="false" placeholder={'Search projects, sheets and files, type $COMMAND_PREFIX for commands, $SHEET_PREFIX for sheets'}/>
+				<input id="search" type="text" spellcheck="false" placeholder={'Search sheets and files, type $COMMAND_PREFIX for commands, $SHEET_PREFIX for sheets, $PROJECT_PREFIX for projects'}/>
 				<div id="list" class="results"></div>
 			</div>
 		);
@@ -95,8 +96,10 @@ class CommandPalette {
 			sections = getCommandSections(StringTools.trim(value.substr(COMMAND_PREFIX.length)));
 		else if (StringTools.startsWith(value, SHEET_PREFIX))
 			sections = [{title: "Database sheets", entries: getSheetEntries(createSearch(value.substr(SHEET_PREFIX.length)), null)}];
+		else if (StringTools.startsWith(value, PROJECT_PREFIX))
+			sections = [{title: "Projects", entries: getProjectEntries(createSearch(value.substr(PROJECT_PREFIX.length)))}];
 		else
-			sections = getProjectSections(StringTools.trim(value));
+			sections = getSearchSections(createSearch(value));
 
 		results.innerHTML = "";
 		entries = [];
@@ -160,8 +163,41 @@ class CommandPalette {
 		entry.action();
 	}
 
-	function getProjectSections( query : String ) : Array<CommandPaletteSection> {
-		var search = hide.Search.createSearchQuery(query.toLowerCase());
+	function getSearchSections( search : hide.Search.SearchQuery ) : Array<CommandPaletteSection> {
+		if (search != null) {
+			return [
+				{title: "Database sheets", entries: getSheetEntries(search, MAX_SHEETS)},
+				{title: "Files", entries: getFileEntries(search)},
+			];
+		}
+		var actions : Array<CommandPaletteEntry> = [];
+		actions.push({
+			label: "Show and run commands",
+			keys: COMMAND_PREFIX,
+			icon: "terminal",
+			query: COMMAND_PREFIX,
+		});
+		actions.push({
+			label: "Go to database sheet",
+			keys: SHEET_PREFIX,
+			icon: "database",
+			query: SHEET_PREFIX,
+		});
+		actions.push({
+			label: "Switch project",
+			keys: PROJECT_PREFIX,
+			icon: "folder-open",
+			query: PROJECT_PREFIX,
+		});
+		actions.push({
+			label: "Show project in explorer",
+			icon: "external-link",
+			action: () -> hide.tools.IdeData.showFileInExplorer(ide.projectDir),
+		});
+		return [{title: "Actions", entries: actions}];
+	}
+
+	function getProjectEntries( search : hide.Search.SearchQuery ) : Array<CommandPaletteEntry> {
 		var projectEntries : Array<CommandPaletteEntry> = [];
 		for (project in projects) {
 			var dir = project.dir;
@@ -181,40 +217,12 @@ class CommandPalette {
 			});
 		}
 
-		var actions : Array<CommandPaletteEntry> = [];
-		if (search == null) {
-			actions.push({
-				label: "Show and run commands",
-				keys: COMMAND_PREFIX,
-				icon: "terminal",
-				query: COMMAND_PREFIX,
-			});
-			actions.push({
-				label: "Go to database sheet",
-				keys: SHEET_PREFIX,
-				icon: "database",
-				query: SHEET_PREFIX,
-			});
-			actions.push({
-				label: "Open project folder...",
-				icon: "folder-open",
-				action: () -> ide.chooseProject(),
-			});
-			actions.push({
-				label: "Show project in explorer",
-				icon: "external-link",
-				action: () -> hide.tools.IdeData.showFileInExplorer(ide.projectDir),
-			});
-			return [
-				{title: "Projects", entries: projectEntries},
-				{title: "Actions", entries: actions},
-			];
-		}
-		return [
-			{title: "Projects", entries: projectEntries},
-			{title: "Database sheets", entries: getSheetEntries(search, MAX_SHEETS)},
-			{title: "Files", entries: getFileEntries(search)},
-		];
+		projectEntries.push({
+			label: "Open project folder...",
+			icon: "folder-open",
+			action: () -> ide.chooseProject(),
+		});
+		return projectEntries;
 	}
 
 	function getSheetEntries( search : hide.Search.SearchQuery, maxCount : Null<Int> ) : Array<CommandPaletteEntry> {
@@ -303,7 +311,7 @@ class CommandPalette {
 		commands.push({
 			label: "Project: Switch project...",
 			icon: "folder-open",
-			query: "",
+			query: PROJECT_PREFIX,
 		});
 		commands.push({
 			label: "Project: Show project in explorer",

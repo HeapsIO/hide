@@ -69,9 +69,10 @@ class TitleBar {
 		titleText.textContent = text;
 		title.classList.toggle("progress", isProgress);
 		title.title = ide.projectDir
-			+ "\nSearch projects and files (" + config.get("key.commandPalette.open") + ")"
+			+ "\nSearch sheets and files (" + config.get("key.commandPalette.open") + ")"
 			+ "\nRun commands (" + config.get("key.commandPalette.commands") + ")"
-			+ "\nGo to database sheet (" + config.get("key.commandPalette.sheets") + ")";
+			+ "\nGo to database sheet (" + config.get("key.commandPalette.sheets") + ")"
+			+ "\nSwitch project (" + config.get("key.commandPalette.projects") + ")";
 	}
 
 	public function openCommandPalette( query : String ) {
@@ -106,6 +107,7 @@ class TitleBar {
 			case k if( k == Keys.normalizeKey(config.get("key.commandPalette.open")) ): "";
 			case k if( k == Keys.normalizeKey(config.get("key.commandPalette.commands")) ): CommandPalette.COMMAND_PREFIX;
 			case k if( k == Keys.normalizeKey(config.get("key.commandPalette.sheets")) ): CommandPalette.SHEET_PREFIX;
+			case k if( k == Keys.normalizeKey(config.get("key.commandPalette.projects")) ): CommandPalette.PROJECT_PREFIX;
 			default: null;
 		}
 		if( query == null )

@@ -67,6 +67,7 @@
 	"key.commandPalette.open" : "Ctrl-P",
 	"key.commandPalette.commands" : "Ctrl-Shift-P",
 	"key.commandPalette.sheets" : "Ctrl-Alt-P",
+	"key.commandPalette.projects" : "Ctrl-R",
 	"key.view.reopenLastClosedTab" : "Ctrl-Shift-T",
 
 	// File tree
