@@ -9,6 +9,9 @@ class TitleBar {
 
 	var menuBar : js.html.Element;
 	var title : js.html.Element;
+	var titleText : js.html.Element;
+	var centerPill : js.html.Element;
+	var paletteMenu : electron.Menu = new electron.Menu();
 	var current : hide.comp.ContextMenu;
 	var currentButton : js.html.Element;
 
@@ -30,19 +33,23 @@ class TitleBar {
 		menuBar.classList.add("menu-bar");
 		left.appendChild(menuBar);
 
-		var center = doc.createDivElement();
-		center.classList.add("center");
-		element.appendChild(center);
-
-		launcher = doc.createDivElement();
-		launcher.classList.add("launcher");
-		center.appendChild(launcher);
-
-		title = doc.createDivElement();
-		title.classList.add("title");
-		center.appendChild(title);
+		hide.html.Html.build(element,
+			<div id="pill" class="center">
+				<div id="launcherSlot" class="launcher"></div>
+				<div id="titleButton" class="title" onclick={() -> openCommandPalette("")}>
+					<div class="ico ico-search"></div>
+					<span id="titleSpan"></span>
+				</div>
+			</div>
+		);
+		centerPill = pill;
+		launcher = launcherSlot;
+		title = titleButton;
+		titleText = titleSpan;
 
 		doc.body.prepend(element);
+
+		js.Browser.window.addEventListener("keydown", onKeyDown);
 
 		// the native buttons only take #rrggbb colors
 		function toHex( color : String ) {
@@ -56,11 +63,24 @@ class TitleBar {
 		window.setTitleBarOverlay(toHex(style.backgroundColor), toHex(style.color));
 	}
 
-	public function setTitle( text : String ) {
-		title.textContent = text;
+	public function setTitle( text : String, isProgress : Bool ) {
+		var ide = hide.Ide.inst;
+		var config = ide.currentConfig;
+		titleText.textContent = text;
+		title.classList.toggle("progress", isProgress);
+		title.title = ide.projectDir
+			+ "\nSearch projects and files (" + config.get("key.commandPalette.open") + ")"
+			+ "\nRun commands (" + config.get("key.commandPalette.commands") + ")"
+			+ "\nGo to database sheet (" + config.get("key.commandPalette.sheets") + ")";
+	}
+
+	public function openCommandPalette( query : String ) {
+		current?.close();
+		new CommandPalette(centerPill, paletteMenu, query);
 	}
 
 	public function setMenu( menu : electron.Menu ) {
+		paletteMenu = menu;
 		current?.close();
 		menuBar.innerHTML = "";
 
@@ -76,6 +96,23 @@ class TitleBar {
 			button.addEventListener("click", (_) -> if( !wasOpen ) open(button, item));
 			button.addEventListener("mouseenter", (_) -> if( current != null && currentButton != button ) open(button, item));
 		}
+	}
+
+	function onKeyDown( e : js.html.KeyboardEvent ) {
+		if( e.defaultPrevented )
+			return;
+		var config = hide.Ide.inst.currentConfig;
+		var query = switch( Keys.getEventKey(e) ) {
+			case k if( k == Keys.normalizeKey(config.get("key.commandPalette.open")) ): "";
+			case k if( k == Keys.normalizeKey(config.get("key.commandPalette.commands")) ): CommandPalette.COMMAND_PREFIX;
+			case k if( k == Keys.normalizeKey(config.get("key.commandPalette.sheets")) ): CommandPalette.SHEET_PREFIX;
+			default: null;
+		}
+		if( query == null )
+			return;
+		e.preventDefault();
+		e.stopPropagation();
+		openCommandPalette(query);
 	}
 
 	function open( button : js.html.Element, item : electron.MenuItem ) {

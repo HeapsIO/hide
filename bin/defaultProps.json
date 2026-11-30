@@ -64,6 +64,9 @@
 	"key.view.refresh" : "F5",
 	"key.view.refreshApp" : "Ctrl-F5",
 	"key.gameLauncher.toggle" : "Ctrl-F5",
+	"key.commandPalette.open" : "Ctrl-P",
+	"key.commandPalette.commands" : "Ctrl-Shift-P",
+	"key.commandPalette.sheets" : "Ctrl-Alt-P",
 	"key.view.reopenLastClosedTab" : "Ctrl-Shift-T",
 
 	// File tree
@@ -94,7 +97,7 @@
 	"key.sceneeditor.showAll": "Ctrl-H",
 	"key.sceneeditor.isolate": "I",
 	"key.sceneeditor.selectParent": "Backspace",
-	"key.sceneeditor.reparent": "Ctrl-P",
+	"key.sceneeditor.reparent": "Shift-P",
 	"key.sceneeditor.editPivot" : "P",
 	"key.sceneeditor.localTransformsToggle": "D",
 	"key.sceneeditor.gridToggle": "G",

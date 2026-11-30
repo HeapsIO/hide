@@ -48,6 +48,25 @@ class Keys {
 	public function processEvent( e : Element.Event, config : Config.ReadOnlyConfig ) {
 		if (disabledStack > 0)
 			return false;
+		if( triggerKey(e, getEventKey(cast e), config) ) {
+			e.stopPropagation();
+			e.preventDefault();
+			return true;
+		}
+
+		return false;
+	}
+
+	static var warnedKeys = new Map<String, Bool>();
+	static final MODIFIERS = ["Alt", "Ctrl", "Command", "Shift"];
+	static public function normalizeKey( key : String ) : String {
+		var parts = key.split("-");
+		var modifiers = [for( m in MODIFIERS ) if( parts.contains(m) ) m];
+		var others = [for( p in parts ) if( !MODIFIERS.contains(p) ) p];
+		return modifiers.concat(others).join("-");
+	}
+
+	static public function getEventKey( e : js.html.KeyboardEvent ) : String {
 		var parts = [];
 		if( e.altKey )
 			parts.push("Alt");
@@ -68,18 +87,8 @@ class Keys {
 			else
 				parts.push(""+e.keyCode);
 		}
-
-		var key = parts.join("-");
-		if( triggerKey(e, key, config) ) {
-			e.stopPropagation();
-			e.preventDefault();
-			return true;
-		}
-
-		return false;
+		return parts.join("-");
 	}
-
-	static var warnedKeys = new Map<String, Bool>();
 
 	static public function matchJsEvent(shortcutName : String, event: js.html.KeyboardEvent, config : Config.ReadOnlyConfig) {
 		var keyCode : String = config.get("key."+shortcutName);

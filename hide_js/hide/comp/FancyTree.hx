@@ -488,7 +488,7 @@ class FancyTree<TreeItem> extends hide.comp.Component {
 			return;
 		}
 
-		if (e.key.length == 1 && quickGoto) {
+		if (e.key.length == 1 && quickGoto && !e.ctrlKey && !e.altKey && !e.metaKey) {
 			if (searchBar.hasFocus())
 				return;
 			e.stopPropagation();
