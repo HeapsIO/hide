@@ -10,6 +10,7 @@ class TitleBar {
 	var menuBar : js.html.Element;
 	var title : js.html.Element;
 	var titleText : js.html.Element;
+	var pathText : js.html.Element;
 	var centerPill : js.html.Element;
 	var paletteMenu : electron.Menu = new electron.Menu();
 	var current : hide.comp.ContextMenu;
@@ -39,6 +40,7 @@ class TitleBar {
 				<div id="titleButton" class="title" onclick={() -> openCommandPalette("")}>
 					<div class="ico ico-search"></div>
 					<span id="titleSpan"></span>
+					<span id="pathSpan" class="path"></span>
 				</div>
 			</div>
 		);
@@ -46,6 +48,7 @@ class TitleBar {
 		launcher = launcherSlot;
 		title = titleButton;
 		titleText = titleSpan;
+		pathText = pathSpan;
 
 		doc.body.prepend(element);
 
@@ -67,9 +70,9 @@ class TitleBar {
 		var ide = hide.Ide.inst;
 		var config = ide.currentConfig;
 		titleText.textContent = text;
+		pathText.textContent = ide.projectDir;
 		title.classList.toggle("progress", isProgress);
-		title.title = ide.projectDir
-			+ "\nSearch sheets and files (" + config.get("key.commandPalette.open") + ")"
+		title.title = "Search sheets and files (" + config.get("key.commandPalette.open") + ")"
 			+ "\nRun commands (" + config.get("key.commandPalette.commands") + ")"
 			+ "\nGo to database sheet (" + config.get("key.commandPalette.sheets") + ")"
 			+ "\nGo to database id (" + config.get("key.cdb.globalSeekIds") + ")"

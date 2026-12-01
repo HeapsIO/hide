@@ -5473,6 +5473,10 @@ hide-popover {
 				color: #ccc;
 			}
 
+			> span.path {
+				color: #777;
+			}
+
 			&.progress > span {
 				color: #aaa;
 			}
