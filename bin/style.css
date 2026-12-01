@@ -307,14 +307,6 @@ select, input, textarea, .hide-dropdown >.dropdown-cont {
 	}
 }
 
-.global-seek {
-	.hide-dropdown{
-		width: auto;
-		margin-left: calc(50% - 400px);
-		margin-right: calc(50% - 400px);
-	}
-}
-
 input.file {
 	cursor : pointer;
 
@@ -5461,12 +5453,34 @@ hide-popover {
 
 		> .title {
 			flex-grow: 1;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 6px;
+			min-width: 0;
+			height: 100%;
 			padding: 0px 10px;
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-			text-align: center;
-			opacity: 0.6;
+			cursor: pointer;
+			-webkit-app-region: no-drag;
+
+			> .ico {
+				opacity: 0.5;
+			}
+
+			> span {
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+				color: #ccc;
+			}
+
+			&.progress > span {
+				color: #aaa;
+			}
+
+			&:hover {
+				background-color: color-mix(in oklch, var(--theme-crust), var(--theme-foreground) 8%);
+			}
 		}
 	}
 
@@ -5479,6 +5493,103 @@ hide-popover {
 
 	~ .hide-root {
 		height: calc(100vh - 30px);
+	}
+}
+
+/* hide.ui.CommandPalette */
+.command-palette {
+	position: fixed;
+	inset: auto;
+	margin: 0;
+	padding: 4px;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	max-height: min(600px, 70vh);
+
+	border: 1px solid color-mix(in oklch, var(--theme-crust), var(--theme-foreground) 15%);
+	border-radius: 6px;
+	background-color: var(--theme-mantle, #252525);
+	color: #ccc;
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+	font-family: var(--default-font);
+	font-size: 12px;
+
+	> input {
+		flex-shrink: 0;
+		height: 26px;
+		padding: 0 8px;
+		margin-bottom: 4px;
+		box-sizing: border-box;
+		border: 1px solid #3c78c8;
+		border-radius: 4px;
+		background-color: var(--theme-crust);
+		color: #ddd;
+		outline: none;
+	}
+
+	> .results {
+		overflow-y: auto;
+		min-height: 0;
+	}
+
+	.section {
+		padding: 6px 8px 2px 8px;
+		font-size: 11px;
+		color: #888;
+	}
+
+	.empty {
+		padding: 8px;
+		color: #888;
+	}
+
+	.entry {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		height: 22px;
+		padding: 0 8px;
+		border-radius: 4px;
+		cursor: pointer;
+		white-space: nowrap;
+
+		> .ico {
+			flex-shrink: 0;
+			width: 14px;
+			text-align: center;
+			opacity: 0.7;
+		}
+
+		> .label {
+			flex-shrink: 0;
+			color: #ddd;
+		}
+
+		> .detail {
+			flex-grow: 1;
+			min-width: 0;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			color: #888;
+		}
+
+		> .keys {
+			flex-shrink: 0;
+			color: #888;
+		}
+
+		&.selected {
+			background-color: #04395e;
+
+			> .label {
+				color: #fff;
+			}
+
+			> .detail, > .keys {
+				color: #aaa;
+			}
+		}
 	}
 }
 

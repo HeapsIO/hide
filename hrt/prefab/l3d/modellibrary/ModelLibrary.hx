@@ -174,7 +174,7 @@ class ModelLibrary extends Prefab {
 
 	function update( text : String ) {
 		#if editor
-		hide.Ide.inst.setProgress(text);
+		hide.Ide.inst.setWindowTitle(text);
 		#else
 		trace(text);
 		#end
@@ -905,7 +905,7 @@ class ModelLibrary extends Prefab {
 					compression();
 
 				var ide = hide.Ide.inst;
-				ide.setProgress();
+				ide.setWindowTitle();
 				if( errors.length > 0 )
 					ide.error(errors.join("\n"));
 			});
@@ -928,7 +928,7 @@ class ModelLibrary extends Prefab {
 				compression();
 
 				var ide = hide.Ide.inst;
-				ide.setProgress();
+				ide.setWindowTitle();
 				if( errors.length > 0 )
 					ide.error(errors.join("\n"));
 			});

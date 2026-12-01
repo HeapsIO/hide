@@ -347,6 +347,9 @@ class IdeData {
 			path = Ide.inst.getPath(path);
 		}
 
+		#if js
+		electron.App.showItemInFolder(path);
+		#else
 		switch(Sys.systemName()) {
 			case "Windows": {
 				var cmd = "explorer.exe /select," + '"' + StringTools.replace(path, "/", "\\") + '"';
@@ -357,6 +360,7 @@ class IdeData {
 				Sys.command('dbus-send --session --dest=org.freedesktop.FileManager1 --type=method_call /org/freedesktop/FileManager1 org.freedesktop.FileManager1.ShowItems array:string:"$path" string:""');
 			default: throw "Exploration not implemented on this platform";
 		}
+		#end
 	}
 
 

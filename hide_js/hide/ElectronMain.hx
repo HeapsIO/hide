@@ -123,8 +123,6 @@ class ElectronMain {
 
 		App.on("second-instance", function(e, argv : Array<String>, cwd : String) {
 			if( mainWindow == null || mainWindow.isDestroyed() ) return;
-			if( mainWindow.isMinimized() ) mainWindow.restore();
-			if( !background ) mainWindow.focus();
 			send(mainWindow.webContents, "hide-app-open", filterArgv(argv, cwd));
 		});
 		App.on("open-file", function(e : Dynamic, file : String) {
@@ -600,6 +598,7 @@ class ElectronMain {
 		h.set("app.isFocused", (wc) -> BrowserWindow.getFocusedWindow() != null);
 		h.set("app.clearCache", (wc : WebContents) -> wc.session.clearCache());
 		h.set("app.createCrashReport", (wc, info : String) -> createCrashReport(info));
+		h.set("app.showItemInFolder", (wc, path : String) -> Shell.showItemInFolder(js.node.Path.normalize(path)));
 		h.set("shortcut.register", function(wc : WebContents, accel : String) {
 			var ok = GlobalShortcut.register(accel, () -> send(wc, "hide-shortcut", accel));
 			if( ok ) {
@@ -789,7 +788,12 @@ class ElectronMain {
 			var win = getWin(wc, id);
 			if( b == false ) win.hide() else if( background ) win.showInactive() else win.show();
 		});
-		h.set("win.focus", (wc, id) -> if( !background ) getWin(wc, id).focus());
+		h.set("win.focus", function(wc, id) {
+			if( background ) return;
+			var win = getWin(wc, id);
+			if( win.isMinimized() ) win.restore();
+			win.focus();
+		});
 		h.set("win.blur", (wc, id) -> getWin(wc, id).blur());
 		h.set("win.close", function(wc : WebContents, id : Null<Int>, force : Bool) {
 			var win = id == null ? BrowserWindow.fromWebContents(wc) : BrowserWindow.fromId(id);

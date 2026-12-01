@@ -37,6 +37,8 @@ class Ide extends hide.tools.IdeData {
 	public var gamePad(default,null) : hxd.Pad;
 	public var localStorage(get,never) : js.html.Storage;
 
+	public var titleBar(default, null) : hide.ui.TitleBar;
+
 	var window : electron.Window;
 	var zones : Map<hide.ui.View.DisplayPosition, hide.html.comp.TabViewContainer>;
 	var middleZones : hide.html.comp.SplitContainer;
@@ -74,7 +76,6 @@ class Ide extends hide.tools.IdeData {
 	static inline var PENDING_LINK = "hide-pending-link";
 
 	var customMenus : Array<electron.MenuItem> = [];
-	var titleBar : hide.ui.TitleBar;
 
 	function new() {
 		super();
@@ -262,8 +263,12 @@ class Ide extends hide.tools.IdeData {
 		// handle commandline parameters
 		electron.App.onOpen(function(args) {
 			if( hasReloaded ) return;
+			var isFocusNeeded = false;
 			for( arg in args )
-				openArg(arg);
+				if( !openArg(arg) )
+					isFocusNeeded = true;
+			if( isFocusNeeded )
+				window.focus();
 		});
 
 		electron.App.onGpuCrash(function(details) {
@@ -851,7 +856,7 @@ class Ide extends hide.tools.IdeData {
 	}
 
 	function loadProject() {
-		setProgress();
+		setWindowTitle();
 		hxsl.Cache.clear();
 
 		var localDir = sys.FileSystem.exists(resourceDir) ? resourceDir : projectDir;
@@ -1471,13 +1476,33 @@ class Ide extends hide.tools.IdeData {
 		browseRec("");
 	}
 
-	public function setProgress( ?text : String ) {
-		if( text == null ) {
-			var title = currentConfig.get("hide.windowTitle");
-			text = title != null ? title : ((isCDB ? "CastleDB" : "HIDE") + " - " + projectDir);
+	public function setWindowTitle( ?text : String ) {
+		if( text != null ) {
+			window.title = text;
+			titleBar?.setTitle(text, true);
+			return;
 		}
-		window.title = text;
-		titleBar?.setTitle(text);
+		var title = currentConfig.get("hide.windowTitle");
+		window.title = title != null ? title : ((isCDB ? "CastleDB" : "HIDE") + " - " + projectDir);
+		titleBar?.setTitle(isProjectValid() ? getProjectName(projectDir) : "No project", false);
+	}
+
+	public function getProjectName( dir : String ) : String {
+		var props = dir + "/res/props.json";
+		if( sys.FileSystem.exists(props) ) {
+			var name : String = Reflect.field(parseJSON(sys.io.File.getContent(props)), "project.name");
+			if( name != null )
+				return name;
+		}
+		return new haxe.io.Path(dir).file;
+	}
+
+	public function switchProject( dir : String ) {
+		for( v in views )
+			if( !v.onBeforeClose() )
+				return;
+		setProject(dir);
+		reload();
 	}
 
 	public function runCommand(cmd, ?callb:String->Void) {
@@ -1487,7 +1512,7 @@ class Ide extends hide.tools.IdeData {
 		js.node.ChildProcess.exec(c, function(e:js.node.ChildProcess.ChildProcessExecError,_,_) callb(e == null ? null : e.message));
 	}
 
-	function chooseProject() {
+	public function chooseProject() {
 		chooseDirectory(function(dir) {
 			if( dir == null ) return;
 			if( StringTools.endsWith(dir,"/res") || StringTools.endsWith(dir,"\\res") )
@@ -1516,11 +1541,7 @@ class Ide extends hide.tools.IdeData {
 				globalState.set("recentProjects", recents);
 				continue;
 			}
-			new Element("<menu>").attr("label",v).appendTo(menu.find(".project .recents")).click(function(_){
-				var dir = v;
-				setProject(dir);
-				reload(); // Reload stylesheets
-			});
+			new Element("<menu>").attr("label",v).appendTo(menu.find(".project .recents")).click((_) -> switchProject(v));
 		}
 		menu.find(".project .open").click((_) -> chooseProject());
 		menu.find(".project .clear").click(function(_) {
@@ -1539,11 +1560,11 @@ class Ide extends hide.tools.IdeData {
 		});
 		menu.find(".build-files").click(function(_) {
 			hrt.impl.BuildTools.buildAllFiles(resourceDir + "/", function(percent, currentFile) {
-				setProgress('($percent%) $currentFile');
+				setWindowTitle('($percent%) $currentFile');
 			}, function(msg) {
 				error(msg);
 			}, function(count, errCount) {
-				setProgress();
+				setWindowTitle();
 			});
 		});
 
@@ -1900,17 +1921,14 @@ class Ide extends hide.tools.IdeData {
 		open(ext.component, { path : path }, onCreate, onOpen);
 	}
 
-	public function openArg( arg : String ) {
-		if( StringTools.startsWith(arg, FILE_LINK) ) {
-			openLink(arg);
-			return;
-		}
-		if( StringTools.startsWith(arg, "cdb://") ) {
-			hide.view.RemoteConsoleView.onOpenUri(arg);
-			return;
-		}
+	public function openArg( arg : String ) : Bool {
+		if( StringTools.startsWith(arg, FILE_LINK) )
+			return openLink(arg);
+		if( StringTools.startsWith(arg, "cdb://") )
+			return hide.view.RemoteConsoleView.onOpenUri(arg);
 		if( sys.FileSystem.exists(arg) )
 			openFile(arg);
+		return false;
 	}
 
 	public function getFileLink( path : String ) {
@@ -1918,22 +1936,22 @@ class Ide extends hide.tools.IdeData {
 		return FILE_LINK + StringTools.urlEncode(getProjectName(projectDir)) + "/" + parts.join("/");
 	}
 
-	function openLink( uri : String ) {
+	function openLink( uri : String ) : Bool {
 		var target = getLinkTarget(uri);
-		if( target == null ) {
-			hide.view.RemoteConsoleView.onOpenUri(uri);
-			return;
-		}
+		if( target == null )
+			return hide.view.RemoteConsoleView.onOpenUri(uri);
 		if( target.dir == projectDir ) {
 			openFile(target.file);
-			return;
+			return false;
 		}
+		window.focus();
 		for( v in views )
 			if( !v.onBeforeClose() )
-				return;
+				return false;
 		js.Browser.window.sessionStorage.setItem(PENDING_LINK, uri);
 		setProject(target.dir);
 		reload();
+		return false;
 	}
 
 	function getLinkTarget( uri : String ) : { dir : String, file : String } {
@@ -1954,16 +1972,6 @@ class Ide extends hide.tools.IdeData {
 
 	function isLinkFile( file : String ) {
 		return sys.FileSystem.exists(file) && !sys.FileSystem.isDirectory(file);
-	}
-
-	function getProjectName( dir : String ) : String {
-		var props = dir + "/res/props.json";
-		if( sys.FileSystem.exists(props) ) {
-			var name : String = Reflect.field(parseJSON(sys.io.File.getContent(props)), "project.name");
-			if( name != null )
-				return name;
-		}
-		return new haxe.io.Path(dir).file;
 	}
 
 	function findProject( name : String ) : String {
