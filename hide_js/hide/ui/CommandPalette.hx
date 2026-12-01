@@ -405,6 +405,7 @@ class CommandPalette {
 			if (batchFiles == null) {
 				batchFiles = [];
 				findBatchFiles();
+				batchFiles.sort(Reflect.compare);
 			}
 			for (file in batchFiles) {
 				commands.push({
@@ -430,16 +431,18 @@ class CommandPalette {
 		return [{title: "Commands", entries: matches}];
 	}
 
-	function findBatchFiles( dir : String = "") {
+	function findBatchFiles( dir : String = "" ) {
 		var absDir = dir == "" ? ide.projectDir : ide.projectDir + "/" + dir;
-		if (absDir == ide.resourceDir)
+		var entries = try node.Fs.readdirSync(absDir, {withFileTypes: true}) catch (_) {
 			return;
-		for (name in sys.FileSystem.readDirectory(absDir)) {
-			var path = dir == "" ? name : dir + "/" + name;
-			if (sys.FileSystem.isDirectory(absDir + "/" + name)) {
-				if (!StringTools.startsWith(name, ".") && name != "node_modules")
+		}
+		for (entry in entries) {
+			var path = dir == "" ? entry.name : dir + "/" + entry.name;
+			if (entry.isDirectory()) {
+				var isSkipped = StringTools.startsWith(entry.name, ".") || entry.name == "node_modules" || absDir + "/" + entry.name == ide.resourceDir;
+				if (!isSkipped)
 					findBatchFiles(path);
-			} else if (haxe.io.Path.extension(name).toLowerCase() == "bat") {
+			} else if (entry.isFile() && haxe.io.Path.extension(entry.name).toLowerCase() == "bat") {
 				batchFiles.push(path);
 			}
 		}

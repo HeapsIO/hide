@@ -1462,7 +1462,7 @@ class Ide extends hide.tools.IdeData {
 			if( path == ".tmp" ) return;
 			if( path == ".backed" ) return;
 
-			var entries : Array<Dynamic> = (js.node.Fs : Dynamic).readdirSync(resourceDir + "/" + path, { withFileTypes : true });
+			var entries = node.Fs.readdirSync(resourceDir + "/" + path, { withFileTypes : true });
 			for( entry in entries ) {
 				var p = path == "" ? entry.name : path + "/" + entry.name;
 				var isDir : Bool = entry.isSymbolicLink() ? js.node.Fs.statSync(resourceDir + "/" + p).isDirectory() : entry.isDirectory();
