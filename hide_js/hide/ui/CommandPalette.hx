@@ -155,7 +155,7 @@ class CommandPalette {
 		rows[selected]?.classList.remove("selected");
 		selected = index < 0 ? 0 : (index >= rows.length ? rows.length - 1 : index);
 		rows[selected].classList.add("selected");
-		rows[selected].scrollIntoView({block: NEAREST});
+		rows[selected].scrollIntoView({block: js.html.ScrollLogicalPosition.NEAREST});
 	}
 
 	function run( entry : CommandPaletteEntry ) {
