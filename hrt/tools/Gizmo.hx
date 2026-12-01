@@ -116,6 +116,7 @@ class Gizmo extends h3d.scene.Object {
 	var initialAbsPos : h3d.Matrix;
 	var initialRay : h3d.col.Ray;
 	var initialMousePos : h2d.col.Point;
+	var initialGizmoScale : Float;
 	var interactives : Array<h3d.scene.Interactive> = [];
 
 	public function new(parent: h3d.scene.Object) {
@@ -258,6 +259,7 @@ class Gizmo extends h3d.scene.Object {
 
 	function startMove(handle: Handle) {
 		initialAbsPos = this.getAbsPos().clone();
+		initialGizmoScale = gizmo.scaleX;
 		if (onStartMove != null)
 			onStartMove(handle);
 
@@ -339,6 +341,7 @@ class Gizmo extends h3d.scene.Object {
 					localQuat.multiply(deltaRotation, initialRotation);
 					setRotationQuat(localQuat);
 				case Scale:
+					delta *= 1.0 / initialGizmoScale;
 					if (handle == Center) {
 						var v = new h2d.col.Point(mouseX, mouseY) - initialMousePos;
 						v.y *= -1;
