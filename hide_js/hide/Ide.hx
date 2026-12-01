@@ -37,6 +37,8 @@ class Ide extends hide.tools.IdeData {
 	public var gamePad(default,null) : hxd.Pad;
 	public var localStorage(get,never) : js.html.Storage;
 
+	public var titleBar(default, null) : hide.ui.TitleBar;
+
 	var window : electron.Window;
 	var zones : Map<hide.ui.View.DisplayPosition, hide.html.comp.TabViewContainer>;
 	var middleZones : hide.html.comp.SplitContainer;
@@ -74,7 +76,6 @@ class Ide extends hide.tools.IdeData {
 	static inline var PENDING_LINK = "hide-pending-link";
 
 	var customMenus : Array<electron.MenuItem> = [];
-	var titleBar : hide.ui.TitleBar;
 
 	function new() {
 		super();

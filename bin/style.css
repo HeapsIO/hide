@@ -307,14 +307,6 @@ select, input, textarea, .hide-dropdown >.dropdown-cont {
 	}
 }
 
-.global-seek {
-	.hide-dropdown{
-		width: auto;
-		margin-left: calc(50% - 400px);
-		margin-right: calc(50% - 400px);
-	}
-}
-
 input.file {
 	cursor : pointer;
 

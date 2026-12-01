@@ -72,6 +72,7 @@ class TitleBar {
 			+ "\nSearch sheets and files (" + config.get("key.commandPalette.open") + ")"
 			+ "\nRun commands (" + config.get("key.commandPalette.commands") + ")"
 			+ "\nGo to database sheet (" + config.get("key.commandPalette.sheets") + ")"
+			+ "\nGo to database id (" + config.get("key.cdb.globalSeekIds") + ")"
 			+ "\nSwitch project (" + config.get("key.commandPalette.projects") + ")";
 	}
 
@@ -108,6 +109,7 @@ class TitleBar {
 			case k if( k == Keys.normalizeKey(config.get("key.commandPalette.commands")) ): CommandPalette.COMMAND_PREFIX;
 			case k if( k == Keys.normalizeKey(config.get("key.commandPalette.sheets")) ): CommandPalette.SHEET_PREFIX;
 			case k if( k == Keys.normalizeKey(config.get("key.commandPalette.projects")) ): CommandPalette.PROJECT_PREFIX;
+			case k if( k == Keys.normalizeKey(config.get("key.cdb.globalSeekIds")) || k == Keys.normalizeKey(config.get("key.cdb.sheetSeekIds")) ): CommandPalette.ID_PREFIX;
 			default: null;
 		}
 		if( query == null )

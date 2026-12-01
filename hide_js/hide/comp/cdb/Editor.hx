@@ -214,10 +214,10 @@ class Editor extends Component {
 		keys.register("cdb.globalSeek", () -> {
 			if (this.displayMode == Table.DisplayMode.AllProperties)
 				return;
-			new GlobalSeek(cdbTable.element, cdbTable, Sheets, currentSheet);
+			ide.titleBar?.openCommandPalette(hide.ui.CommandPalette.SHEET_PREFIX);
 		});
-		keys.register("cdb.sheetSeekIds", () -> new GlobalSeek(cdbTable.element, cdbTable, LocalIds, currentSheet));
-		keys.register("cdb.globalSeekIds", () -> new GlobalSeek(cdbTable.element, cdbTable, GlobalIds, currentSheet));
+		keys.register("cdb.sheetSeekIds", () -> ide.titleBar?.openCommandPalette(hide.ui.CommandPalette.ID_PREFIX + currentSheet.name + ":"));
+		keys.register("cdb.globalSeekIds", () -> ide.titleBar?.openCommandPalette(hide.ui.CommandPalette.ID_PREFIX));
 
 		filterFlags = (Regular: FilterFlags) | (Warning: FilterFlags) | (Error: FilterFlags);
 

@@ -22,8 +22,10 @@ class CommandPalette {
 	public static inline var COMMAND_PREFIX = ">";
 	public static inline var SHEET_PREFIX = "#";
 	public static inline var PROJECT_PREFIX = "~";
+	public static inline var ID_PREFIX = "@";
 	static inline var MAX_FILES = 100;
 	static inline var MAX_SHEETS = 10;
+	static inline var MAX_IDS = 200;
 
 	var ide : hide.Ide;
 
@@ -32,6 +34,7 @@ class CommandPalette {
 	var projects : Array<{dir : String, name : String}> = [];
 	var files : Array<String>;
 	var batchFiles : Array<String>;
+	var cdbIds : Array<{sheet : cdb.Sheet, line : Int, label : String, searchText : String, detail : String, isSeparator : Bool}>;
 
 	var element : js.html.Element;
 	var input : js.html.InputElement;
@@ -54,7 +57,7 @@ class CommandPalette {
 		var doc = js.Browser.document;
 		hide.html.Html.build(doc.body,
 			<div id="root" class="command-palette" popover="auto">
-				<input id="search" type="text" spellcheck="false" placeholder={'Search sheets and files, type $COMMAND_PREFIX for commands, $SHEET_PREFIX for sheets, $PROJECT_PREFIX for projects'}/>
+				<input id="search" type="text" spellcheck="false" placeholder={'Search sheets and files, type $COMMAND_PREFIX for commands, $SHEET_PREFIX for sheets, $ID_PREFIX for ids, $PROJECT_PREFIX for projects'}/>
 				<div id="list" class="results"></div>
 			</div>
 		);
@@ -97,6 +100,8 @@ class CommandPalette {
 			sections = getCommandSections(StringTools.trim(value.substr(COMMAND_PREFIX.length)));
 		else if (StringTools.startsWith(value, SHEET_PREFIX))
 			sections = [{title: "Database sheets", entries: getSheetEntries(createSearch(value.substr(SHEET_PREFIX.length)), null)}];
+		else if (StringTools.startsWith(value, ID_PREFIX))
+			sections = [{title: "Database ids", entries: getIdEntries(value.substr(ID_PREFIX.length))}];
 		else if (StringTools.startsWith(value, PROJECT_PREFIX))
 			sections = [{title: "Projects", entries: getProjectEntries(createSearch(value.substr(PROJECT_PREFIX.length)))}];
 		else
@@ -185,6 +190,12 @@ class CommandPalette {
 			query: SHEET_PREFIX,
 		});
 		actions.push({
+			label: "Go to database id",
+			keys: ID_PREFIX,
+			icon: "key",
+			query: ID_PREFIX,
+		});
+		actions.push({
 			label: "Switch project",
 			keys: PROJECT_PREFIX,
 			icon: "folder-open",
@@ -224,6 +235,71 @@ class CommandPalette {
 			action: () -> ide.chooseProject(),
 		});
 		return projectEntries;
+	}
+
+	function getIdEntries( query : String ) : Array<CommandPaletteEntry> {
+		if (!ide.isProjectValid())
+			return [];
+		if (cdbIds == null)
+			gatherCdbIds();
+
+		var sheetName : String = null;
+		var colon = query.indexOf(":");
+		if (colon >= 0) {
+			sheetName = query.substr(0, colon).toLowerCase();
+			query = query.substr(colon + 1);
+		}
+		var search = createSearch(query);
+
+		var result : Array<CommandPaletteEntry> = [];
+		for (id in cdbIds) {
+			if (sheetName != null && id.sheet.name.toLowerCase() != sheetName)
+				continue;
+			if (search != null && hide.Search.computeSearchRanges(id.searchText, search) == null)
+				continue;
+			var sheet = id.sheet;
+			var line = id.line;
+			result.push({
+				label: id.label,
+				detail: id.detail,
+				icon: id.isSeparator ? "bookmark" : "key",
+				ranges: hide.Search.computeSearchRanges(id.label, search),
+				action: () -> hide.comp.cdb.Editor.openReference2(sheet, [hrt.tools.CdbUtils.PathPart.Line(line)]),
+			});
+			if (result.length >= MAX_IDS)
+				break;
+		}
+		return result;
+	}
+
+	function gatherCdbIds() {
+		cdbIds = [];
+		for (sheet in ide.database.sheets) {
+			if (sheet.props.hide || sheet.idCol == null || sheet.lines == null)
+				continue;
+			var separatorTitles : Array<String> = [];
+			var separatorIndex = 0;
+			for (i in 0...sheet.lines.length) {
+				while (separatorIndex < sheet.separators.length && sheet.separators[separatorIndex].index == i) {
+					var separator = sheet.separators[separatorIndex];
+					var level = separator.level ?? 0;
+					if (separatorTitles.length > level)
+						separatorTitles.splice(level, separatorTitles.length);
+					if (separator.title != null) {
+						var path = [sheet.name].concat(separatorTitles).join(" > ");
+						cdbIds.push({sheet: sheet, line: i, label: separator.title, searchText: separator.title, detail: path, isSeparator: true});
+					}
+					separatorTitles[level] = separator.title;
+					separatorIndex++;
+				}
+				var id : String = Reflect.field(sheet.lines[i], sheet.idCol.name);
+				if (id == null || id == "")
+					continue;
+				var disp = sheet.index.get(id)?.disp ?? id;
+				var path = [sheet.name].concat(separatorTitles).join(" > ");
+				cdbIds.push({sheet: sheet, line: i, label: disp, searchText: disp == id ? id : disp + " " + id, detail: disp == id ? path : id + " - " + path, isSeparator: false});
+			}
+		}
 	}
 
 	function getSheetEntries( search : hide.Search.SearchQuery, maxCount : Null<Int> ) : Array<CommandPaletteEntry> {
