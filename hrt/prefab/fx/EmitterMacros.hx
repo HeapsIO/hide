@@ -114,8 +114,8 @@ class EmitterMacros {
 				copy.push(macro @:pos(p) this.$n = from.$n);
 			} else {
 				// the modes of the components
-				f.kind = switch( f.kind ) { case FVar(t, _): FVar(t, macro [null, null, null]); default: f.kind; };
-				load.push(macro @:pos(p) this.$n = hrt.prefab.fx.EmitterParam.parseVec(data.$n));
+				f.kind = switch( f.kind ) { case FVar(t, _): FVar(t, macro [for( _ in 0...$v{dim} ) null]); default: f.kind; };
+				load.push(macro @:pos(p) this.$n = hrt.prefab.fx.EmitterParam.parseVec(data.$n, $v{dim}));
 				save.push(macro @:pos(p) { var v = hrt.prefab.fx.EmitterParam.saveVec(this, $def, this.$n); if( v != null ) data.$n = v; });
 				getCases.push({ values: [macro $v{n}], expr: macro this.$n[comp] });
 				setCases.push({ values: [macro $v{n}], expr: macro this.$n[comp] = m });

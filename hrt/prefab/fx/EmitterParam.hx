@@ -19,9 +19,7 @@ enum ParamMode {
 	CurveRange;
 }
 
-// the modes of the components of a vector param, x y z
-typedef ParamVec2 = Array<ParamMode>;
-typedef ParamVec3 = Array<ParamMode>;
+typedef ParamVec = Array<ParamMode>;
 
 typedef ParamDef = {
 	var name : String;
@@ -85,11 +83,11 @@ class EmitterParam {
 	}
 
 	// a vector param is saved as { x, y, z }, with only its set components
-	public static function parseVec( v : Dynamic ) : Array<ParamMode> {
-		return [for( i in 0...3 ) v == null ? null : parseMode(Reflect.field(v, COMPONENTS[i]))];
+	public static function parseVec( v : Dynamic, size : Int ) : ParamVec {
+		return [for( i in 0...size ) v == null ? null : parseMode(Reflect.field(v, COMPONENTS[i]))];
 	}
 
-	public static function saveVec( owner : Prefab, def : ParamDef, v : Array<ParamMode> ) : Dynamic {
+	public static function saveVec( owner : Prefab, def : ParamDef, v : ParamVec ) : Dynamic {
 		var o : Dynamic = null;
 		for( i in 0...def.def.length ) {
 			var m = saved(owner, def, i, v[i]);

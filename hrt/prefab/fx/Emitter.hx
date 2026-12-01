@@ -1769,19 +1769,19 @@ class Emitter extends Object3D implements hrt.prefab.fx.EmitterParam.IEmitter {
 
 	@:group("Particle Movement")
 	@:param(PVec(3), Spawn) @:disp("Start Speed", "Initial speed in the emitter orientation")
-	public var startSpeed : ParamVec3;
+	public var startSpeed : ParamVec;
 	@:param(PVec(3), Spawn) @:disp("Start World Speed", "Initial speed in world space")
-	public var startWorldSpeed : ParamVec3;
+	public var startWorldSpeed : ParamVec;
 	@:param(PVec(3), Particle) @:disp("Speed", "Speed in the emitter orientation, added to the velocity without being accumulated")
-	public var partSpeed : ParamVec3;
+	public var partSpeed : ParamVec;
 	@:param(PVec(3), Particle) @:disp("World Speed", "Speed in world space, added to the velocity without being accumulated")
-	public var partWorldSpeed : ParamVec3;
+	public var partWorldSpeed : ParamVec;
 	@:param(PVec(3), Particle) @:disp("Acceleration", "Acceleration in the emitter orientation, accumulated in the velocity")
-	public var partAcceleration : ParamVec3;
+	public var partAcceleration : ParamVec;
 	@:param(PVec(3), Particle) @:disp("World Acceleration", "Acceleration in world space (gravity, wind...), accumulated in the velocity")
-	public var partWorldAcceleration : ParamVec3;
+	public var partWorldAcceleration : ParamVec;
 	@:param(PVec(3, -360, 360), Particle) @:disp("Orbit Speed", "Rotation speed around the emitter, in degrees per second")
-	public var partOrbitSpeed : ParamVec3;
+	public var partOrbitSpeed : ParamVec;
 	@:s @:range(0, null) @:animate @:disp("Orbit Speed Multiplier", "Multiplier of the orbit speed of all the particles, animated over the emitter time")
 	public var orbitSpeedMultiplier : Float = 1;
 
@@ -1793,21 +1793,21 @@ class Emitter extends Object3D implements hrt.prefab.fx.EmitterParam.IEmitter {
 
 	@:group("Particle Transform")
 	@:param(PVec(3), Particle) @:disp("Offset", "Moves the particle along its own axes, without changing its movement")
-	public var partOffset : ParamVec3;
+	public var partOffset : ParamVec;
 	@:param(PVec(3), Particle) @:disp("Screen Offset", "Moves the particle along the screen axes when it faces the camera (X right, Y down, Z toward the camera)")
-	public var partScreenOffset : ParamVec3;
+	public var partScreenOffset : ParamVec;
 	@:param(PVec(3), Particle) @:disp("Pivot", "Pivot of the particle, relative to its size")
-	public var partPivot : ParamVec3;
+	public var partPivot : ParamVec;
 	@:param(PVec(3, 0, 360), Particle) @:disp("Rotation", "Rotation of the particle, in degrees")
-	public var partRotation : ParamVec3;
+	public var partRotation : ParamVec;
 	@:param(PVec(3, -360, 360), Particle) @:disp("Rotation Speed", "Rotation speed of the particle, in degrees per second, accumulated over its life and added to its Rotation")
-	public var partRotationSpeed : ParamVec3;
+	public var partRotationSpeed : ParamVec;
 	@:param(PFloat(), Particle, 1.) @:disp("Scale", "Uniform scale of the particle")
 	public var partScale : ParamMode;
 	@:s @:range(0, null) @:animate @:disp("Scale Multiplier", "Multiplier of the scale of all the particles, animated over the emitter time")
 	public var scaleMultiplier : Float = 1;
 	@:param(PVec(3), Particle, [1., 1., 1.]) @:disp("Stretch", "Scale of the particle on each of its axes")
-	public var partStretch : ParamVec3;
+	public var partStretch : ParamVec;
 	@:param(PFloat(0), Particle) @:disp("Stretch By Velocity", "Stretches the particle along its velocity")
 	public var partStretchVelocity : ParamMode;
 

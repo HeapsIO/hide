@@ -480,17 +480,17 @@ class Emitter2D extends Object2D implements hrt.prefab.fx.EmitterParam.IEmitter 
 
 	@:group("Particle Movement")
 	@:param(PVec(2, -10, 10), Spawn) @:disp("Start Speed", "Initial speed in the emitter orientation")
-	public var startSpeed : ParamVec2;
+	public var startSpeed : ParamVec;
 	@:param(PVec(2, -10, 10), Spawn) @:disp("Start World Speed", "Initial speed in world space")
-	public var startWorldSpeed : ParamVec2;
+	public var startWorldSpeed : ParamVec;
 	@:param(PVec(2, -10, 10), Particle) @:disp("Speed", "Speed in the emitter orientation, added to the velocity without being accumulated")
-	public var partSpeed : ParamVec2;
+	public var partSpeed : ParamVec;
 	@:param(PVec(2, -10, 10), Particle) @:disp("World Speed", "Speed in world space, added to the velocity without being accumulated")
-	public var partWorldSpeed : ParamVec2;
+	public var partWorldSpeed : ParamVec;
 	@:param(PVec(2, -10, 10), Particle) @:disp("Acceleration", "Acceleration in the emitter orientation, accumulated in the velocity")
-	public var partAcceleration : ParamVec2;
+	public var partAcceleration : ParamVec;
 	@:param(PVec(2, -10, 10), Particle) @:disp("World Acceleration", "Acceleration in world space (gravity, wind...), accumulated in the velocity")
-	public var partWorldAcceleration : ParamVec2;
+	public var partWorldAcceleration : ParamVec;
 	@:param(PFloat(-360, 360), Particle) @:disp("Orbit Speed", "Rotation speed around the emitter, in degrees per second")
 	public var partOrbitSpeed : ParamMode;
 	@:s @:range(0, 2) @:animate @:disp("Orbit Speed Multiplier", "Multiplier of the orbit speed of all the particles, animated over the emitter time")
@@ -504,7 +504,7 @@ class Emitter2D extends Object2D implements hrt.prefab.fx.EmitterParam.IEmitter 
 
 	@:group("Particle Transform")
 	@:param(PVec(2, -10, 10), Particle) @:disp("Offset", "Offset of the particle position, without effect on its movement")
-	public var partOffset : ParamVec2;
+	public var partOffset : ParamVec;
 	@:param(PFloat(0, 360), Particle) @:disp("Rotation", "Rotation of the particle, in degrees")
 	public var partRotation : ParamMode;
 	@:param(PFloat(0, 2), Particle, 1.) @:disp("Scale", "Uniform scale of the particle")
@@ -512,7 +512,7 @@ class Emitter2D extends Object2D implements hrt.prefab.fx.EmitterParam.IEmitter 
 	@:s @:range(0, 2) @:animate @:disp("Scale Multiplier", "Multiplier of the scale of all the particles, animated over the emitter time")
 	public var scaleMultiplier : Float = 1;
 	@:param(PVec(2, 0, 2), Particle, [1., 1.]) @:disp("Stretch", "Scale of the particle on each of its axes")
-	public var partStretch : ParamVec2;
+	public var partStretch : ParamVec;
 
 	@:group("Rendering")
 	@:s @:disp("Sprite Type", "Drawing of the particles: a plain color, a texture or a sprite sheet")
