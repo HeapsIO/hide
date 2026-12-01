@@ -62,6 +62,13 @@ class App {
 	}
 
 	/**
+		Opens the file explorer on the directory of `path`, with `path` selected
+	**/
+	public static function showItemInFolder( path : String ) {
+		Ipc.call("app.showItemInFolder", path);
+	}
+
+	/**
 		True if a debugger (VSCode, DevTools) is attached to this window through --remote-debugging-port
 	**/
 	public static function isDebuggerAttached() : Bool {

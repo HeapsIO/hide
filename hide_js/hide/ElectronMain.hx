@@ -598,6 +598,7 @@ class ElectronMain {
 		h.set("app.isFocused", (wc) -> BrowserWindow.getFocusedWindow() != null);
 		h.set("app.clearCache", (wc : WebContents) -> wc.session.clearCache());
 		h.set("app.createCrashReport", (wc, info : String) -> createCrashReport(info));
+		h.set("app.showItemInFolder", (wc, path : String) -> Shell.showItemInFolder(js.node.Path.normalize(path)));
 		h.set("shortcut.register", function(wc : WebContents, accel : String) {
 			var ok = GlobalShortcut.register(accel, () -> send(wc, "hide-shortcut", accel));
 			if( ok ) {
