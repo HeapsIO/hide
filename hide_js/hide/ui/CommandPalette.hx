@@ -31,6 +31,7 @@ class CommandPalette {
 	var menu : electron.Menu;
 	var projects : Array<{dir : String, name : String}> = [];
 	var files : Array<String>;
+	var batchFiles : Array<String>;
 
 	var element : js.html.Element;
 	var input : js.html.InputElement;
@@ -324,6 +325,20 @@ class CommandPalette {
 			action: () -> electron.Clipboard.set(ide.projectDir),
 		});
 
+		if (ide.isWindows && ide.isProjectValid()) {
+			if (batchFiles == null) {
+				batchFiles = [];
+				findBatchFiles();
+			}
+			for (file in batchFiles) {
+				commands.push({
+					label: "Run: " + file,
+					icon: "terminal",
+					action: () -> runBatch(file),
+				});
+			}
+		}
+
 		var search = hide.Search.createSearchQuery(query.toLowerCase());
 		if (search == null)
 			return [{title: "Commands", entries: commands}];
@@ -337,6 +352,30 @@ class CommandPalette {
 			matches.push(command);
 		}
 		return [{title: "Commands", entries: matches}];
+	}
+
+	function findBatchFiles( dir : String = "") {
+		var absDir = dir == "" ? ide.projectDir : ide.projectDir + "/" + dir;
+		if (absDir == ide.resourceDir)
+			return;
+		for (name in sys.FileSystem.readDirectory(absDir)) {
+			var path = dir == "" ? name : dir + "/" + name;
+			if (sys.FileSystem.isDirectory(absDir + "/" + name)) {
+				if (!StringTools.startsWith(name, ".") && name != "node_modules")
+					findBatchFiles(path);
+			} else if (haxe.io.Path.extension(name).toLowerCase() == "bat") {
+				batchFiles.push(path);
+			}
+		}
+	}
+
+	function runBatch( file : String ) {
+		var name = haxe.io.Path.withoutDirectory(file);
+		var dir = ide.projectDir + "/" + haxe.io.Path.directory(file);
+		js.node.ChildProcess.exec('start "$name" "$name"', {cwd: dir}, (error, _, _) -> {
+			if (error != null)
+				ide.error(error.message);
+		});
 	}
 
 	function createSearch( query : String ) : hide.Search.SearchQuery {
