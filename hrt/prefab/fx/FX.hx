@@ -874,7 +874,7 @@ class FX extends Object3D implements BaseFX {
 	public static function checkVersion( p : Prefab, data : Dynamic ) {
 		var v : Dynamic = data.version;
 		// a copy of loaded prefabs is current: an emitter saved inside an FX has no version of its own
-		if( v == VERSION || Prefab.loadingCopy )
+		if( v == VERSION || p.shared.isCopyLoad() )
 			return;
 		var version : Int = v == null ? 0 : v;
 		#if fx_migration

@@ -52,6 +52,11 @@ class #if editor ContextSharedBase #else ContextShared #end {
 	var editorTempLoad : Bool = false;
 
 	/**
+		Set to true while prefabs are created from a copy of loaded prefabs (copy / paste, duplicate), see isCopyLoad()
+	**/
+	var editorCopyLoad : Bool = false;
+
+	/**
 		True by default : any save in the editor is temporary, except while the prefab file is saved to disc (see Prefab.editorDiscSerialize).
 		Only read on the topmost shared, see isTempSave()
 	**/
@@ -73,6 +78,20 @@ class #if editor ContextSharedBase #else ContextShared #end {
 	public inline function isTempLoad() : Bool {
 		#if (editor || editor_hl)
 		return getTopShared().editorTempLoad;
+		#else
+		return false;
+		#end
+	}
+
+	/**
+		Returns true while the prefabs are created from a copy of loaded prefabs (copy / paste, duplicate): their data is
+		current, it doesn't need any upgrade. Always false in game.
+		Unlike isTempLoad(), only read on this shared: the files loaded by the copy (like the source of a reference,
+		loaded with its own shared) are not a copy.
+	**/
+	public inline function isCopyLoad() : Bool {
+		#if (editor || editor_hl)
+		return editorCopyLoad;
 		#else
 		return false;
 		#end
