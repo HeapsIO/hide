@@ -30,7 +30,7 @@ class ModelAnimPicker extends WebComponent {
 				<p>${targets.length > 0
 					? "Pick a model to preview its animation on."
 					: "No model plays the animations of this folder (same folder or hmd.animPaths)."}</p>
-				<input id="filter" type="search" placeholder="Filter models..." hidden={targets.length == 0}/>
+				<input id="filter" type="text" placeholder="Filter models..." hidden={targets.length == 0}/>
 				<div id="list" class="targets" hidden={targets.length == 0}></div>
 				<div class="footer">
 					<hide-button label="Browse..." onclick={() -> ide.chooseFile(["fbx", "hmd"], (path) -> pick(path))}/>
@@ -41,7 +41,25 @@ class ModelAnimPicker extends WebComponent {
 		);
 
 		var rows : Array<js.html.Element> = [];
-		for (path in targets) {
+		function select( index : Int ) {
+			for (i => r in rows)
+				r.classList.toggle("selected", i == index);
+			selected = index < 0 ? null : targets[index];
+			if (index >= 0)
+				rows[index].scrollIntoView({block: NEAREST});
+		}
+		function moveSelection( step : Int ) {
+			var i = targets.indexOf(selected) + step;
+			while (i >= 0 && i < rows.length) {
+				if (!rows[i].hidden) {
+					select(i);
+					return;
+				}
+				i += step;
+			}
+		}
+
+		for (i => path in targets) {
 			var name = path.split("/").pop();
 			hide.html.Html.build(list,
 				<div id="row" class="target" title={path}>
@@ -52,11 +70,7 @@ class ModelAnimPicker extends WebComponent {
 				</div>
 			);
 			row.classList.toggle("selected", path == selected);
-			row.onclick = () -> {
-				for (r in rows)
-					r.classList.toggle("selected", r == row);
-				selected = path;
-			};
+			row.onclick = () -> select(i);
 			row.ondblclick = () -> pick(path);
 			rows.push(row);
 		}
@@ -65,6 +79,26 @@ class ModelAnimPicker extends WebComponent {
 			var text = filter.value.toLowerCase();
 			for (i => r in rows)
 				r.hidden = targets[i].toLowerCase().indexOf(text) < 0;
+			var current = targets.indexOf(selected);
+			if (current < 0 || rows[current].hidden) {
+				select(-1);
+				moveSelection(1);
+			}
+		};
+		filter.onkeydown = (e : js.html.KeyboardEvent) -> {
+			switch (e.key) {
+				case "Escape":
+					onCancel();
+				case "Enter":
+					pick(selected);
+				case "ArrowDown":
+					e.preventDefault();
+					moveSelection(1);
+				case "ArrowUp":
+					e.preventDefault();
+					moveSelection(-1);
+				default:
+			}
 		};
 		filter.focus();
 	}
