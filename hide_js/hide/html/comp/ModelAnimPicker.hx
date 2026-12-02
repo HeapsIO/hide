@@ -46,7 +46,7 @@ class ModelAnimPicker extends WebComponent {
 				r.classList.toggle("selected", i == index);
 			selected = index < 0 ? null : targets[index];
 			if (index >= 0)
-				rows[index].scrollIntoView({block: NEAREST});
+				rows[index].scrollIntoView({block: js.html.ScrollLogicalPosition.NEAREST});
 		}
 		function moveSelection( step : Int ) {
 			var i = targets.indexOf(selected) + step;
