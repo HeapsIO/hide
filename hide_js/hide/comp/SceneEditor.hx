@@ -2316,8 +2316,6 @@ class SceneEditor {
 			}
 		}
 		function ctxMenu(p: hrt.prefab.Prefab, e: js.html.Event) {
-			e.preventDefault();
-			e.stopPropagation();
 			if (p != null && (selectedPrefabs == null || selectedPrefabs.indexOf(p) < 0))
 				selectElements([p]);
 
@@ -2569,9 +2567,19 @@ class SceneEditor {
 		}
 	}
 
-	function refreshTreeStyle(p : hrt.prefab.Prefab, targetTree: Tree) {
-		function exec(targetTree: Tree) {
-			applyTreeStyle(p, targetTree);
+	public function refreshTreeStyle(p : hrt.prefab.Prefab, targetTree: Tree) {
+		function exec(targetTree: Tree) @:privateAccess {
+			var tree = targetTree == SceneTree ? sceneTree : renderPropsTree;
+			function rec(data: hide.comp.FancyTree.TreeItemData<PrefabElement>) {
+				applyTreeStyle(data.item, targetTree);
+				if (data.children != null)
+					for (c in data.children)
+						rec(c);
+			}
+
+			var data = tree.itemMap.get(p);
+			if (data != null)
+				rec(data);
 		}
 
 		switch (targetTree) {
@@ -2591,19 +2599,7 @@ class SceneEditor {
 		if (el == null) return;
 
 		function set(p: hrt.prefab.Prefab, className : String, enabled : Bool) {
-			var data = @:privateAccess tree.itemMap.get(p);
-			if (data.element == null)
-				return;
-
-			if (enabled && !data.element.classList.contains(className))
-				data.element.classList.add(className);
-			else if (!enabled)
-				data.element.classList.remove(className);
-
-			if (data.children != null) {
-				for (c in data.children)
-					set(c.item, className, enabled);
-			}
+			el.classList.toggle(className, enabled);
 		}
 
 		function is(p: hrt.prefab.Prefab, status : (p : hrt.prefab.Prefab) -> Bool) {
@@ -3685,10 +3681,10 @@ class SceneEditor {
 	}
 
 	public function onPrefabChange(p: PrefabElement, ?pname: String) {
-		if(p != sceneData) {
-			for (p in p.all())
-				refreshTreeStyle(p, All);
-		}
+		applySceneStyle(p);
+
+		if(p != sceneData)
+			refreshTreeStyle(p, All);
 
 		var modifiedRef = Std.downcast(p.shared.parentPrefab, hrt.prefab.Reference);
 		if (modifiedRef != null && modifiedRef.editMode == Edit) {
@@ -3706,8 +3702,6 @@ class SceneEditor {
 				refreshTree(All);
 			}
 		}
-
-		applySceneStyle(p);
 	}
 
 	public function applySceneStyle(p: PrefabElement) {
@@ -5151,9 +5145,9 @@ class SceneEditor {
 			o.locked = locked;
 			for( c in o.all()) {
 				applySceneStyle(c);
-				refreshTreeStyle(c, All);
 				toggleInteractive(c,!c.isLocked());
 			}
+			refreshTreeStyle(o, All);
 		}
 		if (enableUndo) {
 			undo.change(Custom(function(isUndo) {

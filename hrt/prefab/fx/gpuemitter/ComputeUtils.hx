@@ -25,14 +25,14 @@ class ComputeUtils extends hxsl.Shader {
 		}
 
 		function random2d(pos : Vec2) : Vec2 {
-			return vec2(fract(sin(dot(pos, vec2(12.9898,78.233)))*43758.5453123),
-						fract(sin(dot(pos, vec2(1572.9898,132.237)))*157468.33458));
+			return vec2(fract(sin(dot(pos, vec2(12.9898,78.233)))*23421.6317),
+						fract(sin(dot(pos, vec2(39.3468,11.135)))*28637.4127));
 		}
 
 		function random3d(pos : Vec2) : Vec3 {
-			return vec3(fract(sin(dot(pos, vec2(12.9898,78.233)))*43758.5453123),
-						fract(sin(dot(pos, vec2(1572.9898,132.237)))*157468.33458),
-						fract(sin(dot(pos, vec2(14.5757,59.147)))*4756.281));
+			return vec3(fract(sin(dot(pos, vec2(12.9898,78.233)))*23421.6317),
+						fract(sin(dot(pos, vec2(39.3468,11.135)))*28637.4127),
+						fract(sin(dot(pos, vec2(73.156,52.235)))*19642.3491));
 		}
 
 		function identityMatrix() : Mat4 {

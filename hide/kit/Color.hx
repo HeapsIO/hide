@@ -82,6 +82,9 @@ class Color extends Widget<Dynamic> {
 	}
 
 	function getDefaultFallback() : Dynamic {
+		if (arr) {
+			return alpha ? [0.0,0.0,0.0,0.0] : [0.0,0.0,0.0];
+		}
 		if (vec) {
 			(value:h3d.Vector4).setColor(0);
 			return value;

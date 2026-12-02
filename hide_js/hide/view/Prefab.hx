@@ -839,6 +839,7 @@ class Prefab extends hide.view.FileView {
 		for(p in all) {
 			if(p.type == typeid || p.getCdbType() == typeid || (tag != null && (p.props:Dynamic)?.tag == tag)) {
 				sceneEditor.applySceneStyle(p);
+				sceneEditor.refreshTreeStyle(p, All);
 			}
 		}
 	}

@@ -625,9 +625,8 @@ class FXEditor extends hide.view.FileView {
 			cullingPreview.radius = data.cullingRadius;
 
 			if (pname == "parameters") {
-				var all = p.flatten();
-				for (e in all)
-					sceneEditor.applyTreeStyle(e, All);
+				for (c in p.children)
+					sceneEditor.refreshTreeStyle(c, All);
 			}
 		}
 
