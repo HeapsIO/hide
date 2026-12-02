@@ -9,7 +9,7 @@ class CubeSpawnShader extends ComputeUtils {
 		var particleRandom : Float;
 		var relativeTransform : Mat4;
 		function main() {
-			var rnd = random3d(vec2(global.time + particleRandom, particleRandom * 100.0));
+			var rnd = random3d(vec2(fract(global.time) + particleRandom, particleRandom * 100.0));
 			relativeTransform = translationMatrix(rnd * boundsSize + boundsMin);
 		}
 	}
