@@ -73,7 +73,7 @@ enum SubEmitterKind {
 	Follow;
 }
 
-enum RandomColorMode {
+enum ParticleColorMode {
 	None;
 	Colors;
 	Gradient;
@@ -726,18 +726,18 @@ class EmitterObject extends h3d.scene.Object {
 			batch.material.mainPass.addShader(baseEmitterShader);
 
 			var s = baseEmitterShader;
-			if( prefab.randomColorMode != RandomColorMode.None ) {
+			if( prefab.randomColorMode != ParticleColorMode.None ) {
 				s.randomMode = prefab.randomColorMode;
 				s.randomColor1.setColor(prefab.randomColor1);
 				s.randomColor2.setColor(prefab.randomColor2);
-				if( prefab.randomColorMode == RandomColorMode.Gradient )
+				if( prefab.randomColorMode == ParticleColorMode.Gradient )
 					s.randomGradient = hrt.impl.Gradient.textureFromData(prefab.randomGradient, false);
 			}
-			if( prefab.fadeColorMode != RandomColorMode.None ) {
+			if( prefab.fadeColorMode != ParticleColorMode.None ) {
 				s.fadeMode = prefab.fadeColorMode;
 				s.fadeColor1.setColor(prefab.fadeColor1);
 				s.fadeColor2.setColor(prefab.fadeColor2);
-				if( prefab.fadeColorMode == RandomColorMode.Gradient )
+				if( prefab.fadeColorMode == ParticleColorMode.Gradient )
 					s.fadeGradient = hrt.impl.Gradient.textureFromData(prefab.fadeGradient, false);
 			}
 			if( prefab.fadeIn > 0 || prefab.fadeOut > 0 ) {
@@ -1821,7 +1821,7 @@ class Emitter extends Object3D implements hrt.prefab.fx.EmitterParam.IEmitter {
 
 	@:group("Rendering")
 	@:s @:disp("Random Color", "Multiplies the color of each particle (alpha included) by a random color, taken between two colors or in a gradient")
-	public var randomColorMode : RandomColorMode = RandomColorMode.None;
+	public var randomColorMode : ParticleColorMode = ParticleColorMode.None;
 	@:s @:sameLine @:t(PColor) @:disp("Color 1", "First bound of the random color")
 	public var randomColor1 : Int = 0xFF000000;
 	@:s @:sameLine @:t(PColor) @:disp("Color 2", "Second bound of the random color")
@@ -1829,7 +1829,7 @@ class Emitter extends Object3D implements hrt.prefab.fx.EmitterParam.IEmitter {
 	@:s @:sameLine @:disp("Gradient", "Gradient in which the random color is taken")
 	public var randomGradient : GradientData;
 	@:s @:disp("Fade Color", "Multiplies the color of each particle (alpha included) by a color faded over its life, from a color to another or along a gradient")
-	public var fadeColorMode : RandomColorMode = RandomColorMode.None;
+	public var fadeColorMode : ParticleColorMode = ParticleColorMode.None;
 	@:s @:sameLine @:t(PColor) @:disp("Start Color", "Color at the birth of the particle")
 	public var fadeColor1 : Int = 0xFFFFFFFF;
 	@:s @:sameLine @:t(PColor) @:disp("End Color", "Color at the death of the particle")
@@ -1892,9 +1892,9 @@ class Emitter extends Object3D implements hrt.prefab.fx.EmitterParam.IEmitter {
 			delay = -warmUpTime;
 			warmUpTime = 0;
 		}
-		if( randomGradient == null && randomColorMode == RandomColorMode.Gradient )
+		if( randomGradient == null && randomColorMode == ParticleColorMode.Gradient )
 			randomGradient = hrt.impl.Gradient.getDefaultGradientData();
-		if( fadeGradient == null && fadeColorMode == RandomColorMode.Gradient )
+		if( fadeGradient == null && fadeColorMode == ParticleColorMode.Gradient )
 			fadeGradient = hrt.impl.Gradient.getDefaultGradientData();
 	}
 
@@ -2006,17 +2006,17 @@ class Emitter extends Object3D implements hrt.prefab.fx.EmitterParam.IEmitter {
 			hide("killOnCollision");
 		}
 
-		if(randomColorMode != RandomColorMode.Colors) {
+		if(randomColorMode != ParticleColorMode.Colors) {
 			hide("randomColor1");
 			hide("randomColor2");
 		}
-		if(randomColorMode != RandomColorMode.Gradient)
+		if(randomColorMode != ParticleColorMode.Gradient)
 			hide("randomGradient");
-		if(fadeColorMode != RandomColorMode.Colors) {
+		if(fadeColorMode != ParticleColorMode.Colors) {
 			hide("fadeColor1");
 			hide("fadeColor2");
 		}
-		if(fadeColorMode != RandomColorMode.Gradient)
+		if(fadeColorMode != ParticleColorMode.Gradient)
 			hide("fadeGradient");
 
 		switch (emitType) {
@@ -2053,9 +2053,9 @@ class Emitter extends Object3D implements hrt.prefab.fx.EmitterParam.IEmitter {
 
 		function onChange(pname: String, isTemp: Bool) {
 			if (pname == "randomColorMode")
-				randomGradient = randomColorMode == RandomColorMode.Gradient ? hrt.impl.Gradient.getDefaultGradientData() : null;
+				randomGradient = randomColorMode == ParticleColorMode.Gradient ? hrt.impl.Gradient.getDefaultGradientData() : null;
 			if (pname == "fadeColorMode")
-				fadeGradient = fadeColorMode == RandomColorMode.Gradient ? hrt.impl.Gradient.getDefaultGradientData() : null;
+				fadeGradient = fadeColorMode == ParticleColorMode.Gradient ? hrt.impl.Gradient.getDefaultGradientData() : null;
 			if (pname == "warmUpTime" && warmUpTime < 0) {
 				warmUpTime = 0;
 				ctx.quickError("Warm up time can no longer be negative. Use the Delay property instead");

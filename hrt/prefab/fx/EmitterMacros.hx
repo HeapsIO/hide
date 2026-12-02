@@ -62,7 +62,7 @@ class EmitterMacros {
 		var pos = Context.currentPos();
 		var fieldDefs = [], params = [];
 		var load = [], save = [], copy = [], getCases = [], setCases = [];
-		var values = [];
+		var inits = [];
 		var group = "Params";
 
 		for( f in fields ) {
@@ -83,7 +83,7 @@ class EmitterMacros {
 					if( init != null && init.expr.match(EArrayDecl(_)) )
 						save.push(macro @:pos(p) if( haxe.Json.stringify(this.$n) == haxe.Json.stringify($init) ) Reflect.deleteField(data, $v{n}));
 					if( animate )
-						values.push(macro @:pos(p) v.$n = b.animated($v{n}, hrt.prefab.fx.Evaluator.vVal(this.$n)));
+						inits.push(macro @:pos(p) v.$n = b.animated($v{n}, hrt.prefab.fx.Evaluator.vVal(this.$n)));
 				default:
 				}
 				continue;
@@ -108,7 +108,7 @@ class EmitterMacros {
 				groupName: $v{group}, disp: $label, desc: $desc });
 			if( dim == 1 ) {
 				load.push(macro @:pos(p) this.$n = hrt.prefab.fx.EmitterParam.parseMode(data.$n));
-				save.push(macro @:pos(p) { var v = hrt.prefab.fx.EmitterParam.saveMode(hrt.prefab.fx.EmitterParam.saved(this, $def, 0, this.$n)); if( v != null ) data.$n = v; });
+				save.push(macro @:pos(p) { var v = hrt.prefab.fx.EmitterParam.saveMode(hrt.prefab.fx.EmitterParam.cleanupMode(this, $def, 0, this.$n)); if( v != null ) data.$n = v; });
 				getCases.push({ values: [macro $v{n}], expr: macro this.$n });
 				setCases.push({ values: [macro $v{n}], expr: macro this.$n = m });
 				copy.push(macro @:pos(p) this.$n = from.$n);
@@ -121,25 +121,25 @@ class EmitterMacros {
 				setCases.push({ values: [macro $v{n}], expr: macro this.$n[comp] = m });
 				copy.push(macro @:pos(p) this.$n = from.$n.copy());
 			}
-			values.push(macro @:pos(p) v.$n = b.param($def));
+			inits.push(macro @:pos(p) v.$n = b.param($def));
 		}
 
 		// out of the editor the values are built once, by the source of the clones (the prefab of a loaded resource): they only depend on
 		// its data, a load resets them (a resource reload); in the editor the data is edited in place, they are built at each make
 		var share = !Context.defined("editor") && !Context.defined("editor_hl");
-		var reset = share ? macro { sharedValues = null; valuesFrom = null; } : macro {};
+		var reset = share ? macro { sharedEvaluator = null; evaluatorFrom = null; } : macro {};
 		// lazy: the errors of the params come at make, as in the editor
-		var copyValues = share ? macro { sharedValues = from.sharedValues; valuesFrom = from.sharedValues == null ? from : null; } : macro {};
-		var getValues = share ? macro {
-			if( sharedValues == null ) {
-				sharedValues = valuesFrom != null ? valuesFrom.getValues() : buildValues();
-				valuesFrom = null;
+		var copyEvaluator = share ? macro { sharedEvaluator = from.sharedEvaluator; evaluatorFrom = from.sharedEvaluator == null ? from : null; } : macro {};
+		var getEvaluator = share ? macro {
+			if( sharedEvaluator == null ) {
+				sharedEvaluator = evaluatorFrom != null ? evaluatorFrom.getEvaluator() : newEvaluator();
+				evaluatorFrom = null;
 			}
-			return sharedValues;
-		} : macro return buildValues();
+			return sharedEvaluator;
+		} : macro return newEvaluator();
 		// each emitter object gets its own evaluator, a game can override its values
-		var makeEvaluator = share ? macro return getValues().copy() : macro return buildValues();
-		var valuesTP = typePath(evaluatorType), valuesCT = TPath(typePath(evaluatorType));
+		var makeEvaluator = share ? macro return getEvaluator().copy() : macro return newEvaluator();
+		var evaluatorTP = typePath(evaluatorType), evaluatorCT = TPath(typePath(evaluatorType));
 		var selfType = Context.toComplexType(Context.getLocalType());
 		// the statics first, the ones of the class can use them
 		var statics = (macro class {
@@ -156,7 +156,7 @@ class EmitterMacros {
 			}
 			function copyParams( from : $selfType ) {
 				$b{copy};
-				$copyValues;
+				$copyEvaluator;
 			}
 			public function getFields() return FIELDS;
 			public function getMode( name : String, comp : Int ) : hrt.prefab.fx.EmitterParam.ParamMode {
@@ -165,23 +165,23 @@ class EmitterMacros {
 			public function setMode( name : String, comp : Int, m : hrt.prefab.fx.EmitterParam.ParamMode ) {
 				${{ expr: ESwitch(macro name, setCases, macro throw "No param " + name), pos: pos }};
 			}
-			function buildValues() : $valuesCT {
+			function newEvaluator() : $evaluatorCT {
 				var b = new hrt.prefab.fx.EmitterParam.ParamBuilder(this);
-				var v = new $valuesTP();
-				$b{values};
+				var v = new $evaluatorTP();
+				$b{inits};
 				v.randomSlots = b.randomSlots;
 				return v;
 			}
-			function getValues() : $valuesCT {
-				$getValues;
+			function getEvaluator() : $evaluatorCT {
+				$getEvaluator;
 			}
-			public function makeEvaluator() : $valuesCT {
+			public function makeEvaluator() : $evaluatorCT {
 				$makeEvaluator;
 			}
 		}).fields;
 		if( share ) {
-			methods.push({ name: "sharedValues", access: [], kind: FVar(valuesCT), pos: pos });
-			methods.push({ name: "valuesFrom", access: [], kind: FVar(selfType), pos: pos });
+			methods.push({ name: "sharedEvaluator", access: [], kind: FVar(evaluatorCT), pos: pos });
+			methods.push({ name: "evaluatorFrom", access: [], kind: FVar(selfType), pos: pos });
 		}
 		return statics.concat(fields).concat(methods);
 	}

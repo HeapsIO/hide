@@ -522,7 +522,7 @@ class Emitter2D extends Object2D implements hrt.prefab.fx.EmitterParam.IEmitter 
 	@:s @:disp("Texture", "Texture of the particles")
 	public var texture : String = "";
 	@:s @:disp("Random Color", "Gives each particle a random color instead of the color, taken between two colors or in a gradient")
-	public var randomColorMode : RandomColorMode = RandomColorMode.None;
+	public var randomColorMode : ParticleColorMode = ParticleColorMode.None;
 	@:s @:sameLine @:t(PColor) @:disp("Color 1", "First bound of the random color")
 	public var randomColor1 : Int = 0xFF000000;
 	@:s @:sameLine @:t(PColor) @:disp("Color 2", "Second bound of the random color")
@@ -563,7 +563,7 @@ class Emitter2D extends Object2D implements hrt.prefab.fx.EmitterParam.IEmitter 
 	override function load( obj : Dynamic ) {
 		super.load(obj);
 		loadParams(obj);
-		if( randomGradient == null && randomColorMode == RandomColorMode.Gradient )
+		if( randomGradient == null && randomColorMode == ParticleColorMode.Gradient )
 			randomGradient = hrt.impl.Gradient.getDefaultGradientData();
 	}
 
@@ -626,11 +626,11 @@ class Emitter2D extends Object2D implements hrt.prefab.fx.EmitterParam.IEmitter 
 			hide("animationBlendBetweenFrames");
 		}
 
-		if (spriteType != SpriteType.Color || randomColorMode != RandomColorMode.Colors) {
+		if (spriteType != SpriteType.Color || randomColorMode != ParticleColorMode.Colors) {
 			hide("randomColor1");
 			hide("randomColor2");
 		}
-		if (spriteType != SpriteType.Color || randomColorMode != RandomColorMode.Gradient)
+		if (spriteType != SpriteType.Color || randomColorMode != ParticleColorMode.Gradient)
 			hide("randomGradient");
 
 		switch (emitType) {
@@ -669,7 +669,7 @@ class Emitter2D extends Object2D implements hrt.prefab.fx.EmitterParam.IEmitter 
 
 		function onChange(pname: String, isTemp: Bool) {
 			if (pname == "randomColorMode")
-				randomGradient = randomColorMode == RandomColorMode.Gradient ? hrt.impl.Gradient.getDefaultGradientData() : null;
+				randomGradient = randomColorMode == ParticleColorMode.Gradient ? hrt.impl.Gradient.getDefaultGradientData() : null;
 			if (pname == "spriteType" && spriteType != SpriteType.SpriteSheet)
 				spriteSheet = null;
 			ctx.rebuildPrefab(this);

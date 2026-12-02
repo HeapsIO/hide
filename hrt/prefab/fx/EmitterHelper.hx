@@ -1,5 +1,6 @@
 package hrt.prefab.fx;
 
+using Lambda;
 import hrt.prefab.fx.EmitterParam;
 import hrt.prefab.fx.Emitter.PartArray;
 import hrt.prefab.fx.Emitter.ParticleInstance;
@@ -14,7 +15,6 @@ typedef PropertyDef = {
 
 class EmitterHelper {
 
-	// the mode inspector edits the params of an emitter or of a shader under one (in its `particleParams`)
 	static function getMode(p: Prefab, name: String, comp: Int) : ParamMode {
 		if (p is IEmitter)
 			return (cast p : IEmitter).getMode(name, comp);
@@ -56,18 +56,16 @@ class EmitterHelper {
 			shader.particleParams = null;
 	}
 
-	// the value of a shader param before edition: its init in the shader, else 0
 	static function shaderParamDefault(shader: hrt.prefab.Shader, name: String) : Dynamic {
 		var dyn = Std.downcast(shader, hrt.prefab.DynamicShader);
 		var inits = dyn == null ? null : @:privateAccess dyn.shaderDef.inits;
-		return inits == null ? null : Lambda.find(inits, i -> i.variable.name == name)?.value;
+		return inits == null ? null : inits.find(i -> i.variable.name == name)?.value;
 	}
 
 	static function shaderParamSize(shader: hrt.prefab.Shader, name: String) {
-		return EmitterParam.getParamSize(Lambda.find(shader.getShaderDefinition().data.vars, v -> v.name == name));
+		return EmitterParam.getParamSize(shader.getShaderDefinition().data.vars.find(v -> v.name == name));
 	}
 
-	// a random in [0, 1) for the step `i` of an emitter of seed `seed`: the same whatever the ticks (a loop or a seek included)
 	static inline function stepRandom( i : Int, seed : Int ) : Float {
 		return (hxd.Rand.inlineHash(i, seed) & 0xFFFFFF) / 0x1000000;
 	}
@@ -189,16 +187,6 @@ class EmitterHelper {
 
 	#if domkit
 
-	// when a param is read, and the time of its curves
-	static function clockDesc(kind: ParamKind) {
-		return switch (kind) {
-			case Emission: "Read at each emission step, curves over the emitter time";
-			case Spawn: "Read once at the spawn of the particle, curves over the emitter time";
-			case Particle: "Read over the life of the particle, curves over its life (0 to 1)";
-		}
-	}
-
-	// Build inspector for an emitter parameter
 	static function editParam(ctx: EditContext2, prefab: Prefab, def: ParamDef, allowed: Array<ModeKind>, parent: hide.kit.Element) {
 		var size = def.def.length;
 		var label = def.disp ?? hide.tools.StringUtils.camelToSpaceCase(def.name);
@@ -208,7 +196,13 @@ class EmitterHelper {
 		}
 		// the clock of the param: kit-param-emission, kit-param-spawn, kit-param-particle
 		var kindClass = "kit-param-" + def.kind.getName().toLowerCase();
-		var tooltip = (def.desc == null ? "" : def.desc + "\n") + clockDesc(def.kind);
+
+		var timeDesc = switch (def.kind) {
+			case Emission: "Read at each emission step, curves over emitter time";
+			case Spawn: "Read at the spawn of a particle, curves over emitter time";
+			case Particle: "Read over the life of the particle (0 to 1)";
+		};
+		var tooltip = (def.desc == null ? "" : def.desc + "\n") + timeDesc;
 		var comps = [for (i in 0...size) i];
 		var value = [for (i in comps) shownMode(prefab, def, i)];
 
@@ -371,7 +365,6 @@ class EmitterHelper {
 		}
 	}
 
-	// Build inspector for an emitter
 	public static function edit(ctx: EditContext2, emitter: Prefab, hidden: Array<String>, changed: (name: String, temp: Bool) -> Void) {
 
 		var categories = new Map<String, hide.kit.Category>();
@@ -465,9 +458,9 @@ class EmitterHelper {
 		}
 	}
 
-	// a curve mode whose curve was deleted shows the default value
-	static function shownMode(prefab: Prefab, def: ParamDef, i: Int) {
-		return EmitterParam.saved(prefab, def, i, getMode(prefab, def.name, i));
+	static function shownMode(prefab: Prefab, def: ParamDef, i: Int) : ParamMode {
+		// a curve mode whose curve was deleted shows the default value
+		return EmitterParam.cleanupMode(prefab, def, i, getMode(prefab, def.name, i));
 	}
 
 	static function isSet(prefab: Prefab, def: ParamDef, i: Int) {

@@ -1,5 +1,5 @@
 package hrt.prefab.fx;
-import hrt.prefab.fx.BaseFX.AdditionalProperies;
+import hrt.prefab.fx.BaseFX.AdditionalProperties;
 import hrt.prefab.Prefab as PrefabElement;
 import hrt.prefab.fx.BaseFX.ObjectAnimData;
 import hrt.prefab.fx.BaseFX.ShaderAnimation;
@@ -657,8 +657,8 @@ class FXAnimation extends h3d.scene.Object {
 					}
 				}
 
-				if( anim.additionalProperies != null ) {
-					switch(anim.additionalProperies) {
+				if( anim.additionalProperties != null ) {
+					switch(anim.additionalProperties) {
 						case None :
 						case PointLight( color, power, size, range ) :
 							var l = Std.downcast(obj, h3d.scene.pbr.PointLight);

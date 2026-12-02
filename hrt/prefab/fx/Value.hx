@@ -14,12 +14,11 @@ enum Value {
 	VRandom(rid: Int, min: Float, max: Float);
 	// c(t), c with absolute values for keys
 	VCurve(c: hrt.impl.Curve);
-	// rgba of g(t), the stops of g at times
+	// rgba of g(t)
 	VGradient(g: hrt.impl.Gradient);
 	// lerp(pc.c1(t), pc.c2(t), pc.param)
 	VParamCurve(pc: ParamCurve);
-	// v + (spread + slope * v) * (2u - 1), v = c(t), c with absolute values for keys: the random spread follows the value of the
-	// curve (`EmitterParam.spreadLine`, from the spreads of the mode at the lowest and the highest value of the curve)
+	// v + (spread + slope * v) * (2u - 1), v = c(t)
 	VRandomCurve(rid: Int, c: hrt.impl.Curve, spread: Float, slope: Float);
 	// same as VRandomCurve with the value of VParamCurve
 	VRandomParamCurve(rid: Int, pc: ParamCurve, spread: Float, slope: Float);

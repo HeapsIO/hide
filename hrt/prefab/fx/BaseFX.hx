@@ -10,7 +10,7 @@ typedef ShaderParam = {
 	value: Value
 };
 
-enum AdditionalProperies {
+enum AdditionalProperties {
 	None;
 	PointLight(color : Value, power : Value, size : Value, range : Value );
 	SpotLight(color : Value, power : Value, range : Value, angle : Value, fallOff : Value );
@@ -169,7 +169,7 @@ typedef ObjectAnimData = {
 	?rotation: VectorAnimation,
 	?color: Value,
 	?visibility: Value,
-	?additionalProperies : AdditionalProperies
+	?additionalProperties : AdditionalProperties
 };
 
 typedef ObjectAnimation2D = {
@@ -210,8 +210,7 @@ typedef SubFXAnimation = {
 class AnimData {
 	public var objects : Array<ObjectAnimData> = [];
 	public var shaders : Array<ShaderAnimData> = [];
-	public var effects : Array<RendererFXAnimData> = [];
-	/** null when no sub FX has an animated parameter **/
+	public var rendererFXs : Array<RendererFXAnimData> = [];
 	public var subFXs : Array<SubFXAnimData>;
 
 	public function new(?root: PrefabElement) {
@@ -240,9 +239,9 @@ class AnimData {
 					shaders.push(s);
 			}
 
-			var e = effectData(elt);
+			var e = rendererFXData(elt);
 			if(e != null)
-				effects.push(e);
+				rendererFXs.push(e);
 
 			var sub = Std.downcast(elt, SubFX);
 			if(sub != null) {
@@ -271,8 +270,8 @@ class AnimData {
 		var anims = [];
 		for(s in shaders)
 			bindShader(s, anims, evaluator, batch);
-		for(e in effects)
-			bindEffect(e, anims, evaluator);
+		for(e in rendererFXs)
+			bindRendererFX(e, anims, evaluator);
 		return anims;
 	}
 
@@ -334,7 +333,7 @@ class AnimData {
 			return v;
 		}
 
-		var ap : AdditionalProperies = null;
+		var ap : AdditionalProperties = null;
 
 		if( Std.isOfType(local3d, h3d.scene.pbr.PointLight)) {
 			ap = PointLight(makeColor("color"), makeVal("power", null), makeVal("size", null), makeVal("range", null) );
@@ -353,7 +352,7 @@ class AnimData {
 			rotation: BaseFXTools.vectorAnimation(elt, "rotation"),
 			color: makeColor("color"),
 			visibility: makeVal("visibility", null),
-			additionalProperies: ap,
+			additionalProperties: ap,
 		};
 		return anyFound || anim.position != null || anim.scale != null || anim.rotation != null ? anim : null;
 	}
@@ -416,7 +415,7 @@ class AnimData {
 		return size == 1 ? comp(0) : VVector(comp(0), comp(1), size > 2 ? comp(2) : VZero);
 	}
 
-	static function effectParams(rfxElt: hrt.prefab.rfx.RendererFX) {
+	static function rendererFXParams(rfxElt: hrt.prefab.rfx.RendererFX) {
 		var classRfx = Type.getClass(cast rfxElt);
 		var originalProps : Array<Dynamic> = @:privateAccess Prefab.getSerializablePropsForClass(classRfx);
 		var serializedProps : Array<Dynamic> = originalProps.copy();
@@ -444,7 +443,7 @@ class AnimData {
 		return { prefab: shader, params: params, perInstance: params == null ? emptyParams : [for(p in params) p.def.name] };
 	}
 
-	static function effectData(elt: PrefabElement) : RendererFXAnimData {
+	static function rendererFXData(elt: PrefabElement) : RendererFXAnimData {
 		var rendererFX = elt.to(hrt.prefab.rfx.RendererFX);
 		if (rendererFX == null || !rendererFX.enabled)
 			return null;
@@ -455,7 +454,7 @@ class AnimData {
 				return null;
 			return { prefab: rendererFX, params: [for (param in params) { name: param.def.name, type: param.def.type, value: param.value }] };
 		}
-		var params = effectParams(rendererFX);
+		var params = rendererFXParams(rendererFX);
 		return params == null ? null : { prefab: rendererFX, params: params };
 	}
 
@@ -485,7 +484,7 @@ class AnimData {
 			@:privateAccess data.prefab.applyShader(batch, batch.material, shader);
 	}
 
-	static function bindEffect(data: RendererFXAnimData, anims: Array<ParamAnimation>, evaluator: Evaluator) {
+	static function bindRendererFX(data: RendererFXAnimData, anims: Array<ParamAnimation>, evaluator: Evaluator) {
 		anims.push(new RendererFXAnimation(data, @:privateAccess data.prefab.instance, evaluator));
 	}
 }

@@ -77,8 +77,8 @@ class EmitterParam {
 		return Lambda.exists(owner.children, c -> c is hrt.prefab.fx.Curve && c.name != null && c.name.toLowerCase() == name.toLowerCase());
 	}
 
-	// a curve mode whose curve was deleted is not saved
-	public static function saved( owner : Prefab, def : ParamDef, i : Int, m : ParamMode ) : ParamMode {
+	// null for a curve mode whose curve was deleted
+	public static function cleanupMode( owner : Prefab, def : ParamDef, i : Int, m : ParamMode ) : ParamMode {
 		return isCurveMode(m) && !hasCurve(owner, curveKey(def, i)) ? null : m;
 	}
 
@@ -90,7 +90,7 @@ class EmitterParam {
 	public static function saveVec( owner : Prefab, def : ParamDef, v : ParamVec ) : Dynamic {
 		var o : Dynamic = null;
 		for( i in 0...def.def.length ) {
-			var m = saved(owner, def, i, v[i]);
+			var m = cleanupMode(owner, def, i, v[i]);
 			if( m == null )
 				continue;
 			if( o == null )
@@ -234,7 +234,7 @@ class ParamBuilder {
 		return withSlots ? randomSlots++ : -1;
 	}
 
-	public function comp( m : ParamMode, name : String, def : Float ) : Value {
+	public function modeValue( m : ParamMode, name : String, def : Float ) : Value {
 		return switch( m ) {
 		case Range(min, max): VRandom(slot(), min, max);
 		case RandomCurve(spreadMin, spreadMax):
@@ -275,7 +275,7 @@ class ParamBuilder {
 	}
 
 	function component( def : ParamDef, i : Int ) : Value {
-		return comp(mode(def, i), EmitterParam.curveKey(def, i), def.def[i]);
+		return modeValue(mode(def, i), EmitterParam.curveKey(def, i), def.def[i]);
 	}
 
 	public function param( def : ParamDef ) : Value {

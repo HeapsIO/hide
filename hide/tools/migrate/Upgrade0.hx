@@ -34,7 +34,7 @@ private typedef Resample = {
 }
 
 /**
-	The mode of a param component (format 1), a curve by its path from the emitter. The bounds of MCurve and MCurveRange are baked
+	The mode of a param component (format 2), a curve by its path from the emitter. The bounds of MCurve and MCurveRange are baked
 	into their curves when saved, the middle of the ones of MRandomCurve too (its curve is then absolute, its bounds -amount and +amount around it). The curve of MCurveRange is an old random blend: its two child curves become its two datas.
 **/
 private enum Mode {
@@ -51,11 +51,11 @@ private enum abstract Group(Int) {
 	var OverTime;
 }
 
-/** A param with modes of format 1, and the old field it comes from **/
+/** A param with modes of format 2, and the old field it comes from **/
 private typedef ParamDef = { name : String, old : String, group : Group, def : Array<Float> };
 
 /**
-	Upgrade of the prefab format 0 to 1, on the raw data of one file:
+	Upgrade of the prefab format 0 to 2, on the raw data of one file:
 
 	- Emitter params with modes (`Emitter`, `Emitter2D`, the particle shaders), from the base value,
 	  random amount and curves by name of the old params. The curves of the Curve and Curve Range modes
@@ -84,7 +84,7 @@ private typedef ParamDef = { name : String, old : String, group : Group, def : A
 	- The overrides of the references are rewritten for the upgraded files they override (see
 	  `upgradeReference`), reading the other files of the project through the context.
 
-	It writes the data of format 1. The sampled re-bakes evaluate the old curves with the runtime
+	It writes the data of format 2. The sampled re-bakes evaluate the old curves with the runtime
 	(`Curve.makeVal`, `Evaluator`): they rely on it reading the old curves as the old runtime did.
 **/
 @:access(hide.tools.migrate.Migrate)
@@ -2507,7 +2507,7 @@ class Upgrade0 {
 		change(s, "particle shader params with modes");
 	}
 
-	// Format 1 of the modes, `EmitterParam.saveMode`: a constant is a plain number, the other modes an object with a `mode` field, a vector an object of its components.
+	// Format 2 of the modes, `EmitterParam.saveMode`: a constant is a plain number, the other modes an object with a `mode` field, a vector an object of its components.
 
 	static function saveValue( v : Array<Mode> ) : Dynamic {
 		if( v == null || isUnset(v) )
@@ -2545,7 +2545,7 @@ class Upgrade0 {
 	// Polygons
 
 	/**
-		The polygon prefabs, after the other steps (on the curves of format 1):
+		The polygon prefabs, after the other steps (on the curves of format 2):
 		- a disabled one is removed;
 		- a subdivided quad (`Quad(n)`, gone from the format) becomes the grid of the same vertices, `Grid(n + 1)`;
 		- the quad the particles of an emitter are drawn with goes, the emitter draws a quad without one: its content
