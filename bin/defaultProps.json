@@ -87,7 +87,6 @@
 	"key.cdb.moveBack" : "Alt-Left",
 	"key.cdb.moveAhead" : "Alt-Right",
 
-	"key.cdb.globalSeek" : "Ctrl-P",
 	"key.cdb.sheetSeekIds" : "Ctrl-O",
 	"key.cdb.globalSeekIds" : "Ctrl-Shift-O",
 
