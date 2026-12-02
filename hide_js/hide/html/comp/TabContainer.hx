@@ -8,7 +8,8 @@ import hrt.ui.HuiMenu.MenuItem;
 /**
 	Shows a tab bar with one tab per child (text from its `label` attribute, tooltip from `tab-title`) and only displays the child of the selected tab.
 	Tabs from the first one that doesn't fit in the bar are hidden and listed in a dropdown. A hidden tab is moved to the front when selected.
-	With `auto-hide-empty`, it is hidden while empty, except during a tab drag it accepts.
+	Children with the `hidden` attribute have no tab. When the selected one gets hidden, the first visible one is selected.
+	With `auto-hide-empty`, it is hidden while it has no visible child, except during a tab drag it accepts.
 	Tabs can't be dragged unless a subclass overrides `canDragPane` and `canDropPane`.
 **/
 @:keep
@@ -53,7 +54,7 @@ class TabContainer extends WebComponent {
 		more.onclick = () -> {
 			var items : Array<MenuItem> = [];
 			for (i in 0...tabs.children.length) {
-				if (!tabs.children[i].hidden)
+				if (!tabs.children[i].hidden || children[i].hidden)
 					continue;
 				var pane = children[i];
 				items.push({label: tabs.children[i].firstChild.textContent, click: () -> select(pane)});
@@ -79,14 +80,14 @@ class TabContainer extends WebComponent {
 		observer.disconnect();
 		observer.observe(this, {childList: true});
 		for (i in 0...children.length)
-			observer.observe(children[i], {attributes: true, attributeFilter: ["label", "tab-title"]});
+			observer.observe(children[i], {attributes: true, attributeFilter: ["label", "tab-title", "hidden"]});
 
 		var panes = [for (i in 0...children.length) children[i]];
-		if (panes.indexOf(selected) < 0) {
-			// Removed without close() : it may be destroyed, or shown by another container
+		// Removed without close() : it may be destroyed, or shown by another container
+		if (panes.indexOf(selected) < 0)
 			selected = null;
-			select(panes[0]);
-		}
+		if (selected == null || selected.hidden)
+			select(getFirstVisiblePane());
 
 		// dragend never reaches a removed tab, so its drag is cancelled
 		if (dragSource == this && dragged != null)
@@ -153,9 +154,16 @@ class TabContainer extends WebComponent {
 			insertPane(selected, firstElementChild);
 	}
 
+	function getFirstVisiblePane() {
+		for (i in 0...children.length)
+			if (!children[i].hidden)
+				return children[i];
+		return null;
+	}
+
 	function updateOverflow() {
 		for (i in 0...tabs.children.length)
-			tabs.children[i].hidden = false;
+			tabs.children[i].hidden = children[i].hidden;
 
 		more.hidden = tabs.scrollWidth <= tabs.clientWidth;
 		if (more.hidden)
@@ -164,6 +172,8 @@ class TabContainer extends WebComponent {
 		var right = tabs.getBoundingClientRect().right;
 		var overflow = false;
 		for (i in 0...tabs.children.length) {
+			if (children[i].hidden)
+				continue;
 			var tab = tabs.children[i];
 			overflow = overflow || tab.getBoundingClientRect().right > right;
 			tab.hidden = overflow;
@@ -208,7 +218,7 @@ class TabContainer extends WebComponent {
 	function refreshAutoHide() {
 		if (!hasAttribute("auto-hide-empty"))
 			return;
-		var empty = children.length == 0;
+		var empty = !hasVisiblePanes();
 		var transient = empty && dragged != null && canDropPane(dragged, dragSource);
 		classList.toggle("transientDrop", transient);
 		if (empty && hidden == transient)
@@ -282,6 +292,10 @@ class TabContainer extends WebComponent {
 	public function closeAll() {
 		for (p in [for (i in 0...children.length) children[i]])
 			close(p);
+	}
+
+	public function hasVisiblePanes() {
+		return getFirstVisiblePane() != null;
 	}
 
 	public function select(pane : Element) {

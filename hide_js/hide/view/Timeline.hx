@@ -774,5 +774,5 @@ class Timeline extends hide.ui.View<{}> {
 		return null;
 	}
 
-	static var _ = hide.ui.View.register(Timeline, { position: Bottom });
+	static var _ = hide.ui.View.register(Timeline, { position: Bottom, linkedTo: [Model, Prefab] });
 }

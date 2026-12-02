@@ -2351,7 +2351,7 @@ class Model extends FileView {
 		if (a == null && animOnly)
 			a = getPath();
 		setAnimation(a);
-		if (scene.listAnims(getPath()).length > 0)
+		if (scene.listAnims(getPath()).length > 0 && ide.getViews(Timeline).length == 0)
 			ide.open("hide.view.Timeline", {});
 
 		// Adapt initial camera position to model
