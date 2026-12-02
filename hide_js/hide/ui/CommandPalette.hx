@@ -23,6 +23,7 @@ class CommandPalette {
 	public static inline var SHEET_PREFIX = "#";
 	public static inline var PROJECT_PREFIX = "~";
 	public static inline var ID_PREFIX = "@";
+	static var SKIPPED_FOLDERS = [ "node_modules", "save", "shaders", "bin" ];
 	static inline var MAX_FILES = 100;
 	static inline var MAX_SHEETS = 10;
 	static inline var MAX_IDS = 200;
@@ -439,7 +440,7 @@ class CommandPalette {
 		for (entry in entries) {
 			var path = dir == "" ? entry.name : dir + "/" + entry.name;
 			if (entry.isDirectory()) {
-				var isSkipped = StringTools.startsWith(entry.name, ".") || entry.name == "node_modules" || absDir + "/" + entry.name == ide.resourceDir;
+				var isSkipped = StringTools.startsWith(entry.name, ".") || SKIPPED_FOLDERS.contains(entry.name) || absDir + "/" + entry.name == ide.resourceDir;
 				if (!isSkipped)
 					findBatchFiles(path);
 			} else if (entry.isFile() && haxe.io.Path.extension(entry.name).toLowerCase() == "bat") {
