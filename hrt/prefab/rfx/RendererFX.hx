@@ -64,27 +64,21 @@ class RendererFX extends Prefab implements h3d.impl.RendererFX {
 		return enabled #if editor && enableInEditor && !inGameOnly #end;
 	}
 
-	override public function make( ?sh:hrt.prefab.Prefab.ContextMake ) : Prefab {
-
-
-		if (!shouldBeInstanciated())
-			return this;
-
-		makeInstance();
-		for (c in children)
-			makeChild(c);
-		postMakeInstance();
-		updateInstance();
-
-		return this;
+	override final function makeInstance() {
+		if (!isInstance()) {
+			instance = cast this.clone();
+			// unlink this.props and instance.props for ScreenShaderGraph
+			// because props is cloned by ref
+			instance.props = {};
+			instance.sourceRfx = this;
+			instance.makeRendererFXInstance();
+		} else {
+			makeRendererFXInstance();
+		}
 	}
 
-	override function makeInstance() {
-		instance = cast this.clone();
-		// unlink this.props and instance.props for ScreenShaderGraph
-		// because props is cloned by ref
-		instance.props = {};
-		instance.sourceRfx = this;
+	function makeRendererFXInstance() {
+
 	}
 
 	override function updateInstance(?propName : String) {
@@ -94,10 +88,9 @@ class RendererFX extends Prefab implements h3d.impl.RendererFX {
 				return;
 			}
 
-			for (f in Reflect.fields(this)) {
-				if (f != "props" && f != "sourceRfx")
-					Reflect.setField(instance, f, Reflect.field(this, f));
-			}
+			var props = instance.props;
+			instance.copyFromOther(this);
+			instance.props = props;
 		}
 	}
 

@@ -19,6 +19,10 @@ class Border extends RendererFX {
 
 	public function new(parent: Prefab, shared: ContextShared) {
 		super(parent, shared);
+	}
+
+	override function makeRendererFXInstance() {
+		super.makeRendererFXInstance();
 		shader = new BorderShader();
 		setParams();
 		pass = new h3d.pass.ScreenFx(shader);

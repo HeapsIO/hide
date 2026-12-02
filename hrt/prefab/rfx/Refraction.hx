@@ -32,10 +32,13 @@ class RefractionShader extends hxsl.Shader {
 @:access(h3d.pass.PassObject)
 class Refraction extends RendererFX {
 
-	@:persist var refractionShader : RefractionShader;
+	var refractionShader : RefractionShader;
 	function new(parent, shared: ContextShared) {
 		super(parent, shared);
+	}
 
+	override function makeRendererFXInstance() {
+		super.makeRendererFXInstance();
 		refractionShader = new RefractionShader();
 	}
 

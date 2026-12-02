@@ -127,11 +127,6 @@ class ScreenShaderGraph extends RendererFX {
 		#end
 	}
 
-	override function makeInstance() {
-		super.makeInstance();
-		updateInstance();
-	}
-
 	public function getShaderDefinition(): hxsl.SharedShader {
 		if( shaderDef == null )
 			loadShaderDef();
@@ -198,20 +193,31 @@ class ScreenShaderGraph extends RendererFX {
 		return shader;
 	}
 
+	override function makeRendererFXInstance() {
+		super.makeRendererFXInstance();
+		for (f in Reflect.fields(sourceRfx.props))
+			Reflect.setField(props, f, Reflect.field(sourceRfx.props, f));
+
+		if (resolve() != null)
+			makeShader();
+	}
+
 	override function updateInstance(?propName : String ) {
 		super.updateInstance(propName);
 		if (instance != null) {
 			for (f in Reflect.fields(props)) {
 				Reflect.setField(instance.props, f, Reflect.field(this.props, f));
 			}
+			instance.updateInstance(propName);
+		} else if (isInstance()) {
+			var p = resolve();
+			if(p == null)
+				return;
+			if (shader == null)
+				shader = makeShader();
+			else
+				syncShaderVars();
 		}
-		var p = resolve();
-		if(p == null)
-			return;
-		if (shader == null)
-			shader = makeShader();
-		else
-			syncShaderVars();
 	}
 
 	public function resolve() {

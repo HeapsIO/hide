@@ -58,14 +58,19 @@ class CloudShadow extends RendererFX {
 		var amount : Float;
 	};
 
-	override function makeInstance() : Void {
-		super.makeInstance();
-		updateInstance();
+	override function makeRendererFXInstance() {
+		super.makeRendererFXInstance();
+		initTextures();
 	}
 
-	override function updateInstance(?propName : String ) {
+	override function updateInstance(?propName: String) {
 		super.updateInstance(propName);
+		if (instance != null) {
+			(cast instance: CloudShadow).initTextures();
+		}
+	}
 
+	function initTextures() {
 		if( texturePath != null )
 			dlwc.clouds = Loader.currentInstance.load(texturePath).toTexture();
 		if( dlwc.clouds != null )
@@ -130,7 +135,6 @@ class CloudShadow extends RendererFX {
 		var c1 : CloudShadow = cast r1;
 		var c2 : CloudShadow = cast r2;
 
-		updateInstance();
 		blendTargets = [];
 		if (texturePath != null) {
 			var cloudTex = new h3d.mat.Texture(c1.dlwc.clouds.width, c1.dlwc.clouds.height, [Target], c1.dlwc.clouds.format);

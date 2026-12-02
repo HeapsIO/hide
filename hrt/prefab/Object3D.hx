@@ -153,7 +153,7 @@ class Object3D extends Prefab {
 	#if editor
     var polys3D : Array<{ col : h3d.col.PolygonBuffer, mat : h3d.Matrix }> = null;
     var boundingSphere : h3d.col.Sphere = null;
-	var useAutoCollide = false;
+	@:c var useAutoCollide = false;
 	#end
 
     public function localRayIntersection(ray : h3d.col.Ray ) : Float {
