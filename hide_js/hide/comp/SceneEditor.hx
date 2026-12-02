@@ -2316,8 +2316,6 @@ class SceneEditor {
 			}
 		}
 		function ctxMenu(p: hrt.prefab.Prefab, e: js.html.Event) {
-			e.preventDefault();
-			e.stopPropagation();
 			if (p != null && (selectedPrefabs == null || selectedPrefabs.indexOf(p) < 0))
 				selectElements([p]);
 

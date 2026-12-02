@@ -546,15 +546,13 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 			return '<div class="ico ico-file $fav" title="Unknown"></div>';
 		};
 		favoritesTree.onContextMenu = (item: FavoriteEntry, event: js.html.MouseEvent) -> {
-			event.stopPropagation();
-			event.preventDefault();
-
 			var options : Array<hrt.ui.HuiMenu.MenuItem> = [];
 			options.push({
 				label: "Collapse",
+				enabled: item != null,
 				click: () -> {
 					var collapseTarget = item;
-					if (item.ref.kind != Dir)
+					if (item.ref != null && item.ref.kind != Dir)
 						collapseTarget = item.parent;
 					favoritesTree.collapseItem(collapseTarget);
 				}
@@ -989,6 +987,9 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 	}
 
 	function renameHandler(item: FileEntry, newName: String) {
+		if (item == root)
+			return;
+
 		if (newName.indexOf(".") == -1 && item.name.indexOf(".") >= 0) {
 			newName += "." + item.name.split(".").pop();
 		}
@@ -1155,11 +1156,12 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 
 		var implicitFolder = false;
 
-		// if the user clicked on the background of the file tree, don't display anything
-		if (item == null && !isGallery) {
-			implicitFolder = true;
+		// root item context menu of the file tree
+		if (item == null && !isGallery)
 			item = root;
-		}
+
+		// prevent modifying the root folder to avoid user mistakes
+		var canModify = !getItemAndSelection(item, isGallery).contains(root);
 
 		// if the user selected the "current" folder in the gallery
 		// prevent move/delete ... operations on it to avoid confusion and wrong operations
@@ -1261,13 +1263,13 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 			});
 
 			options.push({
-				label: "Clone", click: () -> {
+				label: "Clone", enabled: canModify, click: () -> {
 					hide.tools.FileManager.inst.cloneFile(item);
 				}
 			});
 
 			options.push({
-				label: "Rename", click: () -> {
+				label: "Rename", enabled: canModify, click: () -> {
 					if (!isGallery) {
 						fancyTree.rename(item);
 					} else {
@@ -1277,7 +1279,7 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 			});
 
 			options.push({
-				label: "Move", click: () -> {
+				label: "Move", enabled: canModify, click: () -> {
 					ide.chooseDirectory(function(dir) {
 						var selection = getItemAndSelection(item, isGallery);
 						var roots = FileManager.inst.getRoots(selection);
@@ -1288,7 +1290,7 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 
 
 			options.push({
-				label: "Delete", click: () -> {
+				label: "Delete", enabled: canModify, click: () -> {
 					var selection = getItemAndSelection(item, isGallery);
 					var roots = FileManager.inst.getRoots(selection);
 					if(ide.confirm("Confirm deleting files : " + [for (r in roots) r.getRelPath()].join("\n") + '\n(Cannot be undone)'))
@@ -1296,7 +1298,7 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 				}
 			});
 
-			options.push({ label: "Replace Refs With", click : function() {
+			options.push({ label: "Replace Refs With", enabled: canModify, click : function() {
 				ide.chooseFile(["*"], (newPath: String) -> {
 					var files = [for (file in getItemAndSelection(item, isGallery)) file.getRelPath()];
 					if(ide.confirm('Replace all refs of $files with $newPath ? This action can not be undone')) {

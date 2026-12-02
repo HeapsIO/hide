@@ -6677,7 +6677,13 @@ file-browser {
 		display: flex;
 		flex-direction: column;
 
+		> fancy-scroll {
+			display: flex;
+			flex-direction: column;
+		}
+
 		.top {
+			flex: none;
 			&.hidden {
 				height: 0px;
 				padding-bottom: 0px;
@@ -6688,7 +6694,14 @@ file-browser {
 
 		.bot {
 			width: 100%;
-			flex: 1;
+			flex: 1 0 auto;
+			display: flex;
+			flex-direction: column;
+
+			> fancy-tree {
+				flex: 1 0 auto;
+				height: auto;
+			}
 		}
 	}
 

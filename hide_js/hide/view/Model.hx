@@ -2204,8 +2204,6 @@ class Model extends FileView {
 			sceneEditor.focusObjects([obj]);
 		};
 		function ctxMenu(item : Dynamic, event : js.html.MouseEvent) {
-			event.preventDefault();
-			event.stopPropagation();
 			var item = item;
 			var menuItems : Array<hrt.ui.HuiMenu.MenuItem> = [
 				{ label : "Merge selected", enabled : false /*canMergeElements(selectedElements)*/, click: () -> mergeModels(cast selectedElements) },

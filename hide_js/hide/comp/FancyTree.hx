@@ -172,6 +172,8 @@ class FancyTree<TreeItem> extends hide.comp.Component {
 
 		fancyTree.onclick = (e) -> {
 			currentVisible = false;
+			if (!fancyTree.contains(js.Browser.document.activeElement))
+				fancyTree.focus();
 		}
 
 		var resizeObserver = new hide.comp.ResizeObserver((_, _) -> {
@@ -272,15 +274,16 @@ class FancyTree<TreeItem> extends hide.comp.Component {
 
 	/**
 		Called when the user right click an item (or the background) of the tree.
-		`item` will be null if the background was clicked. Default is do nothing
+		`item` will be null if the background was clicked (root item context menu). Default is do nothing
 	**/
 	public dynamic function onContextMenu(item: TreeItem, event : js.html.MouseEvent) {
-		event.stopPropagation();
-		event.preventDefault();
 	}
 
 	// Separate definition to onContextMenu to allow .bind()
 	function contextMenuHandler(data: TreeItemData<TreeItem>, event : js.html.MouseEvent) {
+		event.stopPropagation();
+		event.preventDefault();
+
 		if ((data == null || !selection.exists(cast data)) && !event.shiftKey) {
 			clearSelection();
 			if (data != null)
