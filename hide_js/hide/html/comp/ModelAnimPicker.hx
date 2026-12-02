@@ -66,6 +66,7 @@ class ModelAnimPicker extends WebComponent {
 			for (i => r in rows)
 				r.hidden = targets[i].toLowerCase().indexOf(text) < 0;
 		};
+		filter.focus();
 	}
 
 	function pick( path : Null<String> ) {
