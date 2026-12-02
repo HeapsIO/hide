@@ -129,13 +129,13 @@ class FXAnimation extends h3d.scene.Object implements BaseFX.IFXAnimation {
 		initLoop();
 
 		for (p in def.flatten(hrt.prefab.rfx.RendererFX)) {
-			var rfx : hrt.prefab.rfx.RendererFX = cast p;
-			if (@:privateAccess rfx.instance == null)
+			var instance = @:privateAccess (cast p : hrt.prefab.rfx.RendererFX).instance;
+			if (instance == null)
 				continue;
 
 			if (this.effects == null)
 				this.effects = [];
-			this.effects.push(rfx);
+			this.effects.push(instance);
 		}
 
 		resetSelf();
@@ -341,12 +341,8 @@ class FXAnimation extends h3d.scene.Object implements BaseFX.IFXAnimation {
 		if (firstSync) {
 			if (ctx.scene != null && effects != null) {
 				var renderer = ctx.scene.renderer;
-				for (rfx in effects) {
-					if (@:privateAccess rfx.instance == null)
-						continue;
-
-					renderer.effects.push(@:privateAccess rfx.instance);
-				}
+				for (rfx in effects)
+					renderer.effects.push(rfx);
 			}
 		}
 
@@ -697,8 +693,12 @@ class FXAnimation extends h3d.scene.Object implements BaseFX.IFXAnimation {
 		}
 
 		if (effects != null) {
-			for (e in effects)
-				@:privateAccess e.updateInstance();
+			for (e in effects) {
+				// The prefab may have been re-made since init, with a new instance
+				var src = @:privateAccess e.sourceRfx;
+				if (@:privateAccess src.instance == e)
+					@:privateAccess src.updateInstance();
+			}
 		}
 	}
 
@@ -890,11 +890,8 @@ class FXAnimation extends h3d.scene.Object implements BaseFX.IFXAnimation {
 		if ( effects != null ) {
 			var scene = getScene();
 			if ( scene != null ) {
-				for (rfx in effects) {
-					if (@:privateAccess rfx.instance == null)
-						continue;
-					scene.renderer.effects.remove(@:privateAccess rfx.instance);
-				}
+				for (rfx in effects)
+					scene.renderer.effects.remove(rfx);
 			}
 		}
 

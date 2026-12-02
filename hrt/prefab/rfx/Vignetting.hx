@@ -51,21 +51,14 @@ class Vignetting extends RendererFX {
 		}
 	}
 
-	override function modulate(t : Float) {
-		var v : Vignetting = cast super.modulate(t);
-		v.alpha = this.alpha * t;
-		return v;
+	override function modulateImpl(t : Float) {
+		var base : Vignetting = cast sourceRfx;
+		alpha = base.alpha * t;
 	}
 
-	override function transition( r1 : h3d.impl.RendererFX, r2 : h3d.impl.RendererFX ) : h3d.impl.RendererFX.RFXTransition {
+	override function transitionImpl( r1 : RendererFX, r2 : RendererFX ) : Null<Float -> Void> {
 		var v1 : Vignetting = cast r1;
 		var v2 : Vignetting = cast r2;
-
-		var v = new Vignetting(null, null);
-		v.color = v1.color;
-		v.alpha = v1.alpha;
-		v.radius = v1.radius;
-		v.softness = v1.softness;
 
 		inline function lerpColor(c1 : Int, c2 : Int, f : Float) : Int {
 			var a1 = (c1 >> 24) & 0xFF;
@@ -82,12 +75,12 @@ class Vignetting extends RendererFX {
     		return (lerp(a1, a2, f) << 24) | (lerp(r1, r2, f) << 16) | (lerp(g1, g2, f) << 8) | lerp(b1, b2, f);
 		}
 
-		return { effect : cast v, setFactor : (f : Float) -> {
-			v.color = lerpColor(v1.color, v2.color, f);
-			v.alpha = hxd.Math.lerp(v1.alpha, v2.alpha, f);
-			v.radius = hxd.Math.lerp(v1.radius, v2.radius, f);
-			v.softness = hxd.Math.lerp(v1.softness, v2.softness, f);
-		} };
+		return (f : Float) -> {
+			color = lerpColor(v1.color, v2.color, f);
+			alpha = hxd.Math.lerp(v1.alpha, v2.alpha, f);
+			radius = hxd.Math.lerp(v1.radius, v2.radius, f);
+			softness = hxd.Math.lerp(v1.softness, v2.softness, f);
+		};
 	}
 
 	#if editor

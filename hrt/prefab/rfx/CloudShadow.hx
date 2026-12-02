@@ -43,6 +43,7 @@ class DirLightWithClouds extends h3d.shader.pbr.Light {
 class CloudShadow extends RendererFX {
 
 	var dlwc = new DirLightWithClouds();
+	var blendTargets : Array<h3d.mat.Texture>;
 
 	@:s public var opacity : Float = 1;
 	@:s public var scale : Float = 1;
@@ -120,60 +121,53 @@ class CloudShadow extends RendererFX {
 		}
 	}
 
-	override function modulate(t : Float) {
-		var c : CloudShadow = cast super.modulate(t);
-		c.opacity = this.opacity * t;
-		return c;
+	override function modulateImpl(t : Float) {
+		var base : CloudShadow = cast sourceRfx;
+		opacity = base.opacity * t;
 	}
 
-	override function transition( r1 : h3d.impl.RendererFX, r2 : h3d.impl.RendererFX ) : h3d.impl.RendererFX.RFXTransition {
+	override function transitionImpl( r1 : RendererFX, r2 : RendererFX ) : Null<Float -> Void> {
 		var c1 : CloudShadow = cast r1;
 		var c2 : CloudShadow = cast r2;
 
-		var c = new CloudShadow(null, null);
-
-		c.opacity = c1.opacity;
-		c.scale = c1.scale;
-		c.speed = c1.speed;
-		c.angle = c1.angle;
-		c.texturePath = c1.texturePath;
-		c.distort = {
-			path : c1.distort.path,
-			scale : c1.distort.scale,
-			speed : c1.distort.speed,
-			angle : c1.distort.angle,
-			amount : c1.distort.amount
-		}
-		c.makeInstance();
-		var cloudTex : h3d.mat.Texture = null;
+		updateInstance();
+		blendTargets = [];
 		if (texturePath != null) {
-			cloudTex = new h3d.mat.Texture(c1.dlwc.clouds.width, c1.dlwc.clouds.height, [Target], c1.dlwc.clouds.format);
+			var cloudTex = new h3d.mat.Texture(c1.dlwc.clouds.width, c1.dlwc.clouds.height, [Target], c1.dlwc.clouds.format);
 			cloudTex.wrap = Repeat;
-			c.dlwc.clouds = cloudTex;
+			dlwc.clouds = cloudTex;
+			blendTargets.push(cloudTex);
 		}
 		var distortTex = new h3d.mat.Texture(c1.dlwc.distort.width, c1.dlwc.distort.height, [Target], c1.dlwc.distort.format);
 		distortTex.wrap = Repeat;
-		c.dlwc.distort = distortTex;
+		dlwc.distort = distortTex;
+		blendTargets.push(distortTex);
 
-		return { effect : cast c, setFactor : (f : Float) -> {
-			c.opacity = hxd.Math.lerp(c1.opacity, c2.opacity, f);
-			c.scale = hxd.Math.lerp(c1.scale, c2.scale, f);
-			c.speed = hxd.Math.lerp(c1.speed, c2.speed, f);
-			c.angle = hxd.Math.lerp(c1.angle, c2.angle, f);
-			c.texturePath = f < 0.5 ? c1.texturePath : c2.texturePath;
-			h3d.pass.Merge.run(c1.dlwc.clouds, c2.dlwc.clouds, f, c.dlwc.clouds);
-			h3d.pass.Merge.run(c1.dlwc.distort, c2.dlwc.distort, f, c.dlwc.distort);
-			c.distort = {
+		return (f : Float) -> {
+			opacity = hxd.Math.lerp(c1.opacity, c2.opacity, f);
+			scale = hxd.Math.lerp(c1.scale, c2.scale, f);
+			speed = hxd.Math.lerp(c1.speed, c2.speed, f);
+			angle = hxd.Math.lerp(c1.angle, c2.angle, f);
+			texturePath = f < 0.5 ? c1.texturePath : c2.texturePath;
+			h3d.pass.Merge.run(c1.dlwc.clouds, c2.dlwc.clouds, f, dlwc.clouds);
+			h3d.pass.Merge.run(c1.dlwc.distort, c2.dlwc.distort, f, dlwc.distort);
+			distort = {
 				path : f < 0.5 ? c1.distort.path : c2.distort.path,
 				scale : hxd.Math.lerp(c1.distort.scale, c2.distort.scale, f),
 				speed : hxd.Math.lerp(c1.distort.speed, c2.distort.speed, f),
 				angle : hxd.Math.lerp(c1.distort.angle, c2.distort.angle, f),
 				amount : hxd.Math.lerp(c1.distort.amount, c2.distort.amount, f)
 			}
-		}, dispose : () -> {
-			cloudTex?.dispose();
-			distortTex?.dispose();
-		} };
+		};
+	}
+
+	override function dispose() {
+		if (blendTargets != null) {
+			for (t in blendTargets)
+				t.dispose();
+			blendTargets = null;
+		}
+		super.dispose();
 	}
 
 	#if editor

@@ -111,28 +111,24 @@ class ColorGrading extends RendererFX {
 		}
 	}
 
-	override function modulate(t : Float) {
-		var c : ColorGrading = cast super.modulate(t);
-		c.intensity = this.intensity * t;
-		return c;
+	override function modulateImpl(t : Float) {
+		var base : ColorGrading = cast sourceRfx;
+		intensity = base.intensity * t;
 	}
 
-	override function transition( r1 : h3d.impl.RendererFX, r2 : h3d.impl.RendererFX ) : h3d.impl.RendererFX.RFXTransition {
+	override function transitionImpl( r1 : RendererFX, r2 : RendererFX ) : Null<Float -> Void> {
 		var c1 : ColorGrading = cast r1;
 		var c2 : ColorGrading = cast r2;
-		var c = new ColorGrading(null, null);
-		c.customLutsBlend = { from : @:privateAccess c1.customLut == null ? c1.getLutTexture() : c1.customLut, to: @:privateAccess c2.customLut == null ? c2.getLutTexture() : c2.customLut };
+		customLutsBlend = { from : @:privateAccess c1.customLut == null ? c1.getLutTexture() : c1.customLut, to: @:privateAccess c2.customLut == null ? c2.getLutTexture() : c2.customLut };
 		var blendTonemap = new ColorGradingTonemapBlend();
 		blendTonemap.blendFactor = 0.;
-		c.tonemap = blendTonemap;
-		c.size = c1.size;
-		c.texturePath = c2.texturePath;
-		c.intensity = c1.intensity;
-		return { effect : cast c, setFactor : (f : Float) -> {
+		tonemap = blendTonemap;
+		texturePath = c2.texturePath;
+		return (f : Float) -> {
 			blendTonemap.blendFactor = f;
-			c.size = hxd.Math.round(hxd.Math.lerp(c1.size, c2.size, f));
-			c.intensity = hxd.Math.lerp(c1.intensity, c2.intensity, f);
-		} };
+			size = hxd.Math.round(hxd.Math.lerp(c1.size, c2.size, f));
+			intensity = hxd.Math.lerp(c1.intensity, c2.intensity, f);
+		};
 	}
 
 	override function edit2( ctx : hrt.prefab.EditContext2 ) {

@@ -138,58 +138,36 @@ class Sao extends RendererFX {
 		super.dispose();
 	}
 
-	override function modulate(t : Float) {
-		var s : Sao = cast super.modulate(t);
-		s.intensity = this.intensity * t;
-		return s;
+	override function modulateImpl(t : Float) {
+		var base : Sao = cast sourceRfx;
+		intensity = base.intensity * t;
 	}
 
-	override function transition( r1 : h3d.impl.RendererFX, r2 : h3d.impl.RendererFX ) : h3d.impl.RendererFX.RFXTransition {
+	override function transitionImpl( r1 : RendererFX, r2 : RendererFX ) : Null<Float -> Void> {
 		var s1 : Sao = cast r1;
 		var s2 : Sao = cast r2;
 
-		var s = new Sao(null, null);
-		s.size = s1.size;
-		s.blur = s1.blur;
-		s.blurQuality = s1.blurQuality;
-		s.noiseScale = s1.noiseScale;
-		s.samples = s1.samples;
-		s.radius = s1.radius;
-		s.intensity = s1.intensity;
-		s.bias = s1.bias;
-		s.microIntensity = s1.microIntensity;
-		s.blendMode = s1.blendMode;
-		s.useWorldUV = s1.useWorldUV;
-		s.noiseTexturePath = s1.noiseTexturePath;
-		s.USE_START_FADE = s1.USE_START_FADE;
-		s.startFadeStart = s1.startFadeStart;
-		s.startFadeEnd = s1.startFadeEnd;
-		s.USE_FADE = s1.USE_FADE;
-		s.fadeStart = s1.fadeStart;
-		s.fadeEnd = s1.fadeEnd;
-		s.useScalableBias = s1.useScalableBias;
-
-		return { effect : cast s, setFactor : (f : Float) -> {
-			s.size = hxd.Math.lerp(s1.size, s2.size, f);
-			s.blur = hxd.Math.lerp(s1.blur, s2.blur, f);
-			s.blurQuality = hxd.Math.lerp(s1.blurQuality, s2.blurQuality, f);
-			s.noiseScale = hxd.Math.lerp(s1.noiseScale, s2.noiseScale, f);
-			s.samples = Std.int(hxd.Math.lerp(s1.samples, s2.samples, f));
-			s.radius = hxd.Math.lerp(s1.radius, s2.radius, f);
-			s.intensity = hxd.Math.lerp(s1.intensity, s2.intensity, f);
-			s.bias = hxd.Math.lerp(s1.bias, s2.bias, f);
-			s.microIntensity = hxd.Math.lerp(s1.microIntensity, s2.microIntensity, f);
-			s.blendMode = f < 0.5 ? s1.blendMode : s2.blendMode;
-			s.useWorldUV = f < 0.5 ? s1.useWorldUV : s2.useWorldUV;
-			s.noiseTexturePath = f < 0.5 ? s1.noiseTexturePath : s2.noiseTexturePath;
-			s.USE_START_FADE = f < 0.5 ? s1.USE_START_FADE : s2.USE_START_FADE;
-			s.startFadeStart = hxd.Math.lerp(s1.startFadeStart, s2.startFadeStart, f);
-			s.startFadeEnd = hxd.Math.lerp(s1.startFadeEnd, s2.startFadeEnd, f);
-			s.USE_FADE = f < 0.5 ? s1.USE_FADE : s2.USE_FADE;
-			s.fadeStart = hxd.Math.lerp(s1.fadeStart, s2.fadeStart, f);
-			s.fadeEnd = hxd.Math.lerp(s1.fadeEnd, s2.fadeEnd, f);
-			s.useScalableBias = f < 0.5 ? s1.useScalableBias : s2.useScalableBias;
-		}, dispose : () -> s.dispose() };
+		return (f : Float) -> {
+			size = hxd.Math.lerp(s1.size, s2.size, f);
+			blur = hxd.Math.lerp(s1.blur, s2.blur, f);
+			blurQuality = hxd.Math.lerp(s1.blurQuality, s2.blurQuality, f);
+			noiseScale = hxd.Math.lerp(s1.noiseScale, s2.noiseScale, f);
+			samples = Std.int(hxd.Math.lerp(s1.samples, s2.samples, f));
+			radius = hxd.Math.lerp(s1.radius, s2.radius, f);
+			intensity = hxd.Math.lerp(s1.intensity, s2.intensity, f);
+			bias = hxd.Math.lerp(s1.bias, s2.bias, f);
+			microIntensity = hxd.Math.lerp(s1.microIntensity, s2.microIntensity, f);
+			blendMode = f < 0.5 ? s1.blendMode : s2.blendMode;
+			useWorldUV = f < 0.5 ? s1.useWorldUV : s2.useWorldUV;
+			noiseTexturePath = f < 0.5 ? s1.noiseTexturePath : s2.noiseTexturePath;
+			USE_START_FADE = f < 0.5 ? s1.USE_START_FADE : s2.USE_START_FADE;
+			startFadeStart = hxd.Math.lerp(s1.startFadeStart, s2.startFadeStart, f);
+			startFadeEnd = hxd.Math.lerp(s1.startFadeEnd, s2.startFadeEnd, f);
+			USE_FADE = f < 0.5 ? s1.USE_FADE : s2.USE_FADE;
+			fadeStart = hxd.Math.lerp(s1.fadeStart, s2.fadeStart, f);
+			fadeEnd = hxd.Math.lerp(s1.fadeEnd, s2.fadeEnd, f);
+			useScalableBias = f < 0.5 ? s1.useScalableBias : s2.useScalableBias;
+		};
 	}
 
 	override function edit2( ctx : hrt.prefab.EditContext2 ) {

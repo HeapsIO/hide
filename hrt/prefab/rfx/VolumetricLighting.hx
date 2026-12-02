@@ -693,58 +693,17 @@ class VolumetricLighting extends RendererFX {
 		s.intensity = intensity;
 	}
 
-	override function modulate(t : Float) {
-		var c : VolumetricLighting = cast super.modulate(t);
-		c.intensity = this.intensity * t;
-		return c;
+	override function modulateImpl(t : Float) {
+		var base : VolumetricLighting = cast sourceRfx;
+		intensity = base.intensity * t;
 	}
 
-	override function transition( r1 : h3d.impl.RendererFX, r2 : h3d.impl.RendererFX ) : h3d.impl.RendererFX.RFXTransition {
+	override function transitionImpl( r1 : RendererFX, r2 : RendererFX ) : Null<Float -> Void> {
 		var v1 : VolumetricLighting = cast r1;
 		var v2 : VolumetricLighting = cast r2;
-		var v = new VolumetricLighting(null, null);
+		var v = this;
 
-		v.intensity = v1.intensity;
-		v.steps = v1.steps;
-		v.mode = v1.mode;
-		v.blur = v1.blur;
-		v.blurDepthThreshold = v1.blurDepthThreshold;
-		v.startDistance = v1.startDistance;
-		v.endDistance = v1.endDistance;
-		v.maxCamDist = v1.maxCamDist;
-		v.distanceOpacity = v1.distanceOpacity;
-		v.ditheringIntensity = v1.ditheringIntensity;
-		v.noiseScale = v1.noiseScale;
-		v.noiseLacunarity = v1.noiseLacunarity;
-		v.noiseSharpness = v1.noiseSharpness;
-		v.noisePersistence = v1.noisePersistence;
-		v.noiseTurmoil = v1.noiseTurmoil;
-		v.noiseOctave = v1.noiseOctave;
-		v.fogDensity = v1.fogDensity;
-		v.fogUseNoise = v1.fogUseNoise;
-		v.fogHeightFalloff = v1.fogHeightFalloff;
-		v.fogEnvPower = v1.fogEnvPower;
-		v.fogBottom = v1.fogBottom;
-		v.fogTop = v1.fogTop;
-		v.fogEnvColorMult = v1.fogEnvColorMult;
-		v.secondFogUseNoise = v1.secondFogUseNoise;
-		v.secondFogDensity = v1.secondFogDensity;
-		v.secondFogHeightFalloff = v1.secondFogHeightFalloff;
-		v.secondFogBottom = v1.secondFogBottom;
-		v.secondFogTop = v1.secondFogTop;
-		v.emissiveIntensity = v1.emissiveIntensity;
-
-		v.color = v1.color;
-		v.secondFogColor = v1.secondFogColor;
-		v.emissiveColor = v1.emissiveColor;
-		v.AFTER_FX = v1.AFTER_FX;
-		v.offsetCamHeight = v1.offsetCamHeight;
-		v.blend = v1.blend;
-		v.useFroxels = v1.useFroxels;
-		v.froxelNear = v1.froxelNear;
-		v.froxelFar = v1.froxelFar;
-
-		return { effect : cast v, setFactor : (f : Float) -> {
+		return (f : Float) -> {
 			v.intensity = hxd.Math.lerp(v1.intensity, v2.intensity, f);
 			v.steps = Std.int(hxd.Math.lerp(v1.steps, v2.steps, f));
 			v.mode = f < 0.5 ? v1.mode : v2.mode;
@@ -796,7 +755,7 @@ class VolumetricLighting extends RendererFX {
 			v.useFroxels = f < 0.5 ? v1.useFroxels : v2.useFroxels;
 			v.froxelNear = f < 0.5 ? v1.froxelNear : v2.froxelNear;
 			v.froxelFar = f < 0.5 ? v1.froxelFar : v2.froxelFar;
-		} };
+		};
 	}
 
 	#if editor

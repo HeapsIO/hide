@@ -109,11 +109,8 @@ class RenderProps extends Object3D {
 
 					if (fxAnim.effects == null || visible == false || @:privateAccess fxAnim.firstSync)
 						continue;
-					for (e in fxAnim.effects) {
-						if (@:privateAccess e.instance == null)
-							continue;
-						renderer.effects.push(cast @:privateAccess e.instance);
-					}
+					for (e in fxAnim.effects)
+						renderer.effects.push(e);
 				}
 			}
 		}

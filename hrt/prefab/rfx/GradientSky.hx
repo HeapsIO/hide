@@ -148,31 +148,28 @@ class GradientSky extends RendererFX {
 			sky.baked = null;
 	}
 
-	override function transition( r1 : h3d.impl.RendererFX, r2 : h3d.impl.RendererFX ) : h3d.impl.RendererFX.RFXTransition {
+	override function transitionImpl( r1 : RendererFX, r2 : RendererFX ) : Null<Float -> Void> {
 		var s1 : GradientSky = cast r1;
 		var s2 : GradientSky = cast r2;
-		var c = new GradientSky(null, null);
-		c.tod = s1.tod;
-		c.intensity = s1.intensity;
-		c.saturation = s1.saturation;
+		saturation = s1.saturation;
 		var from = s1.bake();
 		var to = s2.bake();
 		if( from != null && to != null ) {
 			var target = new h3d.mat.Texture(hxd.Math.imax(from.width, to.width), TOD_RES, [Target]);
 			target.wrap = Clamp;
-			target.realloc = () -> c.blendDirty = true;
-			c.baked = target;
-			c.blendFrom = from;
-			c.blendTo = to;
-			c.blendDirty = true;
+			target.realloc = () -> blendDirty = true;
+			baked = target;
+			blendFrom = from;
+			blendTo = to;
+			blendDirty = true;
 		} else
-			c.baked = from ?? to;
-		return { effect : cast c, setFactor : (f : Float) -> {
-			c.intensity = hxd.Math.lerp(s1.intensity, s2.intensity, f);
-			c.saturation = hxd.Math.lerp(s1.saturation, s2.saturation, f);
-			c.blendFactor = f;
-			c.blendDirty = true;
-		}, dispose : c.dispose };
+			baked = from ?? to;
+		return (f : Float) -> {
+			intensity = hxd.Math.lerp(s1.intensity, s2.intensity, f);
+			saturation = hxd.Math.lerp(s1.saturation, s2.saturation, f);
+			blendFactor = f;
+			blendDirty = true;
+		};
 	}
 
 	function bake() : h3d.mat.Texture {

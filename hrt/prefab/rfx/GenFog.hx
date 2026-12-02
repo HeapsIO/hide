@@ -398,20 +398,18 @@ class GenFog extends RendererFX {
 		}
 	}
 
-	override function modulate(t : Float) {
-		var g : GenFog = cast super.modulate(t);
-		g.intensity = this.intensity * t;
-		return g;
+	override function modulateImpl(t : Float) {
+		var base : GenFog = cast sourceRfx;
+		intensity = base.intensity * t;
 	}
 
-	override function transition( r1 : h3d.impl.RendererFX, r2 : h3d.impl.RendererFX ) : h3d.impl.RendererFX.RFXTransition {
+	override function transitionImpl( r1 : RendererFX, r2 : RendererFX ) : Null<Float -> Void> {
 		var g1 : GenFog = cast r1;
 		var g2 : GenFog = cast r2;
 
-		var g = new GenFog(null, null);
-		@:privateAccess g.initShader(true);
+		var g = this;
+		initShader(true);
 
-		g.renderMode = g1.renderMode;
 		g.fogPassBlend.shader.intensity1 = g1.intensity;
 		g.fogPassBlend.shader.startDistance1 = g1.startDistance;
 		g.fogPassBlend.shader.distanceScale1 = 1 / (g1.endDistance - g1.startDistance);
@@ -463,9 +461,9 @@ class GenFog extends RendererFX {
 		g.fogPassBlend.shader.lightColor2.scale(g2.lightColorAmount);
 		g.fogPassBlend.shader.dotThreshold2 = hxd.Math.cos(g2.lightAngle * Math.PI/180);
 
-		return { effect : cast g, setFactor : (f : Float) -> {
+		return (f : Float) -> {
 			g.fogPassBlend.shader.blendFactor = f;
-		} };
+		};
 	}
 
 	#if editor
