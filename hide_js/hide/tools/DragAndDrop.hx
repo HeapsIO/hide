@@ -147,8 +147,11 @@ class DragAndDrop {
 			tmpDrag.data.set("drag/filetree", list);
 			tmpDrag.copyFromMouseEvent(e);
 			onDropEvent(event, tmpDrag);
-			if (tmpDrag.dropTargetValidity == ForbidDrop) {
+			if (tmpDrag.dropTargetValidity == ForbidDrop)
 				return false;
+			if (event == Drop) {
+				e.preventDefault();
+				e.stopPropagation();
 			}
 			return true;
 		}
