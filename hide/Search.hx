@@ -7,6 +7,15 @@ typedef SearchQuery = Array<String>;
 
 typedef FuzzySearchResult = {lastCharPos: Int, distance: Int};
 typedef BatchFuzzySearchAsyncResult = {pos: Int, lastCharPos: Int, distance: Int};
+
+enum abstract MatchRank(Int) to Int {
+	var Exact;
+	var Prefix;
+	var WordStart;
+	var Inside;
+	var Scattered;
+}
+
 class Search {
 	public static function createSearchQuery(search: String, spaceIsAnd: Bool = true) : SearchQuery {
 		if (search == null || search == "")
@@ -70,6 +79,32 @@ class Search {
 			}
 		}
 		return ranges;
+	}
+
+	public static function getMatchRank(text: String, query: SearchQuery) : MatchRank {
+		var needle = query.join(" ");
+		var lowerText = text.toLowerCase();
+		if (lowerText == needle)
+			return Exact;
+		if (lowerText.startsWith(needle))
+			return Prefix;
+		var pos = lowerText.indexOf(needle);
+		if (pos < 0)
+			return Scattered;
+		while (pos >= 0) {
+			if (isWordStart(text, pos))
+				return WordStart;
+			pos = lowerText.indexOf(needle, pos + 1);
+		}
+		return Inside;
+	}
+
+	public static function isWordStart(text: String, pos: Int) : Bool {
+		var prev = text.charAt(pos - 1);
+		var char = text.charAt(pos);
+		var isPrevAlphaNum = prev.toLowerCase() != prev.toUpperCase() || (prev >= "0" && prev <= "9");
+		var isCamelCase = prev == prev.toLowerCase() && char != char.toLowerCase();
+		return !isPrevAlphaNum || isCamelCase;
 	}
 
 	public static function splitSearchRanges(string: String, ranges: SearchRanges, openToken: String = "<span class='search-hl'>", closeToken: String = "</span>") : String {

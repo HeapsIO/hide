@@ -229,6 +229,7 @@ class CommandPalette {
 				},
 			});
 		}
+		sortByMatch(projectEntries, search);
 
 		projectEntries.push({
 			label: "Open project folder...",
@@ -267,10 +268,9 @@ class CommandPalette {
 				ranges: hide.Search.computeSearchRanges(id.label, search),
 				action: () -> hide.comp.cdb.Editor.openReference2(sheet, [hrt.tools.CdbUtils.PathPart.Line(line)]),
 			});
-			if (result.length >= MAX_IDS)
-				break;
 		}
-		return result;
+		sortByMatch(result, search);
+		return result.slice(0, MAX_IDS);
 	}
 
 	function gatherCdbIds() {
@@ -321,6 +321,7 @@ class CommandPalette {
 			});
 		}
 		result.sort((a, b) -> Reflect.compare(a.label.toLowerCase(), b.label.toLowerCase()));
+		sortByMatch(result, search);
 		return maxCount == null ? result : result.slice(0, maxCount);
 	}
 
@@ -335,16 +336,16 @@ class CommandPalette {
 			}
 		}
 
-		var matches : Array<{path : String, name : String, isNameMatch : Bool}> = [];
+		var matches : Array<{path : String, name : String, rank : hide.Search.MatchRank}> = [];
 		for (path in files) {
 			if (hide.Search.computeSearchRanges(path, search) == null)
 				continue;
 			var name = haxe.io.Path.withoutDirectory(path);
-			matches.push({path: path, name: name, isNameMatch: hide.Search.computeSearchRanges(name, search) != null});
+			matches.push({path: path, name: name, rank: hide.Search.getMatchRank(haxe.io.Path.withoutExtension(name), search)});
 		}
 		matches.sort((a, b) -> {
-			if (a.isNameMatch != b.isNameMatch)
-				return a.isNameMatch ? -1 : 1;
+			if (a.rank != b.rank)
+				return (a.rank : Int) - b.rank;
 			if (a.path.length != b.path.length)
 				return a.path.length - b.path.length;
 			return Reflect.compare(a.path, b.path);
@@ -429,6 +430,7 @@ class CommandPalette {
 			command.ranges = ranges;
 			matches.push(command);
 		}
+		sortByMatch(matches, search);
 		return [{title: "Commands", entries: matches}];
 	}
 
@@ -455,6 +457,20 @@ class CommandPalette {
 		js.node.ChildProcess.exec('start "$name" "$name"', {cwd: dir}, (error, _, _) -> {
 			if (error != null)
 				ide.error(error.message);
+		});
+	}
+
+	function sortByMatch( entries : Array<CommandPaletteEntry>, search : hide.Search.SearchQuery ) {
+		if (search == null)
+			return;
+		var ranks = new Map<String, hide.Search.MatchRank>();
+		for (entry in entries)
+			ranks.set(entry.label, hide.Search.getMatchRank(entry.label, search));
+		entries.sort((a, b) -> {
+			var rank = (ranks.get(a.label) : Int) - ranks.get(b.label);
+			if (rank != 0)
+				return rank;
+			return a.label.length - b.label.length;
 		});
 	}
 
