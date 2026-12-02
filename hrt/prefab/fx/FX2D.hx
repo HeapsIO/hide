@@ -205,19 +205,16 @@ class FX2D extends Object2D implements BaseFX {
 	@:s var loop : Bool = false;
 	@:s var startLoop : Float = 0.0;
 
-	override function load( data : Dynamic ) {
-		FX.checkVersion(this, data);
-		super.load(data);
+	/** The version of the loaded data (0 when missing in the data), `FX.VERSION` for an FX created in code **/
+	@:s public var version : Int = 0;
+
+	public function new(parent:Prefab, contextShared: ContextShared) {
+		super(parent, contextShared);
+		version = FX.VERSION;
 	}
 
 	override function copy( obj : Prefab ) {
 		super.copy(obj);
-	}
-
-	override function save() : Dynamic {
-		var data = super.save();
-		data.version = FX.VERSION;
-		return data;
 	}
 
 
@@ -270,6 +267,9 @@ class FX2D extends Object2D implements BaseFX {
 	}
 
 	override function make( ?sh:hrt.prefab.Prefab.ContextMake) : Prefab {
+		#if !fx_migration
+		FX.checkVersion(this, version);
+		#end
 		#if editor
 		return super.__makeInternal(sh);
 		#else

@@ -1885,9 +1885,6 @@ class Emitter extends Object3D implements hrt.prefab.fx.EmitterParam.IEmitter {
 	}
 
 	override function load( obj : Dynamic ) {
-		// an emitter out of any FX (in a prefab) is the root of its FX data
-		if( !FX.inFXData(this) )
-			FX.checkVersion(this, obj);
 		super.load(obj);
 		loadParams(obj);
 		// Negative warmup time is an old version of delay

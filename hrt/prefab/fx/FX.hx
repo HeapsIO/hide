@@ -857,56 +857,57 @@ class FX extends Object3D implements BaseFX {
 		super(parent, contextShared);
 		duration = 5.0;
 		cullingRadius = 3.0;
+		version = VERSION;
 	}
 
 	/**
 		Version of the data of an FX, saved on its root (and on an emitter out of any FX), 0 when missing.
-		Older data is upgraded on load with `-D fx-migration`, or rejected.
+		Older data is upgraded when its file is read (`upgradeFile`) with `-D fx-migration`. Without it, the data must be
+		current (`checkVersion`).
 	**/
 	public static inline var VERSION = 2;
+
+	/** The version of the loaded data (0 when missing in the data), `VERSION` for an FX created in code **/
+	@:s public var version : Int = 0;
 
 	/** Whether `p` is in FX data: under an FX, or under an emitter out of any FX (the root of its FX data) **/
 	public static function inFXData( p : Prefab ) {
 		return p.findParent(Prefab, c -> c is BaseFX || c is Emitter || c is Emitter2D) != null;
 	}
 
-	/** Called before `p`, the root of FX data, loads `data` **/
-	public static function checkVersion( p : Prefab, data : Dynamic ) {
-		var v : Dynamic = data.version;
-		// a copy of loaded prefabs is current: an emitter saved inside an FX has no version of its own
-		if( v == VERSION || p.shared.isCopyLoad() )
-			return;
-		var version : Int = v == null ? 0 : v;
-		#if fx_migration
-		if( hide.tools.migrate.Migrate.canUpgrade(version) ) {
-			hide.tools.migrate.Migrate.fallback(data, version, p.parent == null);
-			return;
-		}
-		#end
-		throw '${p.shared.currentPath} ${p.getAbsPath()}: FX data of version $version, this build reads version $VERSION. '
-			+ 'Migrate the project with the hide migration tool (hide/migrate.hxml), or upgrade it on load with -D fx-migration';
+	#if fx_migration
+	/**
+		Upgrades in place `data`, the data of the file `path` as it is stored, when it is read (`hrt.prefab.Resource`):
+		its FX data and the overrides of its references (`readRaw` reads the files they override, as they are stored).
+		Prefabs are only loaded from current data: read from a file this way, or serialized from loaded prefabs (copy / paste, undo...).
+	**/
+	public static function upgradeFile( data : Dynamic, path : String, readRaw : String -> Dynamic ) {
+		hide.tools.migrate.Migrate.upgradeOnRead(data, path, readRaw);
+	}
+	#end
+
+	/**
+		Without `-D fx-migration` the files are not upgraded when they are read: the FX data of a project not migrated
+		is a mistake, caught when the FX is made.
+	**/
+	public static function checkVersion( p : Prefab, version : Int ) {
+		if( version != VERSION )
+			throw '${p.shared.currentPath} ${p.getAbsPath()}: FX data of version $version, this build reads version $VERSION. '
+				+ 'Migrate the project with the hide migration tool (hide/migrate.hxml), or upgrade it on load with -D fx-migration';
 	}
 
 	public static function inFX( p : Prefab ) {
 		return p.findParent(Prefab, c -> c is BaseFX, true) != null;
 	}
 
-	override function load( data : Dynamic ) {
-		checkVersion(this, data);
-		super.load(data);
-	}
-
 	override function copy( obj : Prefab ) {
 		super.copy(obj);
 	}
 
-	override function save() : Dynamic {
-		var data = super.save();
-		data.version = VERSION;
-		return data;
-	}
-
 	override function make( ?sh:hrt.prefab.Prefab.ContextMake) : Prefab  {
+		#if !fx_migration
+		checkVersion(this, version);
+		#end
 		var prevClone = shared.cloneShaders;
 		shared.cloneShaders = true;
 		var fromRef = shared.parentPrefab != null;

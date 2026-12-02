@@ -52,9 +52,8 @@ typedef ProjectResult = {
 	  overrides of the references to the migrated files are migrated with them. The upgrade reads the
 	  prefab classes (the defaults of their fields, what their curves animate): the tool of a game with
 	  its own prefabs is built with them, the prefab types the build does not have are reported as errors.
-	- On load, as a fallback (`FX.checkVersion`): FX data is then upgraded alone, in memory, once per loaded resource. The
-	  overrides of its references are kept: they are applied on the files they override, still in the
-	  old version, and the result is upgraded when it loads.
+	- On load, as a fallback (`upgradeOnRead`, from `FX.upgradeFile`): each file is migrated in memory the same way when it
+	  is read from disk, nothing is written. Prefabs are then only loaded from current data.
 **/
 @:keep
 class Migrate {
@@ -137,7 +136,14 @@ class Migrate {
 			}
 		}
 		walk(data, "");
-		if( Upgrade0.upgradeReferences(data, ctx, report) )
+		// read for every file loaded: the reference pass builds the nodes of the whole file
+		function hasOverrides( d : Dynamic ) : Bool {
+			if( d == null || !Reflect.isObject(d) ) return false;
+			if( Reflect.field(d, "overrides") != null ) return true;
+			var children : Array<Dynamic> = Reflect.field(d, "children");
+			return children != null && Lambda.exists(children, hasOverrides);
+		}
+		if( hasOverrides(data) && Upgrade0.upgradeReferences(data, ctx, report) )
 			changed = true;
 		return { path: path, data: data, changed: changed, report: report };
 	}
@@ -184,18 +190,62 @@ class Migrate {
 
 	static var warned = false;
 
-	/** The upgrade on load of `FX.checkVersion` **/
-	public static function fallback( data : Dynamic, version : Int, root : Bool ) {
-		var report = newReport(Reflect.field(data, "name"));
-		upgradeTree(data, version, root, report);
+	/**
+		Migrates in place `data`, the file `path` read from disk (`FX.upgradeFile`). `readRaw` reads the files that its
+		references override, as they are stored.
+	**/
+	public static function upgradeOnRead( data : Dynamic, path : String, readRaw : String -> Dynamic ) {
+		var r = migrateData(data, path, new ReadContext(path, readRaw));
+		if( !r.changed )
+			return;
 		if( !warned ) {
 			warned = true;
-			log('[hide] FX data of version $version is upgraded to version ${FX.VERSION} on load. Migrate the project once with the migration tool (hide/migrate.hxml).');
+			log('[hide] FX data of an older version is upgraded to version ${FX.VERSION} when it is read ($path). Migrate the project once with the migration tool (hide/migrate.hxml).');
 		}
-		for( w in report.warnings )
+		for( w in r.report.warnings )
 			log('[hide] warning: $w');
-		for( e in report.errors )
+		for( e in r.report.errors )
 			log('[hide] error: $e');
+	}
+}
+
+/** The files read on demand, for the upgrade of a file when it is read (`Migrate.upgradeOnRead`) **/
+private class ReadContext implements Context {
+	var read : String -> Dynamic;
+	var results = new Map<String, Dynamic>();
+	var inProgress = new Map<String, Bool>();
+
+	public function new( path : String, read : String -> Dynamic ) {
+		this.read = read;
+		inProgress.set(path, true);
+	}
+
+	public function readRaw( path : String ) : Dynamic {
+		return read(path);
+	}
+
+	public function migrated( path : String ) : Dynamic {
+		var data = results.get(path);
+		if( data == null ) {
+			// a file that references itself through other files: its overrides are kept as they are
+			if( inProgress.exists(path) )
+				return null;
+			data = read(path);
+			if( data == null )
+				return null;
+			inProgress.set(path, true);
+			try Migrate.migrateData(data, path, this) catch( e : Dynamic ) {
+				inProgress.remove(path);
+				throw e;
+			}
+			inProgress.remove(path);
+			results.set(path, data);
+		}
+		return hrt.prefab.Diff.deepCopy(data);
+	}
+
+	public function upgradeAs( data : Dynamic, path : String ) : Dynamic {
+		return Migrate.migrateData(data, path, this).data;
 	}
 }
 

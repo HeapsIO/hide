@@ -1035,28 +1035,6 @@ class Prefab {
 	}
 
 	/**
-		Create a new prefab from `data` serialized from loaded prefabs (copy / paste, duplicate), not read from a file:
-		it is current data, nothing is upgraded on load (see ContextShared.isCopyLoad()).
-	**/
-	public static function createFromCopy(data:Dynamic, parent:Prefab = null, contextShared:ContextShared = null) : Prefab {
-		#if (editor || editor_hl)
-		var sh = parent != null ? parent.shared : (contextShared ?? new ContextShared(false));
-		var prev = sh.editorCopyLoad;
-		sh.editorCopyLoad = true;
-		try {
-			var p = createFromDynamic(data, parent, sh);
-			sh.editorCopyLoad = prev;
-			return p;
-		} catch( e : Dynamic ) {
-			sh.editorCopyLoad = prev;
-			throw e;
-		}
-		#else
-		return createFromDynamic(data, parent, contextShared);
-		#end
-	}
-
-	/**
 		Create a new prefab from the given `data`.
 	**/
 	static function createFromDynamic(data:Dynamic, parent:Prefab = null, contextShared:ContextShared = null) : Prefab {
