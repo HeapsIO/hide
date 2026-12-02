@@ -56,7 +56,7 @@ class ModelLibrary extends Prefab {
 	var meshEmitters : Map<String, MeshEmitter>;
 	// build a cache from primitive to MeshEmitter over the necessary structure from path to MeshEmitter
 	var meshEmitterCache : Map<h3d.prim.HMDModel, MeshEmitter>;
-	var cache : ModelLibraryCache;
+	@:persist var cache : ModelLibraryCache;
 	var shaderKeyCache : Map<String, String>;
 	var errors : Array<String> = [];
 
@@ -64,8 +64,9 @@ class ModelLibrary extends Prefab {
 
 	public function new(prefab, shared) {
 		super(prefab, shared);
+		#if !editor
 		cache = new ModelLibraryCache();
-		meshEmitterCache = new Map();
+		#end
 	}
 
 	#if !editor
@@ -90,6 +91,7 @@ class ModelLibrary extends Prefab {
 
 	function initMeshEmitters() {
 		meshEmitters = new Map();
+		meshEmitterCache = new Map();
 		for( model in findAll(hrt.prefab.Model, true) ) {
 			var cloned = model.clone(false);
 			cloned.make();
