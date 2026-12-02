@@ -1648,5 +1648,5 @@ class Timeline extends hide.ui.View<{}> {
 			onCurvesChange(edit.datas, edit.start, after);
 	}
 
-	static var _ = hide.ui.View.register(Timeline, { position: Bottom });
+	static var _ = hide.ui.View.register(Timeline, { position: Bottom, linkedTo: [Model, Prefab] });
 }

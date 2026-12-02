@@ -552,19 +552,27 @@ class Ide extends hide.tools.IdeData {
 	}
 
 	/**
-		Hides the zones of the other views in fullscreen, and the bottom zone when the selected center view has `hideBottom`.
+		Hides the zones of the other views in fullscreen, and the views not linked to the selected center view.
 		Empty side zones hide themselves.
 	**/
 	function refreshZones() {
 		if( zones == null )
 			return;
-		var centerPane = @:privateAccess zones.get(Center).selected;
-		var centerView : hide.ui.View<Dynamic> = centerPane == null ? null : Reflect.field(centerPane, "__view");
-		var hideBottom = centerView?.defaultOptions.maximized == true;
+		var centerView = zones.get(Center).getSelectedView();
 		for( zone in zones ) {
-			if( zone.hasAttribute("auto-hide-empty") && zone.children.length == 0 )
+			for( v in zone.views ) {
+				var linkedTo = v.defaultOptions.linkedTo;
+				if( linkedTo == null )
+					continue;
+				var hidden = !Lambda.exists(linkedTo, c -> Std.isOfType(centerView, c));
+				if( v.element[0].hidden != hidden )
+					v.element[0].hidden = hidden;
+			}
+		}
+		for( zone in zones ) {
+			if( zone.hasAttribute("auto-hide-empty") && !zone.hasVisiblePanes() )
 				continue;
-			var hidden = (currentFullScreen != null && currentFullScreen.container != zone) || (hideBottom && zone == zones.get(Bottom));
+			var hidden = currentFullScreen != null && currentFullScreen.container != zone;
 			if( zone.hidden != hidden )
 				zone.hidden = hidden;
 		}
@@ -1462,7 +1470,7 @@ class Ide extends hide.tools.IdeData {
 			if( path == ".tmp" ) return;
 			if( path == ".backed" ) return;
 
-			var entries : Array<Dynamic> = (js.node.Fs : Dynamic).readdirSync(resourceDir + "/" + path, { withFileTypes : true });
+			var entries = node.Fs.readdirSync(resourceDir + "/" + path, { withFileTypes : true });
 			for( entry in entries ) {
 				var p = path == "" ? entry.name : path + "/" + entry.name;
 				var isDir : Bool = entry.isSymbolicLink() ? js.node.Fs.statSync(resourceDir + "/" + p).isDirectory() : entry.isDirectory();

@@ -18,6 +18,10 @@ class TabViewContainer extends TabContainer {
 		view.setContainer(this);
 	}
 
+	public function getSelectedView() {
+		return selected == null ? null : getView(selected);
+	}
+
 	function getView(pane : Element) : View<Dynamic> {
 		return Reflect.field(pane, "__view");
 	}
@@ -46,7 +50,8 @@ class TabViewContainer extends TabContainer {
 			haxe.Timer.delay(() -> if (view.container != null) view.onActivate(), 0);
 		} else
 			view.onHide();
-		@:privateAccess hide.Ide.inst.refreshZones();
+		if (id == DisplayPosition.Center)
+			@:privateAccess hide.Ide.inst.refreshZones();
 		@:privateAccess hide.Ide.inst.onLayoutChanged();
 	}
 

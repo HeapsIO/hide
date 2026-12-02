@@ -106,7 +106,7 @@ class FileEntry {
 			children.resize(0);
 
 		if (js.node.Fs.existsSync(fullPath)) {
-			var entries : Array<Dynamic> = (js.node.Fs : Dynamic).readdirSync(fullPath, { withFileTypes : true });
+			var entries = node.Fs.readdirSync(fullPath, { withFileTypes : true });
 
 			for (entry in entries) {
 				var path : String = entry.name;

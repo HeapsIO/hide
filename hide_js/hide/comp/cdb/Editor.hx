@@ -211,11 +211,6 @@ class Editor extends Component {
 			}
 		});
 		keys.register("cdb.gotoReference", () -> gotoReference(cursor.getCell()));
-		keys.register("cdb.globalSeek", () -> {
-			if (this.displayMode == Table.DisplayMode.AllProperties)
-				return;
-			ide.titleBar?.openCommandPalette(hide.ui.CommandPalette.SHEET_PREFIX);
-		});
 		keys.register("cdb.sheetSeekIds", () -> ide.titleBar?.openCommandPalette(hide.ui.CommandPalette.ID_PREFIX + currentSheet.name + ":"));
 		keys.register("cdb.globalSeekIds", () -> ide.titleBar?.openCommandPalette(hide.ui.CommandPalette.ID_PREFIX));
 

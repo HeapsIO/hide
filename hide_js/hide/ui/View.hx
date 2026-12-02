@@ -10,7 +10,7 @@ enum abstract DisplayPosition(String) from String to String {
 typedef ViewOptions = {
 	?position : DisplayPosition,
 	?width : Int,
-	?maximized : Bool,
+	?linkedTo : Array<Class<Dynamic>>,
 }
 
 @:keepSub @:allow(hide.Ide) @:allow(hide.html.comp.TabViewContainer)
