@@ -500,6 +500,7 @@ class EmitterObject extends h3d.scene.Object {
 	public var scene : h3d.scene.Scene;
 
 	public var catchupSpeed = 4; // Use larger ticks when catching-up to save calculations
+	var burstTime = 0.0; // Separate from curTime, which can jump
 	#if !editor
 	public var maxCatchupWindow = 0.5; // How many seconds max to simulate when catching up
 	#end
@@ -802,6 +803,7 @@ class EmitterObject extends h3d.scene.Object {
 	public function softReset() {
 		totalBurstCount = 0;
 		nextBurstTime = 0;
+		burstTime = 0;
 		enable = true;
 	}
 
@@ -810,6 +812,7 @@ class EmitterObject extends h3d.scene.Object {
 		random.init(randomSeed);
 		numInstances = 0;
 		curTime = -prefab.delay;
+		warmUpDone = false;
 		emitCount = 0;
 		emitTarget = 0;
 		listHead = ParticleInstance.NONE;
@@ -1303,11 +1306,11 @@ class EmitterObject extends h3d.scene.Object {
 					if( isSubEmitter && curTime >= prefab.emitDuration )
 						enable = false;
 				case BurstDuration:
-					advanceBursts(curTime, true);
+					advanceBursts(burstTime, true);
 					if( isSubEmitter && curTime > prefab.emitDuration )
 						enable = false;
 				case Burst:
-					var total = advanceBursts(curTime, true);
+					var total = advanceBursts(burstTime, true);
 					if( isSubEmitter && totalBurstCount >= total )
 						enable = false;
 
@@ -1332,6 +1335,8 @@ class EmitterObject extends h3d.scene.Object {
 			}
 
 		curTime += dt;
+		if( curTime > 0 )
+			burstTime += dt;
 	}
 
 	function updateAlignment() {
@@ -1593,10 +1598,15 @@ class EmitterObject extends h3d.scene.Object {
 
 
 	var lastParentTime = 0.0;
+	var warmUpDone = false;
 	public function setTime(parentTime: Float, dt: Float, seek: Bool, full: Bool) {
 		var localTime = (parentTime-prefab.delay) * prefab.timeScale;
+		var targetTime = localTime + prefab.warmUpTime;
+		// Only exists because the warm up currently shifts the emitter's curves (emitRate...),
+		// which it probably shouldn't, but some FX rely on it
+		var followTime = warmUpDone ? targetTime : localTime;
 		if (!full) {
-			curTime = localTime;
+			curTime = followTime;
 			return;
 		}
 
@@ -1614,29 +1624,30 @@ class EmitterObject extends h3d.scene.Object {
 		else if (!seek) {
 			if (parentTime < lastParentTime) {
 				softReset();
+				curTime = followTime;
+				burstTime = hxd.Math.max(0, curTime);
 				// the bursts before the previous tick time are skipped
+				var skipTime = burstTime - dt * prefab.timeScale;
 				if (prefab.emitType == Burst) {
-					if (evaluator != null && totalBurstCount >= advanceBursts(localTime - dt * prefab.timeScale, false))
+					if (evaluator != null && totalBurstCount >= advanceBursts(skipTime, false))
 						enable = false;
 				} else if (prefab.emitType == BurstDuration) {
 					if (evaluator != null)
-						advanceBursts(localTime - dt * prefab.timeScale, false);
-					if (localTime > prefab.emitDuration)
+						advanceBursts(skipTime, false);
+					if (burstTime > prefab.emitDuration)
 						enable = false;
 				}
-
-				curTime = localTime;
 			}
 		}
 		lastParentTime = parentTime;
+		warmUpDone = true;
 
 		var abs = this.getAbsPos();
 		baseEmitterShader.emitPosition.set(abs.tx, abs.ty, abs.tz);
 
-		var time = localTime + prefab.warmUpTime;
-		var catchupTime = time - curTime;
+		var catchupDelta = targetTime - curTime;
 
-		var seek = seek || (catchupTime > 1.5 * dt);
+		var seek = seek || (catchupDelta > 1.5 * dt);
 
 		inline function partialUpdate() {
 			updateAlignment();
@@ -1665,18 +1676,18 @@ class EmitterObject extends h3d.scene.Object {
 			return;
 		}
 
-		if(hxd.Math.abs(time - curTime) < 1e-6) {  // Time imprecisions can occur during accumulation
+		if(hxd.Math.abs(targetTime - curTime) < 1e-6) {  // Time imprecisions can occur during accumulation
 			return partialUpdate();
 		}
 
 
 		#if !editor  // Limit catchup time to avoid spikes when showing long running FX
-		var longCatchup = catchupTime > maxCatchupWindow;
+		var longCatchup = catchupDelta > maxCatchupWindow;
 		if(longCatchup) {
 			var firstWarmup = curTime <= 0.0 && prefab.warmUpTime > 0;
-			catchupTime = firstWarmup ? prefab.warmUpTime : maxCatchupWindow;
-			curTime = time - catchupTime;
-			emitCount = hxd.Math.ceil(EmitterHelper.getRateSum(evaluator, evaluator.emitRate, prefab.emitType == Duration ? Math.min(curTime, prefab.emitDuration) : curTime));
+			catchupDelta = firstWarmup ? prefab.warmUpTime : maxCatchupWindow;
+			curTime = targetTime - catchupDelta;
+			emitTarget = emitCount; // drop missed emissions
 
 			// Force sort after long time invisible
 			for(i in 0...numInstances)
@@ -1685,13 +1696,13 @@ class EmitterObject extends h3d.scene.Object {
 		#end
 
 		var catchupTickRate = hxd.Timer.wantedFPS * prefab.timeScale / catchupSpeed;
-		var numTicks = hxd.Math.ceil(catchupTickRate * catchupTime);
+		var numTicks = hxd.Math.ceil(catchupTickRate * catchupDelta);
 		for(i in 0...numTicks)
 		{
 			#if editor
 			var start = haxe.Timer.stamp();
 			#end
-			tick(catchupTime / numTicks, i == (numTicks - 1));
+			tick(catchupDelta / numTicks, i == (numTicks - 1));
 			#if editor
 			var end = haxe.Timer.stamp();
 			tickTime = end - start;

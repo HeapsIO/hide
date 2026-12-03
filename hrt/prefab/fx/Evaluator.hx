@@ -165,18 +165,6 @@ class Evaluator {
 		return pc.c2 != null ? hxd.Math.lerp(pc.c1.getVal(time), pc.c2.getVal(time), p) : pc.c1.getVal(p);
 	}
 
-	public function getSum(val: Value, time: Float) : Float {
-		return switch(val) {
-			case VZero: 0;
-			case VConst(v): v * time;
-			case VCurve(c): c.getSum(time);
-			case VParamCurve(pc):
-				var p = paramValue(pc);
-				pc.c2 != null ? hxd.Math.lerp(pc.c1.getSum(time), pc.c2.getSum(time), p) : pc.c1.getVal(p) * time;
-			default: throw "not implemented";
-		}
-	}
-
 	public function getVector(pidx: Int=0, v: Value, time: Float, vec: h3d.Vector4) {
 		switch(v) {
 			case VVector(x, y, z):

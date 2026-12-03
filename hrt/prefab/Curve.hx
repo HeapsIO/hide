@@ -70,10 +70,6 @@ class Curve extends Prefab {
 		return data.getVal(time);
 	}
 
-	public function getSum(time: Float) : Float {
-		return data.getSum(time);
-	}
-
 	public function sample(numPts: Int) {
 		return data.sample(numPts);
 	}

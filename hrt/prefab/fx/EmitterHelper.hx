@@ -83,17 +83,6 @@ class EmitterHelper {
 		return ev.getAtRandom(rate, time, hxd.Math.lerp(stepRandom(i, seed, Rate), stepRandom(i + 1, seed, Rate), step - i));
 	}
 
-	// the particles emitted from 0 to `time`, approximated for a random rate by the middle of its range
-	public static function getRateSum( ev : Evaluator, rate : Value, time : Float ) : Float {
-		return switch( rate ) {
-		case VRandom(_, min, max): (min + max) * 0.5 * time;
-		case VRandomCurve(_, c, _, _): c.getSum(time);
-		case VRandomParamCurve(_, pc, _, _): ev.getSum(VParamCurve(pc), time);
-		case VCurveRange(_, a, b): (a.getSum(time) + b.getSum(time)) * 0.5;
-		default: ev.getSum(rate, time);
-		}
-	}
-
 	// the particles of the burst number `burst`, a range drawn for each burst (both bounds included)
 	public static function getBurstCount( ev : Evaluator, count : Value, time : Float, burst : Int, seed : Int ) : Int {
 		var u = stepRandom(burst, seed, BurstParticles);

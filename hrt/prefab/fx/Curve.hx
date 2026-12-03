@@ -96,12 +96,6 @@ class Curve extends hrt.prefab.Curve {
 		return data.getVal(time);
 	}
 
-	override function getSum(time: Float) : Float {
-		if (blendMode == Reference)
-			return getRef()?.getSum(time) ?? 0.0;
-		return data.getSum(time);
-	}
-
 	override function sample(numPts: Int) {
 		if (blendMode == Reference)
 			return getRef()?.sample(numPts) ?? [];
