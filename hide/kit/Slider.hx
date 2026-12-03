@@ -218,7 +218,7 @@ class Slider<T:Float> extends Widget<T> {
 
 		slider.addEventListener("input", (e: js.html.InputEvent) -> {
 			var newValue = Std.parseFloat(slider.value);
-			if (newValue != null) {
+			if (!Math.isNaN(newValue)) {
 				broadcastValueChange(true);
 			}
 		});
@@ -228,7 +228,11 @@ class Slider<T:Float> extends Widget<T> {
 			if (slider.value == displayValue())
 				return;
 			var newValue = Std.parseFloat(slider.value);
-			slideTo(cast newValue ?? value, false, false);
+			if (Math.isNaN(newValue)) {
+				syncValueUI();
+				return;
+			}
+			slideTo(cast newValue, false, false);
 		});
 
 		return container;
