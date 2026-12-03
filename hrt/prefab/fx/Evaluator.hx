@@ -145,29 +145,6 @@ class Evaluator {
 		}
 	}
 
-	public function getSum(val: Value, time: Float) : Float {
-		switch(val) {
-			case VZero: return 0;
-			case VConst(v): return v * time;
-			case VCurve(c): return c.getSum(time);
-			case VCurveT(c, scale, add): return c.getSum(time) * scale + add * time;
-			case VAdd(a, b):
-				return getSum(a, time) + getSum(b, time);
-			case VParamRemap(a, param):
-				var blend = parameters[param] ?? 0.0;
-				return getSum(a, blend) * time;
-			case VMult(a, VConst(b)), VMult(VConst(b), a): return getSum(a, time) * b;
-			case VBlendCurves(scale, add, a, b, blendVar):
-				var blend = parameters[blendVar] ?? 0.0;
-				return hxd.Math.lerp(a.getSum(time), b.getSum(time), blend) * scale + add * time;
-			case VRandomBlendCurves(rid, scale, add, a, b, blendVar):
-				var blend = parameters[blendVar] ?? 0.0;
-				return (getRandom(0, rid) * scale + add) * hxd.Math.lerp(a.getSum(time), b.getSum(time), blend);
-			default: throw "not implemented";
-		}
-		return 0.0;
-	}
-
 	public function getVector(pidx: Int=0, v: Value, time: Float, vec: h3d.Vector4) {
 		switch(v) {
 			case VMult(a, b):
