@@ -189,12 +189,12 @@ class Configurator extends RendererFX {
 		#end
 	}
 
-	override function makeRendererFXInstance() : Void {
+	override function makeInstance() : Void {
 		for( v in vars )
 			values.set(v.name, v.defValue);
-		rootPrefab = sourceRfx.getRoot(true);
+		rootPrefab = getRoot(true);
 		resetCache();
-		super.makeRendererFXInstance();
+		super.makeInstance();
 	}
 
 	override function begin(r:h3d.scene.Renderer, step:h3d.impl.RendererFX.Step) {

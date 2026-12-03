@@ -287,7 +287,7 @@ class Camera extends Object3D {
 				}
 				camController.lockZPlanes = true;
 				camController.loadFromCamera();
-				var border : hrt.prefab.rfx.Border = cast @:privateAccess new hrt.prefab.rfx.Border(null, null).make().instance;
+				var border = new hrt.prefab.rfx.Border(null, null);
 				border.setParams(0.02, 0x0000ff, 0.5);
 				renderer.effects.push(border);
 			}
@@ -413,7 +413,7 @@ class Camera extends Object3D {
 				}
 				ctx.scene.editor.cameraController.lockZPlanes = true;
 				ctx.scene.editor.cameraController.loadFromCamera();
-				var border : hrt.prefab.rfx.Border = cast @:privateAccess new hrt.prefab.rfx.Border(null, null).make().instance;
+				var border = new hrt.prefab.rfx.Border(null, null);
 				border.setParams(0.02, 0x0000ff, 0.5);
 				renderer.effects.push(border);
 			}

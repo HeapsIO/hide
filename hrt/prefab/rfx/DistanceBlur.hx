@@ -79,10 +79,6 @@ class DistanceBlur extends RendererFX {
 		farEndDistance = 500;
 		blurTextureSize = 0.5;
 		blurRange = 6;
-	}
-
-	override function makeRendererFXInstance() {
-		super.makeRendererFXInstance();
 		blurPass.pass.setBlendMode(Alpha);
 	}
 

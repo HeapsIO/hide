@@ -268,9 +268,9 @@ enum abstract GenFogRenderMode(String) {
 @:access(h3d.scene.Renderer)
 class GenFog extends RendererFX {
 
-	var isBlend : Bool;
-	var fogPass : h3d.pass.ScreenFx<GenFogShader> = null;
-	var fogPassBlend : h3d.pass.ScreenFx<GenFogBlendShader> = null;
+	@:persist var isBlend : Bool;
+	@:persist var fogPass : h3d.pass.ScreenFx<GenFogShader> = null;
+	@:persist var fogPassBlend : h3d.pass.ScreenFx<GenFogBlendShader> = null;
 
 	@:s public var intensity : Float = 1;
 
@@ -309,10 +309,7 @@ class GenFog extends RendererFX {
 		endOpacity = 1;
 		startColor = 0xffffff;
 	    endColor = 0xffffff;
-	}
 
-	override function makeRendererFXInstance() {
-		super.makeRendererFXInstance();
 		initShader();
 	}
 
@@ -401,18 +398,20 @@ class GenFog extends RendererFX {
 		}
 	}
 
-	override function modulateImpl(t : Float) {
-		var base : GenFog = cast sourceRfx;
-		intensity = base.intensity * t;
+	override function modulate(t : Float) {
+		var g : GenFog = cast super.modulate(t);
+		g.intensity = this.intensity * t;
+		return g;
 	}
 
-	override function transitionImpl( r1 : RendererFX, r2 : RendererFX ) : Null<Float -> Void> {
+	override function transition( r1 : h3d.impl.RendererFX, r2 : h3d.impl.RendererFX ) : h3d.impl.RendererFX.RFXTransition {
 		var g1 : GenFog = cast r1;
 		var g2 : GenFog = cast r2;
 
-		var g = this;
-		initShader(true);
+		var g = new GenFog(null, null);
+		@:privateAccess g.initShader(true);
 
+		g.renderMode = g1.renderMode;
 		g.fogPassBlend.shader.intensity1 = g1.intensity;
 		g.fogPassBlend.shader.startDistance1 = g1.startDistance;
 		g.fogPassBlend.shader.distanceScale1 = 1 / (g1.endDistance - g1.startDistance);
@@ -464,9 +463,9 @@ class GenFog extends RendererFX {
 		g.fogPassBlend.shader.lightColor2.scale(g2.lightColorAmount);
 		g.fogPassBlend.shader.dotThreshold2 = hxd.Math.cos(g2.lightAngle * Math.PI/180);
 
-		return (f : Float) -> {
+		return { effect : cast g, setFactor : (f : Float) -> {
 			g.fogPassBlend.shader.blendFactor = f;
-		};
+		} };
 	}
 
 	#if editor

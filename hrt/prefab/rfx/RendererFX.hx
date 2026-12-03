@@ -8,11 +8,6 @@ class RendererFX extends Prefab implements h3d.impl.RendererFX {
 	@:s var enableInEditor = true;
 
 	var instance : RendererFX;
-	var sourceRfx : RendererFX;
-
-	function isInstance() {
-		return sourceRfx != null;
-	}
 
 	public function start( r : h3d.scene.Renderer ) {
 	}
@@ -23,62 +18,44 @@ class RendererFX extends Prefab implements h3d.impl.RendererFX {
 	public function end( r : h3d.scene.Renderer, step : h3d.impl.RendererFX.Step ) {
 	}
 
-	static function resolveInstance( r : h3d.impl.RendererFX ) : RendererFX {
-		var rfx : RendererFX = cast r;
-		var i = rfx.isInstance() ? rfx : rfx.instance;
-		if( i == null )
-			throw "RendererFX is not made";
-		return i;
+	public function transition( r1 : h3d.impl.RendererFX, r2 : h3d.impl.RendererFX ) : h3d.impl.RendererFX.RFXTransition {
+		var rfx1 = Std.downcast(r1, RendererFX);
+		if (rfx1.instance == null)
+			rfx1.make();
+
+		var rfx2 = Std.downcast(r2, RendererFX);
+		if (rfx2.instance == null)
+			rfx2.make();
+
+		return { effect : rfx2, setFactor : (f : Float) -> {} };
 	}
 
-	public final function transition( r1 : h3d.impl.RendererFX, r2 : h3d.impl.RendererFX ) : h3d.impl.RendererFX.RFXTransition {
-		var i1 = resolveInstance(r1);
-		var i2 = resolveInstance(r2);
-		var c : RendererFX = cast i1.clone(null, i1.shared, false);
-		var setFactor = c.transitionImpl(i1, i2);
-		if( setFactor == null )
-			return { effect : i2, setFactor : (f : Float) -> {} };
-		return { effect : c, setFactor : setFactor, dispose : c.dispose };
-	}
-
-	/**
-		Runs once on the transition effect, a clone of `r1`. Returns its `setFactor`, or null to switch to `r2` instantly.
-	**/
-	function transitionImpl( r1 : RendererFX, r2 : RendererFX ) : Null<Float -> Void> {
-		return null;
-	}
-
-	public final function modulate( t : Float ) : h3d.impl.RendererFX {
-		var i = resolveInstance(this);
-		i.modulateImpl(t);
-		return i;
-	}
-
-	/**
-		Runs on an instance. Base values are read from `sourceRfx`.
-	**/
-	function modulateImpl( t : Float ) {
+	public function modulate( t : Float ) : h3d.impl.RendererFX {
+		if (this.instance == null)
+			this.make();
+		return this.instance;
 	}
 
 	function checkEnabled() {
 		return enabled #if editor && enableInEditor && !inGameOnly #end;
 	}
 
-	override final function makeInstance() {
-		if (!isInstance()) {
-			instance = cast this.clone();
-			// unlink this.props and instance.props for ScreenShaderGraph
-			// because props is cloned by ref
-			instance.props = {};
-			instance.sourceRfx = this;
-			instance.makeRendererFXInstance();
-		} else {
-			makeRendererFXInstance();
-		}
-	}
+	override public function make( ?sh:hrt.prefab.Prefab.ContextMake ) : Prefab {
+		instance = cast this.clone();
+		// unlink this.props and instance.props for ScreenShaderGraph
+		// because props is cloned by ref
+		instance.props = {};
 
-	function makeRendererFXInstance() {
+		if (!shouldBeInstanciated())
+			return this;
 
+		makeInstance();
+		for (c in children)
+			makeChild(c);
+		postMakeInstance();
+		updateInstance();
+
+		return this;
 	}
 
 	override function updateInstance(?propName : String) {
@@ -88,9 +65,10 @@ class RendererFX extends Prefab implements h3d.impl.RendererFX {
 				return;
 			}
 
-			var props = instance.props;
-			instance.copyFromOther(this);
-			instance.props = props;
+			for (f in Reflect.fields(this)) {
+				if (f != "props")
+					Reflect.setField(instance, f, Reflect.field(this, f));
+			}
 		}
 	}
 
