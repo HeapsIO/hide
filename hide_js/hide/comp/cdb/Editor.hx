@@ -141,7 +141,7 @@ class Editor extends Component {
 
 		currentSheet = sheet;
 		displayState.setParent(ide.projectState, "cdb:" + sheet.getPath());
-		separatorsState = displayState.get("separatorsState") ?? new Map();
+		separatorsState = (displayState.get("separatorsState") : Map<String, Bool>) ?? new Map();
 		element.attr("tabindex", 0);
 		element.addClass("is-cdb-editor");
 		element.data("cdb", this);
