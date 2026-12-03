@@ -13,6 +13,13 @@ typedef PropertyDef = {
 	?line: String
 }
 
+enum abstract EmissionRandom(Int) to Int {
+	var Rate = 0;
+	var BurstParticles = 1;
+	var BurstInterval = 2;
+	var BurstCount = 3;
+}
+
 class EmitterHelper {
 
 	static function getMode(p: Prefab, name: String, comp: Int) : ParamMode {
@@ -66,14 +73,14 @@ class EmitterHelper {
 		return EmitterParam.getParamSize(shader.getShaderDefinition().data.vars.find(v -> v.name == name));
 	}
 
-	static inline function stepRandom( i : Int, seed : Int ) : Float {
-		return (hxd.Rand.inlineHash(i, seed) & 0xFFFFFF) / 0x1000000;
+	static inline function stepRandom( i : Int, seed : Int, stream : EmissionRandom ) : Float {
+		return (hxd.Rand.inlineHash(i, seed + stream) & 0xFFFFFF) / 0x1000000;
 	}
 
 	// the emission rate at `time`: its random goes to a new value every `changeTime`
 	public static function getRate( ev : Evaluator, rate : Value, time : Float, changeTime : Float, seed : Int ) : Float {
 		var step = time / Math.max(changeTime, 0.01), i = Math.floor(step);
-		return ev.getAtRandom(rate, time, hxd.Math.lerp(stepRandom(i, seed), stepRandom(i + 1, seed), step - i));
+		return ev.getAtRandom(rate, time, hxd.Math.lerp(stepRandom(i, seed, Rate), stepRandom(i + 1, seed, Rate), step - i));
 	}
 
 	// the particles emitted from 0 to `time`, approximated for a random rate by the middle of its range
@@ -89,10 +96,29 @@ class EmitterHelper {
 
 	// the particles of the burst number `burst`, a range drawn for each burst (both bounds included)
 	public static function getBurstCount( ev : Evaluator, count : Value, time : Float, burst : Int, seed : Int ) : Int {
-		var u = stepRandom(burst, seed + 1);
+		var u = stepRandom(burst, seed, BurstParticles);
 		return switch( count ) {
 		case VRandom(_, min, max): Std.int(hxd.Math.lerp(Math.min(min, max), Math.max(min, max) + 1, u));
 		default: Std.int(ev.getAtRandom(count, time, u));
+		}
+	}
+
+	// the number of bursts, a range drawn once per emitter (both bounds included). A fractional count is rounded up, as the old Float burstCount
+	public static function getBurstTotal( ev : Evaluator, count : Value, seed : Int ) : Int {
+		var u = stepRandom(0, seed, BurstCount);
+		return switch( count ) {
+		case VRandom(_, min, max): Std.int(hxd.Math.lerp(Math.min(min, max), Math.max(min, max) + 1, u));
+		default: Math.ceil(ev.getAtRandom(count, 0, u));
+		}
+	}
+
+	// the time between the burst number `burst` and the next one, a range drawn for each burst.
+	// A constant <= 0 stops the bursts (as before), a random one is at least 1ms
+	public static function getBurstInterval( ev : Evaluator, interval : Value, time : Float, burst : Int, seed : Int ) : Float {
+		return switch( interval ) {
+		case VZero: 0;
+		case VConst(v): v;
+		default: Math.max(ev.getAtRandom(interval, time, stepRandom(burst, seed, BurstInterval)), 0.001);
 		}
 	}
 
@@ -411,7 +437,7 @@ class EmitterHelper {
 						widget.classList.push("kit-line-first");
 				case Param(p):
 					line = null;
-					editParam(ctx, emitter, p, [Constant, Range, Curve, RandomCurve, CurveRange], getCategory(p.groupName));
+					editParam(ctx, emitter, p, p.noCurve ? [Constant, Range] : [Constant, Range, Curve, RandomCurve, CurveRange], getCategory(p.groupName));
 			}
 		}
 	}

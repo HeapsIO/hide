@@ -545,6 +545,7 @@ class EmitterObject extends h3d.scene.Object {
 	var emitCount = 0;
 	var emitTarget = 0.0;
 	var totalBurstCount = 0;
+	var nextBurstTime = 0.0;
 	var curTime = 0.0;
 	var curScaleMultiplier = 1.0;
 	var curOrbitSpeedMultiplier = 1.0;
@@ -800,6 +801,7 @@ class EmitterObject extends h3d.scene.Object {
 
 	public function softReset() {
 		totalBurstCount = 0;
+		nextBurstTime = 0;
 		enable = true;
 	}
 
@@ -1222,6 +1224,26 @@ class EmitterObject extends h3d.scene.Object {
 		return EmitterHelper.getRate(evaluator, evaluator.emitRate, curTime, prefab.emitRateChangeTime, randomSeed);
 	}
 
+	function advanceBursts( time : Float, emit : Bool ) : Int {
+		var limitCount = prefab.emitType == Burst;
+		var limitDuration = prefab.emitType == BurstDuration;
+		var total = limitCount ? EmitterHelper.getBurstTotal(evaluator, evaluator.burstCount, randomSeed) : 0;
+		while( !limitCount || totalBurstCount < total ) {
+			var interval = EmitterHelper.getBurstInterval(evaluator, evaluator.burstInterval, nextBurstTime, totalBurstCount, randomSeed);
+			if( interval <= 0 )
+				break;
+			var due = emit ? nextBurstTime <= time : nextBurstTime < time;
+			var fitsDuration = !limitDuration || nextBurstTime + interval <= prefab.emitDuration;
+			if( !due || !fitsDuration )
+				break;
+			if( emit )
+				doEmit(hxd.Math.ceil(hxd.Math.min(prefab.maxCount - numInstances, getBurstCount())));
+			totalBurstCount++;
+			nextBurstTime += interval;
+		}
+		return total;
+	}
+
 	function tick( dt : Float, full=true) {
 		if (scene == null)
 			scene = getScene();
@@ -1281,32 +1303,12 @@ class EmitterObject extends h3d.scene.Object {
 					if( isSubEmitter && curTime >= prefab.emitDuration )
 						enable = false;
 				case BurstDuration:
-					if( prefab.burstInterval > 0 ) {
-						var burstTarget = 1 + hxd.Math.floor(curTime / prefab.burstInterval);
-						var lastBurstTime = totalBurstCount * prefab.burstInterval;
-						var nextBurstTime = lastBurstTime + prefab.burstInterval;
-						var needBurst = nextBurstTime <= prefab.emitDuration && totalBurstCount < burstTarget;
-						while( needBurst ) {
-							var delta = hxd.Math.ceil(hxd.Math.min(prefab.maxCount - numInstances, getBurstCount()));
-							doEmit(delta);
-							totalBurstCount++;
-							lastBurstTime += prefab.burstInterval;
-							nextBurstTime = lastBurstTime + prefab.burstInterval;
-							needBurst = nextBurstTime <= prefab.emitDuration && totalBurstCount < burstTarget;
-						}
-					}
+					advanceBursts(curTime, true);
 					if( isSubEmitter && curTime > prefab.emitDuration )
 						enable = false;
 				case Burst:
-					if( prefab.burstInterval > 0 ) {
-						var burstTarget = hxd.Math.min(prefab.burstCount, 1 + hxd.Math.floor(curTime / prefab.burstInterval));
-						while( totalBurstCount < burstTarget ) {
-							var delta = hxd.Math.ceil(hxd.Math.min(prefab.maxCount - numInstances, getBurstCount()));
-							doEmit(delta);
-							totalBurstCount++;
-						}
-					}
-					if( isSubEmitter && totalBurstCount == prefab.burstCount )
+					var total = advanceBursts(curTime, true);
+					if( isSubEmitter && totalBurstCount >= total )
 						enable = false;
 
 			}
@@ -1612,12 +1614,13 @@ class EmitterObject extends h3d.scene.Object {
 		else if (!seek) {
 			if (parentTime < lastParentTime) {
 				softReset();
-				if (prefab.burstInterval > 0)
-					totalBurstCount = hxd.Math.ceil(hxd.Math.max(0.0, (localTime - dt * prefab.timeScale) / prefab.burstInterval));
+				// the bursts before the previous tick time are skipped
 				if (prefab.emitType == Burst) {
-					if (totalBurstCount >= prefab.burstCount)
+					if (evaluator != null && totalBurstCount >= advanceBursts(localTime - dt * prefab.timeScale, false))
 						enable = false;
 				} else if (prefab.emitType == BurstDuration) {
+					if (evaluator != null)
+						advanceBursts(localTime - dt * prefab.timeScale, false);
 					if (localTime > prefab.emitDuration)
 						enable = false;
 				}
@@ -1738,10 +1741,10 @@ class Emitter extends Object3D implements hrt.prefab.fx.EmitterParam.IEmitter {
 	public var emitRate : ParamMode;
 	@:s @:range(0.01, null) @:disp("Rate Change Time", "Random rate: every this many seconds a new random rate is picked between min and max, and the rate goes to it during this time")
 	public var emitRateChangeTime : Float = 1.0;
-	@:s @:range(1, null) @:disp("Burst Count", "Number of bursts")
-	public var burstCount : Float = 1;
-	@:s @:range(0, null) @:disp("Burst Interval", "Time between two bursts, in seconds")
-	public var burstInterval : Float = 1.0;
+	@:param(PFloat(1), Emission, 1.) @:noCurve @:disp("Burst Count", "Number of bursts. A Range draws it once per emitter, between min and max")
+	public var burstCount : ParamMode;
+	@:param(PFloat(0), Emission, 1.) @:noCurve @:disp("Burst Interval", "Time between two bursts, in seconds. A Range draws it for each burst, between min and max")
+	public var burstInterval : ParamMode;
 	@:param(PFloat(1), Emission, 1.) @:disp("Particles Per Burst", "Number of particles emitted by each burst. A Range draws it for each burst, between min and max")
 	public var burstParticleCount : ParamMode;
 	@:s @:range(0, null) @:disp("Max Count", "Maximum number of particles alive at the same time: no particle is emitted beyond")

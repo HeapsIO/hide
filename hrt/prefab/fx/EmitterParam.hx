@@ -29,6 +29,7 @@ typedef ParamDef = {
 	var groupName : String;
 	var ?disp : String;
 	var ?desc : String;
+	var ?noCurve : Bool;
 }
 
 enum EmitterField {

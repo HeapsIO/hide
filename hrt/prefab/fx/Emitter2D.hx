@@ -252,6 +252,7 @@ class Emitter2DObject extends h2d.Object {
 	var curOrbitSpeedMultiplier = 1.;
 	var countToEmit = 0.;
 	var totalBurstCount = 0;
+	var nextBurstTime = 0.;
 	var animatedTexShader : h3d.shader.AnimatedTexture = null;
 
 	public var prefab : Emitter2D;
@@ -345,13 +346,15 @@ class Emitter2DObject extends h2d.Object {
 				doEmit(t);
 
 			case Burst:
-				if (prefab.burstInterval > 0) {
-					var burstTarget = hxd.Math.min(prefab.burstCount, 1 + hxd.Math.floor(curTime / prefab.burstInterval));
-					while (totalBurstCount < burstTarget) {
-						var emitTarget = hxd.Math.ceil(hxd.Math.min(prefab.maxCount - particles.length, getBurstCount()));
-						doEmit(emitTarget);
-						totalBurstCount++;
-					}
+				var total = EmitterHelper.getBurstTotal(evaluator, evaluator.burstCount, prefab.seed);
+				while (totalBurstCount < total && nextBurstTime <= curTime) {
+					var interval = EmitterHelper.getBurstInterval(evaluator, evaluator.burstInterval, nextBurstTime, totalBurstCount, prefab.seed);
+					if (interval <= 0)
+						break;
+					var emitTarget = hxd.Math.ceil(hxd.Math.min(prefab.maxCount - particles.length, getBurstCount()));
+					doEmit(emitTarget);
+					totalBurstCount++;
+					nextBurstTime += interval;
 				}
 
 			case BurstDuration:
@@ -391,6 +394,7 @@ class Emitter2DObject extends h2d.Object {
 		batch.clear();
 		countToEmit = 0;
 		totalBurstCount = 0;
+		nextBurstTime = 0;
 
 		rand.init(prefab.seed);
 	}
@@ -449,10 +453,10 @@ class Emitter2D extends Object2D implements hrt.prefab.fx.EmitterParam.IEmitter 
 	public var emitRate : ParamMode;
 	@:s @:range(0.01, 5.0) @:disp("Rate Change Time", "Random rate: every this many seconds a new random rate is picked between min and max, and the rate goes to it during this time")
 	public var emitRateChangeTime : Float = 1.0;
-	@:s @:range(1, 10) @:disp("Burst Count", "Number of bursts")
-	public var burstCount : Int = 1;
-	@:s @:range(0, 1.0) @:disp("Burst Interval", "Time between two bursts, in seconds")
-	public var burstInterval : Float = 1.0;
+	@:param(PFloat(1, 10), Emission, 1.) @:noCurve @:disp("Burst Count", "Number of bursts. A Range draws it once per emitter, between min and max")
+	public var burstCount : ParamMode;
+	@:param(PFloat(0, 1.0), Emission, 1.) @:noCurve @:disp("Burst Interval", "Time between two bursts, in seconds. A Range draws it for each burst, between min and max")
+	public var burstInterval : ParamMode;
 	@:param(PFloat(1, 10), Emission, 1.) @:disp("Particles Per Burst", "Number of particles emitted by each burst. A Range draws it for each burst, between min and max")
 	public var burstParticleCount : ParamMode;
 	@:s @:range(0, 100) @:disp("Max Count", "Maximum number of particles alive at the same time: no particle is emitted beyond")

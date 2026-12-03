@@ -11,7 +11,7 @@ import haxe.macro.Expr;
 	  `@:t(PFile([...]))` for a type other than the one of the field, `@:sameLine` to show it on the line of the previous property
 	  (`@:line("Label")` on the first one names the line, the widgets keep their labels; else the line takes the label of the first one, the others show none);
 	- `@:param(PVec(3, -10, 10), Particle, default)` params with modes (`EmitterParam`), saved under their name like the properties.
-	  The Particle ones, read over the particle life, are named `partX`;
+	  The Particle ones, read over the particle life, are named `partX`. `@:noCurve`: the editor only offers Constant and Range;
 	- `@:group("Name")`: the inspector group of the field and of the next ones.
 	`FIELDS` has the properties and the params in their declaration order, the one of the inspector.
 	The random slots are allocated in the declaration order of the params (Emission ones have none).
@@ -105,7 +105,7 @@ class EmitterMacros {
 			var def = macro @:pos(p) PARAMS[$v{params.length}];
 			fieldDefs.push(macro @:pos(p) hrt.prefab.fx.EmitterParam.EmitterField.Param($def));
 			params.push(macro @:pos(p) { name: $v{n}, t: ${a[0]}, def: ($a{defs} : Array<Float>), kind: hrt.prefab.fx.EmitterParam.ParamKind.$kind,
-				groupName: $v{group}, disp: $label, desc: $desc });
+				groupName: $v{group}, disp: $label, desc: $desc, noCurve: $v{meta(f, ":noCurve") != null} });
 			if( dim == 1 ) {
 				load.push(macro @:pos(p) this.$n = hrt.prefab.fx.EmitterParam.parseMode(data.$n));
 				save.push(macro @:pos(p) { var v = hrt.prefab.fx.EmitterParam.saveMode(hrt.prefab.fx.EmitterParam.cleanupMode(this, $def, 0, this.$n)); if( v != null ) data.$n = v; });
