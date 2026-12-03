@@ -501,26 +501,9 @@ class VolumetricLighting extends RendererFX {
 			tex.clear(0, 0.0);
 			r.ctx.engine.pushTarget(tex);
 
-			vshader.USE_INDIRECT = false;
 			if ( pass.getShader(h3d.shader.pbr.DefaultForward) == null )
 				pass.addShader(vshader);
-			var ls = cast(r.getLightSystem(), h3d.scene.pbr.LightSystem);
-			ls.lightBuffer.setBuffers(vshader);
-			vshader.halfDepthMap = halfDepth;
-			vshader.targetSize.set(tex.width, tex.height);
-			vshader.invViewProj = r.ctx.camera.getInverseViewProj();
-			if ( vshader.ditheringNoise == null ) {
-				// can't wrap the following code in a method in h3d.Engine because of macro.
-				var resCache = @:privateAccess r.ctx.engine.resCache;
-				var t : h3d.mat.Texture = resCache.get("hrt/prefab/rfx/blueNoise.png");
-				if ( t == null ) {
-					t = hxd.res.Embed.getResource("hrt/prefab/rfx/blueNoise.png").toImage().toTexture();
-					resCache.set("hrt/prefab/rfx/blueNoise.png", t);
-				}
-				vshader.ditheringNoise = t;
-				vshader.ditheringNoise.wrap = Repeat;
-			}
-			fillShaderParams(vshader);
+			setupMarch(r, vshader, halfDepth, tex.width, tex.height);
 			pass.pass.setBlendMode(Alpha);
 			pass.render();
 
@@ -647,46 +630,67 @@ class VolumetricLighting extends RendererFX {
 		return tex;
 	}
 
+	function setupMarch(r : h3d.scene.Renderer, s : VolumetricLightingShader, halfDepth : h3d.mat.Texture, width : Int, height : Int) {
+		s.USE_INDIRECT = false;
+		var ls = cast(r.getLightSystem(), h3d.scene.pbr.LightSystem);
+		ls.lightBuffer.setBuffers(s);
+		s.halfDepthMap = halfDepth;
+		s.targetSize.set(width, height);
+		s.invViewProj = r.ctx.camera.getInverseViewProj();
+		if ( s.ditheringNoise == null ) {
+			// can't wrap the following code in a method in h3d.Engine because of macro.
+			var resCache = @:privateAccess r.ctx.engine.resCache;
+			var t : h3d.mat.Texture = resCache.get("hrt/prefab/rfx/blueNoise.png");
+			if ( t == null ) {
+				t = hxd.res.Embed.getResource("hrt/prefab/rfx/blueNoise.png").toImage().toTexture();
+				resCache.set("hrt/prefab/rfx/blueNoise.png", t);
+			}
+			s.ditheringNoise = t;
+			s.ditheringNoise.wrap = Repeat;
+		}
+		fillShaderParams(s);
+	}
+
 	function fillShaderParams(s : VolumetricLightingShader) {
-		vshader.MODE = mode.getIndex();
+		s.MODE = mode.getIndex();
 
-		vshader.startDistance = startDistance;
-		vshader.endDistance = endDistance;
-		vshader.maxCamDist = maxCamDist;
-		vshader.distanceOpacity = distanceOpacity;
-		vshader.steps = steps;
-		vshader.ditheringSize.set(vshader.ditheringNoise.width, vshader.ditheringNoise.height);
-		vshader.ditheringIntensity = ditheringIntensity;
-		vshader.noiseTex = getNoiseTex();
-		vshader.noiseScale = noiseScale;
-		vshader.noiseOctave = noiseOctave;
-		vshader.noiseTurmoil = noiseTurmoil;
-		vshader.noiseSharpness = noiseSharpness;
-		vshader.noisePersistence = noisePersistence;
-		vshader.noiseLacunarity = noiseLacunarity;
-		vshader.fogEnvPower = fogEnvPower;
+		s.startDistance = startDistance;
+		s.endDistance = endDistance;
+		s.maxCamDist = maxCamDist;
+		s.distanceOpacity = distanceOpacity;
+		s.steps = steps;
+		s.ditheringSize.set(s.ditheringNoise.width, s.ditheringNoise.height);
+		s.ditheringIntensity = ditheringIntensity;
+		s.noiseTex = getNoiseTex();
+		s.noiseScale = noiseScale;
+		s.noiseOctave = noiseOctave;
+		s.noiseTurmoil = noiseTurmoil;
+		s.noiseSharpness = noiseSharpness;
+		s.noisePersistence = noisePersistence;
+		s.noiseLacunarity = noiseLacunarity;
+		s.fogEnvPower = fogEnvPower;
 
-		vshader.color.load(h3d.Vector.fromColor(color));
-		vshader.fogDensity = fogDensity * 0.002;
-		vshader.fogUseNoise = fogUseNoise;
-		vshader.fogBottom = fogBottom;
-		vshader.fogTop = fogTop;
-		vshader.fogEnvColorMult = fogEnvColorMult;
-		vshader.fogHeightFalloff = fogHeightFalloff;
+		s.color.load(h3d.Vector.fromColor(color));
+		s.fogDensity = fogDensity * 0.002;
+		s.fogUseNoise = fogUseNoise;
+		s.fogBottom = fogBottom;
+		s.fogTop = fogTop;
+		s.fogEnvColorMult = fogEnvColorMult;
+		s.fogHeightFalloff = fogHeightFalloff;
 
-		vshader.secondFogColor.load(h3d.Vector.fromColor(secondFogColor));
-		vshader.secondFogDensity = secondFogDensity * 0.002;
-		vshader.secondFogUseNoise = secondFogUseNoise;
-		vshader.secondFogBottom = secondFogBottom;
-		vshader.secondFogTop = secondFogTop;
-		vshader.secondFogHeightFalloff = secondFogHeightFalloff;
+		s.secondFogColor.load(h3d.Vector.fromColor(secondFogColor));
+		s.secondFogDensity = secondFogDensity * 0.002;
+		s.secondFogUseNoise = secondFogUseNoise;
+		s.secondFogBottom = secondFogBottom;
+		s.secondFogTop = secondFogTop;
+		s.secondFogHeightFalloff = secondFogHeightFalloff;
 
-		vshader.emissiveColor.load(h3d.Vector.fromColor(emissiveColor));
-		vshader.emissiveIntensity = emissiveIntensity;
+		s.emissiveColor.load(h3d.Vector.fromColor(emissiveColor));
+		s.emissiveIntensity = emissiveIntensity;
 
-		vshader.offsetCamHeight = offsetCamHeight ? 1.0 : 0.0;
+		s.offsetCamHeight = offsetCamHeight ? 1.0 : 0.0;
 
-		vshader.intensity = intensity;
+		s.intensity = intensity;
 	}
 
 	override function modulate(t : Float) {
