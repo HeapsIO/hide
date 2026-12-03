@@ -124,8 +124,7 @@ class MSDFView extends FileView {
 			replaceTexture(@:privateAccess localEntry.file);
 		});
 
-		this.saveDisplayKey = state.path;
-		this.viewMode = getDisplayState("ViewMode");
+		this.viewMode = fileState.get("ViewMode");
 		if (this.viewMode == null)
 			this.viewMode = MSDF;
 
@@ -142,7 +141,7 @@ class MSDFView extends FileView {
 			tools.element.find(".show-comparison").removeAttr("checked");
 
 			if (bmp != null) {
-				this.saveDisplayState("ViewMode", MSDF);
+				fileState.set("ViewMode", MSDF);
 				this.viewMode = MSDF;
 
 				var identifiers = element.find(".identifiers");
@@ -158,7 +157,7 @@ class MSDFView extends FileView {
 			tools.element.find(".show-comparison").removeAttr("checked");
 
 			if (bmp != null) {
-				this.saveDisplayState("ViewMode", Raw);
+				fileState.set("ViewMode", Raw);
 				this.viewMode = Raw;
 
 				var identifiers = element.find(".identifiers");
@@ -175,7 +174,7 @@ class MSDFView extends FileView {
 			tools.element.find(".show-msdf").removeAttr("checked");
 
 			if (bmp != null) {
-				this.saveDisplayState("ViewMode", Comparison);
+				fileState.set("ViewMode", Comparison);
 				this.viewMode = Comparison;
 
 				var identifiers = element.find(".identifiers");

@@ -51,7 +51,7 @@ class AnimGraphEditor extends GenericGraphEditor {
             addParameter();
         });
 
-        parametersList = new hide.comp.FancyArray<hrt.animgraph.AnimGraph.Parameter>(parameters, "Parameters", saveDisplayKey);
+        parametersList = new hide.comp.FancyArray<hrt.animgraph.AnimGraph.Parameter>(parameters, "Parameters", fileState);
         parametersList.getItems = () -> animGraph.parameters;
         parametersList.getItemName = (param) -> param.name;
         parametersList.setItemName = (param, name) -> {
@@ -232,13 +232,13 @@ class AnimGraphEditor extends GenericGraphEditor {
     }
 
     public function loadPreviewState() : Void {
-        var settingsSer = haxe.Json.parse(getDisplayState("previewState") ?? "{}");
+        var settingsSer = haxe.Json.parse(fileState.get("previewState") ?? "{}");
         previewState = {};
         @:privateAccess previewState.copyFromDynamic(settingsSer);
     }
 
     public function savePreviewState() : Void {
-        saveDisplayState("previewState", haxe.Json.stringify(@:privateAccess previewState.copyToDynamic({})));
+        fileState.set("previewState", haxe.Json.stringify(@:privateAccess previewState.copyToDynamic({})));
     }
 
     static public function gatherAllPreviewModels(basePath : String) : Array<String> {

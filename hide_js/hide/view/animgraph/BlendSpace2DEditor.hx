@@ -59,13 +59,13 @@ class BlendSpace2DEditor extends hide.view.FileView {
 	}
 
     public function loadPreviewState() : Void {
-        var settingsSer = haxe.Json.parse(getDisplayState("previewState") ?? "{}");
+        var settingsSer = haxe.Json.parse(fileState.get("previewState") ?? "{}");
         previewState = {};
         @:privateAccess previewState.copyFromDynamic(settingsSer);
     }
 
     public function savePreviewState() : Void {
-        saveDisplayState("previewState", haxe.Json.stringify(@:privateAccess previewState.copyToDynamic({})));
+        fileState.set("previewState", haxe.Json.stringify(@:privateAccess previewState.copyToDynamic({})));
     }
 
 	override function onDisplay() {
@@ -97,7 +97,7 @@ class BlendSpace2DEditor extends hide.view.FileView {
 			previewContainer = new hide.Element("<preview-container></preview-container>").appendTo(mainPanel);
 			graphContainer = new hide.Element("<graph-container></graph-container>").appendTo(mainPanel);
 			var panel = new hide.comp.ResizablePanel(Vertical, graphContainer);
-			panel.saveDisplayKey = "graphPanel";
+			panel.displayState.setParent(globalState, "graphPanel");
 			{
 				graph = new hide.comp.SVG(graphContainer);
 
@@ -300,7 +300,8 @@ class BlendSpace2DEditor extends hide.view.FileView {
 			}
 			panel.onResize = refreshGraph;
 
-			scenePreview = new hide.comp.ScenePreview(config, previewContainer, null, saveDisplayKey + "/preview");
+			scenePreview = new hide.comp.ScenePreview(config, previewContainer, null);
+			scenePreview.displayState.setParent(fileState, "preview");
 			scenePreview.addToolbar();
 			scenePreview.listLoadableMeshes = () -> {
 				var ret : Array<{label: String, path: String}> = [];

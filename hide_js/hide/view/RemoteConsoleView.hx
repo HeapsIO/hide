@@ -229,7 +229,7 @@ class RemoteConsolePanel extends hide.comp.Component {
 	public function new( view : RemoteConsoleView, connection : Null<hrt.impl.RemoteConsole.RemoteConsoleConnection>, commands : Null<Array<String>> ) {
 		super(null, null);
 		this.view = view;
-		this.saveDisplayKey = "hide.view.RemoteConsoleView.RemoteConsolePanel";
+		displayState.setParent(view.globalState, "panel");
 		element = new Element('
 		<div class="remoteconsole-panel">
 			<div class="controls">
@@ -491,16 +491,16 @@ class RemoteConsoleCommandHL extends RemoteConsoleCommand {
 			<input type="number" id="samplesCount" value="10000" placeholder="10000"/>
 		</div>').appendTo(element);
 		var samplesCount = subcmd.find("#samplesCount");
-		var savedSamplesCount = panel.getDisplayState("samplesCount");
+		var savedSamplesCount = panel.displayState.get("samplesCount");
 		if( savedSamplesCount != null ) {
 			samplesCount.val(savedSamplesCount);
 		}
 		#if (hashlink >= "1.16.0")
-		var collapse : Bool = panel.getDisplayState("collapseRecursion") ?? false;
+		var collapse : Bool = panel.displayState.get("collapseRecursion") ?? false;
 		var label = new Element('<label for="collapseRecursion">Collapse recursion</label>').appendTo(subcmd);
 		var collapseChkbox = new Element('<input type="checkbox" id="collapseRecursion" ${ collapse ? "checked" : ""}/>').appendTo(subcmd);
 		collapseChkbox.on('change', function(e) {
-			panel.saveDisplayState("collapseRecursion", collapseChkbox.is(":checked"));
+			panel.displayState.set("collapseRecursion", collapseChkbox.is(":checked"));
 		});
 		#end
 		var subcmd = new Element('<div class="sub-command">
@@ -509,7 +509,7 @@ class RemoteConsoleCommandHL extends RemoteConsoleCommand {
 		var startBtn = new Element('<input type="button" value="Start"/>').appendTo(subcmd);
 		startBtn.on('click', function(e) {
 			var samples = Std.parseInt(samplesCount.val());
-			panel.saveDisplayState("samplesCount", samples);
+			panel.displayState.set("samplesCount", samples);
 			panel.sendCommand("profCpu", { action : "start", samples : samples ?? 10000 }, function(r) {
 				panel.log("CPU profiling started");
 			});

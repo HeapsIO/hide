@@ -56,7 +56,6 @@ class Table extends Component {
 		this.displayMode = mode;
 		this.editor = editor;
 		this.sheet = sheet;
-		saveDisplayKey = "cdb/"+sheet.name;
 
 		@:privateAccess for( t in editor.tables )
 			if( t.sheet.path == sheet.path )

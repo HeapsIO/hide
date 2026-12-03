@@ -41,7 +41,6 @@ class FileView extends hide.ui.View<{ path : String }> {
 	override function onRebuild() {
 		var path = getPath();
 		if( path != null ) {
-			saveDisplayKey = Type.getClassName(Type.getClass(this)) + ":" + path.split("\\").join("/");
 			if( !sys.FileSystem.exists(path) || !exists(Std.downcast(hxd.res.Loader.currentInstance.fs, hxd.fs.LocalFileSystem))) {
 				element.html('${state.path} no longer exists');
 				return;

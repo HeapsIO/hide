@@ -234,8 +234,7 @@ class Image extends FileView {
 
 		var convertRuleEmpty = textureConvertRule == null || textureConvertRule.cmd == null || textureConvertRule.cmd.params == null;
 
-		this.saveDisplayKey = state.path;
-		this.viewMode = getDisplayState("ViewMode");
+		this.viewMode = fileState.get("ViewMode");
 		if (this.viewMode == null)
 			this.viewMode = Compressed;
 
@@ -367,7 +366,7 @@ class Image extends FileView {
 			tools.element.find(".show-comparison").removeAttr("checked");
 
 			if (bmp != null) {
-				this.saveDisplayState("ViewMode", Compressed);
+				fileState.set("ViewMode", Compressed);
 				this.viewMode = Compressed;
 
 				var identifiers = element.find(".identifiers");
@@ -383,7 +382,7 @@ class Image extends FileView {
 			tools.element.find(".show-comparison").removeAttr("checked");
 
 			if (bmp != null) {
-				this.saveDisplayState("ViewMode", Uncompressed);
+				fileState.set("ViewMode", Uncompressed);
 				this.viewMode = Uncompressed;
 
 				var identifiers = element.find(".identifiers");
@@ -400,7 +399,7 @@ class Image extends FileView {
 			tools.element.find(".show-compressed").removeAttr("checked");
 
 			if (bmp != null) {
-				this.saveDisplayState("ViewMode", Comparison);
+				fileState.set("ViewMode", Comparison);
 				this.viewMode = Comparison;
 
 				var identifiers = element.find(".identifiers");

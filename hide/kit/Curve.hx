@@ -37,7 +37,8 @@ class Curve extends Element {
 	function refreshCurve() {
 		#if js
 		if (curveEditor != null && value != null && curveEditor.element.width() > 0) {
-			curveEditor.saveDisplayKey = value.getAbsPath(true);
+			var ctx = @:privateAccess (cast root.editor : hide.prefab.EditContext.HideJsEditContext2).ctx;
+			curveEditor.displayState.setParent(ctx.scene.editor.view.fileState, "curve:" + value.getAbsPath(true));
 			curveEditor.curves = [value];
 			curveEditor.refresh();
 		}

@@ -245,18 +245,22 @@ class HideJsEditContext2 extends hrt.prefab.EditContext2 {
 			return;
 
 		if (value == null) {
-			ctx.ide.localStorage.removeItem(getSaveKey(category, key));
+			getSettingState(category).remove(getSaveKey(category, key));
 			return;
 		}
-		ctx.ide.localStorage.setItem(getSaveKey(category, key), haxe.Json.stringify(value));
+		getSettingState(category).set(getSaveKey(category, key), value);
 	};
 
 	public function getSetting(category: hrt.prefab.EditContext2.SettingCategory, key: String) : Null<Dynamic> {
-		var v = ctx.ide.localStorage.getItem(getSaveKey(category, key));
-		if( v == null )
-			return null;
-		return haxe.Json.parse(v);
+		return getSettingState(category).get(getSaveKey(category, key));
 	};
+
+	function getSettingState(category: hrt.prefab.EditContext2.SettingCategory) : hide.tools.EditorState {
+		return switch(category) {
+			case Global: ctx.ide.globalState;
+			case SameKind: ctx.ide.projectState;
+		};
+	}
 
 	function getSaveKey(category: hrt.prefab.EditContext2.SettingCategory, key: String) {
 		var mid = switch(category) {

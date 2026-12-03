@@ -17,8 +17,7 @@ class ScenePreview extends Scene {
 
 	public var prefab(default, null) : hrt.prefab.Prefab; // The root prefab of the preview.
 
-	public function new(config, parent, el, save: String) {
-		this.saveDisplayKey = save;
+	public function new(config, parent, el) {
 		super(config, parent, el);
 	}
 
@@ -99,11 +98,11 @@ class ScenePreview extends Scene {
 	}
 
 	function saveSettings() {
-		saveDisplayState("previewSettings", haxe.Json.stringify(previewSettings));
+		displayState.set("previewSettings", previewSettings);
 	}
 
 	function loadSettings() {
-		var save = haxe.Json.parse(getDisplayState("previewSettings") ?? "{}");
+		var save = displayState.get("previewSettings", {});
 		previewSettings = new ScenePreviewSettings();
 		for (f in Reflect.fields(previewSettings)) {
 			var v = Reflect.field(save, f);

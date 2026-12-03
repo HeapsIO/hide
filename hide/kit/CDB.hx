@@ -67,7 +67,7 @@ class CDB extends Element {
 
 			#if js
 			var detachable = new hide.comp.DetachablePanel();
-			detachable.saveDisplayKey = "detachedCdb";
+			detachable.displayState.setParent(hide.Ide.inst.globalState, "detachedCdb");
 
 			var props = new hide.Element('<div></div>').appendTo(cdbCategory.nativeContent);
 			var fileRef = prefab.shared.currentPath;

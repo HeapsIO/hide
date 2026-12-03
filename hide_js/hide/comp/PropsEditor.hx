@@ -217,7 +217,7 @@ class PropsEditor extends Component {
 
 		// -- reload states ---
 		for( h in e.find(".section > h1").elements() )
-			if( getDisplayState("section:" + StringTools.trim(h.text())) != false )
+			if( displayState.get("section:" + StringTools.trim(h.text())) != false )
 				h.parent().addClass("open");
 
 		// init section
@@ -227,7 +227,7 @@ class PropsEditor extends Component {
 			var section = e.getThis().parent();
 			section.toggleClass("open");
 			section.children(".content").slideToggle(100);
-			saveDisplayState("section:" + StringTools.trim(e.getThis().text()), section.hasClass("open"));
+			displayState.set("section:" + StringTools.trim(e.getThis().text()), section.hasClass("open"));
 		}).find("input").mousedown(function(e) e.stopPropagation());
 
 		e.find("input[type=section_name]").change(function(e) {
@@ -250,7 +250,7 @@ class PropsEditor extends Component {
 
 			var s = g.closest(".section");
 			var key = (s.length == 0 ? "" : StringTools.trim(s.children("h1").text()) + "/") + name;
-			if( getDisplayState("group:" + key) != false && !g.hasClass("closed") )
+			if( displayState.get("group:" + key) != false && !g.hasClass("closed") )
 				g.addClass("open");
 
 			var level = 0;
@@ -272,7 +272,7 @@ class PropsEditor extends Component {
 
 			var s = group.closest(".section");
 			var key = (s.length == 0 ? "" : StringTools.trim(s.children("h1").text()) + "/") + group.attr("name");
-			saveDisplayState("group:" + key, group.hasClass("open"));
+			displayState.set("group:" + key, group.hasClass("open"));
 
 		}).find("input").mousedown(function(e) e.stopPropagation());
 

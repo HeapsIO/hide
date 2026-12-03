@@ -5,7 +5,7 @@ class Component {
 	var ide : hide.Ide;
 	public var componentName(get, never) : String;
 	public var element(default,null) : Element;
-	public var saveDisplayKey : String;
+	public var displayState(default, null) : hide.tools.EditorState = new hide.tools.EditorState();
 
 	function new(parent:Element,el:Element) {
 		ide = hide.Ide.inst;
@@ -21,26 +21,5 @@ class Component {
 	}
 
 	final function get_componentName() return Type.getClassName(Type.getClass(this));
-
-	function getDisplayState( key : String ) : Dynamic {
-		if( saveDisplayKey == null )
-			return null;
-		var v = ide.localStorage.getItem(saveDisplayKey + "/" + key);
-		if( v == null )
-			return null;
-		return haxe.Json.parse(v);
-	}
-
-	function saveDisplayState( key : String, value : Dynamic ) {
-		if( saveDisplayKey == null )
-			return;
-		ide.localStorage.setItem(saveDisplayKey + "/" + key, haxe.Json.stringify(value));
-	}
-
-	function removeDisplayState( key : String ) {
-		if( saveDisplayKey == null )
-			return;
-		ide.localStorage.removeItem(saveDisplayKey + "/" + key);
-	}
 
 }

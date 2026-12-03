@@ -227,7 +227,7 @@ class ShaderEditor extends hide.view.FileView implements GraphInterface.IGraphEd
 
 
 		var targetGraph : hrt.shgraph.ShaderGraph.Domain = (try
-			haxe.EnumTools.createByName(hrt.shgraph.ShaderGraph.Domain, getDisplayState("currentGraph"))
+			haxe.EnumTools.createByName(hrt.shgraph.ShaderGraph.Domain, fileState.get("currentGraph"))
 		catch (e) null) ?? Fragment;
 
 		currentGraph = shaderGraph.getGraph(targetGraph);
@@ -383,11 +383,11 @@ class ShaderEditor extends hide.view.FileView implements GraphInterface.IGraphEd
 		function collapse(name: String) {
 			var collapse = rightPannel.find("." + name);
 			function refresh() {
-				var state = getDisplayState(name) ?? false;
+				var state : Bool = fileState.get(name, false);
 				collapse.toggleClass("collapsed", state);
 			}
 			collapse.find(".btn-collapse").on("click", () -> {
-				saveDisplayState(name, !(getDisplayState(name) ?? false));
+				fileState.set(name, !(fileState.get(name, false) : Bool));
 				refresh();
 			});
 
@@ -413,7 +413,7 @@ class ShaderEditor extends hide.view.FileView implements GraphInterface.IGraphEd
 			variablesBlock.after(outputsBlock);
 			collapse("output-collapse");
 
-			outputList = new hide.comp.FancyArray(null, new Element(outputsBlock.querySelector(".outputs")), "outputs", "outputs");
+			outputList = new hide.comp.FancyArray(null, new Element(outputsBlock.querySelector(".outputs")), "outputs", fileState);
 			outputList.getItems = () -> subGraph.getSortedOutputs();
 			outputList.getItemName = (o: SubGraphOutput) -> o.name;
 			outputList.reorderItem = reorderOutput;
@@ -456,7 +456,7 @@ class ShaderEditor extends hide.view.FileView implements GraphInterface.IGraphEd
 
 
 
-		variableList = new hide.comp.FancyArray(null, rightPannel.find(".variables"), "variables", "variables");
+		variableList = new hide.comp.FancyArray(null, rightPannel.find(".variables"), "variables", fileState);
 
 		variableList.getItems = () -> shaderGraph.variables;
 		variableList.getItemName = (v: ShaderGraphVariable) -> v.name;
@@ -562,7 +562,7 @@ class ShaderEditor extends hide.view.FileView implements GraphInterface.IGraphEd
 		});
 
 
-		parametersList = new hide.comp.FancyArray(null, rightPannel.find(".parameters"), "parameters", "parameters");
+		parametersList = new hide.comp.FancyArray(null, rightPannel.find(".parameters"), "parameters", fileState);
 		parametersList.element.on("contextmenu", function(e) {
 			e.preventDefault();
 			e.stopPropagation();
@@ -747,7 +747,7 @@ class ShaderEditor extends hide.view.FileView implements GraphInterface.IGraphEd
 			domainSelection.val(haxe.EnumTools.EnumValueTools.getName(curr));
 			graphEditor.reload();
 			graphEditor.centerView();
-			saveDisplayState("currentGraph", haxe.EnumTools.EnumValueTools.getName(curr));
+			fileState.set("currentGraph", haxe.EnumTools.EnumValueTools.getName(curr));
 			requestRecompile();
 		}
 
@@ -1506,7 +1506,7 @@ class ShaderEditor extends hide.view.FileView implements GraphInterface.IGraphEd
 
 
 	public function loadSettings() {
-		var save = haxe.Json.parse(getDisplayState("previewSettings") ?? "{}");
+		var save = haxe.Json.parse(fileState.get("previewSettings") ?? "{}");
 		previewSettings = new PreviewSettings();
 		for (f in Reflect.fields(previewSettings)) {
 			var v = Reflect.field(save, f);
@@ -1539,7 +1539,7 @@ class ShaderEditor extends hide.view.FileView implements GraphInterface.IGraphEd
 	}
 
 	public function savePreviewSettings() {
-		saveDisplayState("previewSettings", haxe.Json.stringify(previewSettings));
+		fileState.set("previewSettings", haxe.Json.stringify(previewSettings));
 	}
 
 	public function revealParameter(id: Int) : Void {

@@ -41,9 +41,9 @@ class TileSelector extends Component {
 			zoomLevel = maxZoom;
 		}
 		if (zoomLevel != getDefaultZoomLevel())
-			saveDisplayState("zoomLevel", zoomLevel);
+			displayState.set("zoomLevel", zoomLevel);
 		else
-			removeDisplayState("zoomLevel");
+			displayState.remove("zoomLevel");
 		zoomSelector.val(zoomLevel);
 		return zoomLevel;
 	}
@@ -55,7 +55,7 @@ class TileSelector extends Component {
 			vec.setColor(bgColor);
 			tilePicker.css("background", 'rgba(${vec.r*255}, ${vec.g*255}, ${vec.b*255}, ${vec.a})');
 		}
-		saveDisplayState("bgColor", bgColor);
+		displayState.set("bgColor", bgColor);
 		return bgColor;
 	}
 
@@ -70,7 +70,7 @@ class TileSelector extends Component {
 
 	function set_file(file) {
 		this.file = file;
-		this.saveDisplayKey = 'tile-select/$file';
+		displayState.setParent(new hide.tools.EditorState(ide.projectFileState, file), componentName);
 		rebuild();
 		return file;
 	}
@@ -212,7 +212,7 @@ class TileSelector extends Component {
 			rescale();
 		});
 
-		bgColor = getDisplayState("bgColor") ?? bgColor;
+		bgColor = displayState.get("bgColor") ?? bgColor;
 
 		var backgroundSelector = new hide.comp.ColorPicker.ColorBox(settings, true, true);
 		backgroundSelector.value = bgColor;
@@ -243,7 +243,7 @@ class TileSelector extends Component {
 				width:Std.int(hxd.Math.clamp(this.size.width, 1, imageWidth))
 			};
 
-			zoomLevel = getDisplayState("zoomLevel") ?? getDefaultZoomLevel();
+			zoomLevel = displayState.get("zoomLevel") ?? getDefaultZoomLevel();
 
 			tilePicker.on("mousewheel", function(e:js.jquery.Event) {
 				if (e.ctrlKey) {

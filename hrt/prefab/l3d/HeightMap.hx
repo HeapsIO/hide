@@ -554,7 +554,7 @@ typedef TextureItem = {
 class HeightMap extends Object3D {
 
 	#if editor
-	var view : hide.comp.Component;
+	var view : hide.view.FileView;
 	#end
 	var tilesCache : Map<Int,HeightMapTile> = new Map();
 	var emptyTile : HeightMapTile;
@@ -574,7 +574,7 @@ class HeightMap extends Object3D {
 
 		#if editor
 		if (view != null) {
-			if (@:privateAccess view.getDisplayState("graphicsFilters/highQuality") != false) {
+			if (view.fileState.get("graphicsFilters/highQuality") != false) {
 				return quality;
 			}
 			else {
@@ -590,7 +590,7 @@ class HeightMap extends Object3D {
 
 		#if editor
 		if (view != null) {
-			if (@:privateAccess view.getDisplayState("graphicsFilters/highQuality") != false) {
+			if (view.fileState.get("graphicsFilters/highQuality") != false) {
 				return shadowQuality;
 			}
 			else {
@@ -806,7 +806,7 @@ class HeightMap extends Object3D {
 			var b = t.kind == k && t.path != null && t.enable;
 			#if editor
 			if (view != null)
-				b = b && @:privateAccess view.getDisplayState("graphicsFilters/"+Std.string(k)) != false;
+				b = b && view.fileState.get("graphicsFilters/"+Std.string(k)) != false;
 			#end
 			if( b ) {
 				var path = resolveTexturePath(t.path,tx,ty);

@@ -828,7 +828,7 @@ class CurveEditor extends hide.comp.Component {
 		}
 
 		@:privateAccess lastValue = [for (c in curves) c.serialize()];
-		if (getDisplayState("view") == null) {
+		if (displayState.get("view") == null) {
 			zoomAll();
 		}
 		refresh();
@@ -984,7 +984,7 @@ class CurveEditor extends hide.comp.Component {
 	}
 
 	function saveView() {
-		saveDisplayState("view", {
+		displayState.set("view", {
 			xOffset: xOffset,
 			yOffset: yOffset,
 			xScale: xScale,
@@ -993,7 +993,7 @@ class CurveEditor extends hide.comp.Component {
 	}
 
 	function applyView () {
-		var view = getDisplayState("view");
+		var view : { xOffset : Float, xScale : Float, yOffset : Float, yScale : Float } = displayState.get("view");
 		if(view != null) {
 			if(!lockViewX) {
 				xOffset = view.xOffset;

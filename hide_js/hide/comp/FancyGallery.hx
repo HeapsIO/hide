@@ -72,7 +72,6 @@ class FancyGallery<GalleryItem> extends hide.comp.Component {
 	}
 
 	public function new(parent: Element, el: Element) {
-		saveDisplayKey = "fancyGallery";
 		if (el != null) {
 			if (el.get(0).tagName != "FANCY-GALLERY") {
 				throw "el must be a fancy-gallery node";
@@ -83,6 +82,7 @@ class FancyGallery<GalleryItem> extends hide.comp.Component {
 		}
 
 		super(parent, el);
+		displayState.setParent(ide.globalState, "fancyGallery");
 		element.html("
 			<fancy-scroll>
 				<fancy-item-container>
@@ -92,7 +92,7 @@ class FancyGallery<GalleryItem> extends hide.comp.Component {
 
 		tooltip = new FancyTooltip();
 
-		zoom = getDisplayState("zoom") ?? zoom;
+		zoom = displayState.get("zoom") ?? zoom;
 
 		var htmlElem = el.get(0);
 		htmlElem.tabIndex = -1;
@@ -172,7 +172,7 @@ class FancyGallery<GalleryItem> extends hide.comp.Component {
 	public function setZoom(newLevel: Int) {
 		lastSavedZoomPercent = (scroll.scrollTop + scroll.getBoundingClientRect().height / 2) / scroll.scrollHeight;
 		zoom = hxd.Math.iclamp(newLevel, 0, zoomLevels.length-1);
-		saveDisplayState("zoom", zoom);
+		displayState.set("zoom", zoom);
 		queueRefresh();
 	}
 

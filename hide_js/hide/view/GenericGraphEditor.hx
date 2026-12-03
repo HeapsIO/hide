@@ -54,11 +54,12 @@ class GenericGraphEditor extends hide.view.FileView implements IGraphEditor {
     function initScenePreview() {
         var previewContainer = new Element('<preview-container></preview-container>').appendTo(graphContainer);
 
-        var width = getDisplayState("preview.width") ?? 300;
-        var height = getDisplayState("preview.width") ?? 300;
+        var width = globalState.get("preview.width", 300);
+        var height = globalState.get("preview.height", 300);
 
         // Scene init
-        scenePreview = new hide.comp.ScenePreview(config, previewContainer, null, saveDisplayKey + "/scenePreview");
+        scenePreview = new hide.comp.ScenePreview(config, previewContainer, null);
+        scenePreview.displayState.setParent(fileState, "scenePreview");
 		  scenePreview.addToolbar();
         scenePreview.element.addClass("scene-preview");
 
@@ -106,8 +107,8 @@ class GenericGraphEditor extends hide.view.FileView implements IGraphEditor {
 
 				var prev = previewContainer.get(0);
 				var rect = prev.getBoundingClientRect();
-				saveDisplayState("preview.width", Std.int(rect.width));
-				saveDisplayState("preview.height", Std.int(rect.height));
+				globalState.set("preview.width", Std.int(rect.width));
+				globalState.set("preview.height", Std.int(rect.height));
 			};
 		}
 

@@ -75,7 +75,7 @@ class ResizablePanel extends hide.comp.Component {
 		var maxSize = (layoutDirection == Horizontal? Std.parseInt(element.css("max-width")) : Std.parseInt(element.css("max-height")));
 		var clampedSize = 0;
 		if (newSize !=  null) clampedSize = hxd.Math.iclamp(newSize, minSize, maxSize);
-		else clampedSize = hxd.Math.iclamp(getDisplayState("size"), minSize, maxSize);
+		else clampedSize = hxd.Math.iclamp(displayState.get("size"), minSize, maxSize);
 		switch (layoutDirection) {
 			case Horizontal :
 				element.width(clampedSize == null ? newSize : clampedSize);
@@ -84,7 +84,7 @@ class ResizablePanel extends hide.comp.Component {
 				element.height(clampedSize == null ? newSize : clampedSize);
 				element.width("auto");
 		}
-		if (newSize != null) saveDisplayState("size", clampedSize == null ? newSize : clampedSize);
+		if (newSize != null) displayState.set("size", clampedSize == null ? newSize : clampedSize);
 
 		onResize(); //@:privateAccess if( scene.window != null) scene.window.checkResize();
 	}

@@ -357,7 +357,6 @@ class Model extends FileView {
 	var shapesEditor = new Map<String, hide.comp.ShapeEditor>();
 
 	override function onDisplay() {
-		this.saveDisplayKey = "Model:" + state.path;
 		animPicker = null;
 
 		element.html('
@@ -1087,7 +1086,7 @@ class Model extends FileView {
 			var modelName = mesh.name;
 			var collisionEditor = element.find(".collision-editor");
 			new Element('<label class="title">Collision settings</label>').appendTo(collisionEditor);
-			collisionList = new hide.comp.FancyArray(collisionEditor, null, "Collision settings", "CollisionSettings");
+			collisionList = new hide.comp.FancyArray(collisionEditor, null, "Collision settings", fileState);
 			collisionList.getItems = function() {
 				return collisionSettings.get(modelName);
 			};
@@ -1598,9 +1597,7 @@ class Model extends FileView {
 		</div>');
 
 		// Sync is used to propagate parent changes on children dynamic bones if checked
-		var synced = getDisplayState("dynamic-bones-sync");
-		if (synced == null)
-			synced = false;
+		var synced : Bool = globalState.get("dynamic-bones-sync", false);
 
 		var scopeSelect = dynJointEl.find("#scope-select");
 		var folderSelect = new hide.comp.FileSelect(null, null, null);
@@ -1676,7 +1673,7 @@ class Model extends FileView {
 		syncEl.get(0).toggleAttribute('checked', synced);
 		syncEl.change(function(e) {
 			synced = !synced;
-			saveDisplayState("dynamic-bones-sync", synced);
+			globalState.set("dynamic-bones-sync", synced);
 		});
 
 
@@ -2014,8 +2011,6 @@ class Model extends FileView {
 	}
 
 	function onRefresh() {
-		this.saveDisplayKey = "Model:" + state.path;
-
 		sceneEditor.loadCam3D();
 
 		// Remove current instancied render props
@@ -2277,9 +2272,9 @@ class Model extends FileView {
 		}
 
 		tools.clear();
-		var a = this.getDisplayState(KEY_ANIM_PLAYING);
+		var a = fileState.get(KEY_ANIM_PLAYING);
 
-		tools.saveDisplayKey = "ModelTools";
+		tools.displayState.setParent(globalState, "tools");
 
 		tools.addButton("video-camera", "Reset Camera", function() {
 			sceneEditor.resetCamera();
@@ -2353,7 +2348,7 @@ class Model extends FileView {
 			ide.open("hide.view.Timeline", {});
 
 		// Adapt initial camera position to model
-		var camSettings = @:privateAccess sceneEditor.view.getDisplayState("Camera");
+		var camSettings = sceneEditor.view.fileState.get("Camera");
 		var isGlobalSettings = Ide.inst.currentConfig.get("sceneeditor.camera.isglobalsettings", false);
 		if (isGlobalSettings)
 			camSettings = Ide.inst.currentConfig.get("sceneeditor.camera.isglobalsettings", false);
@@ -2377,7 +2372,7 @@ class Model extends FileView {
 	}
 
 	function loadPreviewModel() : Null<String> {
-		var path : String = getDisplayState(KEY_PREVIEW_MODEL);
+		var path : String = fileState.get(KEY_PREVIEW_MODEL);
 		return path != null && sys.FileSystem.exists(ide.getPath(path)) ? path : null;
 	}
 
@@ -2393,7 +2388,7 @@ class Model extends FileView {
 		animPicker.onPick = (path) -> {
 			close();
 			previewModel = path;
-			saveDisplayState(KEY_PREVIEW_MODEL, path);
+			fileState.set(KEY_PREVIEW_MODEL, path);
 			onRefresh();
 			frameModel();
 		};
@@ -2861,7 +2856,7 @@ class Model extends FileView {
 		if( file == null ) {
 			obj.stopAnimation();
 			currentAnimation = null;
-			this.removeDisplayState(KEY_ANIM_PLAYING);
+			fileState.remove(KEY_ANIM_PLAYING);
 			refreshTimelineView();
 			return;
 		}
@@ -2881,7 +2876,7 @@ class Model extends FileView {
 		buildEventPanel();
 		modified = false;
 
-		this.saveDisplayState(KEY_ANIM_PLAYING, file);
+		fileState.set(KEY_ANIM_PLAYING, file);
 	}
 
 	function buildEventPanel(){

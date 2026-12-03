@@ -83,30 +83,7 @@ private function getObservedAttributes(cl : Class<Dynamic>) : Array<String> {
 }
 
 @:build(hide.html.WebComponentMacro.base())
-abstract class WebComponent extends js.html.Element implements IWebComponent {
-	public var saveDisplayKey : String;
-
-	function getDisplayState(key : String) : Dynamic {
-		if (saveDisplayKey == null)
-			return null;
-		var v = hide.Ide.inst.localStorage.getItem(saveDisplayKey + "/" + key);
-		if (v == null)
-			return null;
-		return haxe.Json.parse(v);
-	}
-
-	function saveDisplayState(key : String, value : Dynamic) {
-		if (saveDisplayKey == null)
-			return;
-		hide.Ide.inst.localStorage.setItem(saveDisplayKey + "/" + key, haxe.Json.stringify(value));
-	}
-
-	function removeDisplayState(key : String) {
-		if (saveDisplayKey == null)
-			return;
-		hide.Ide.inst.localStorage.removeItem(saveDisplayKey + "/" + key);
-	}
-}
+abstract class WebComponent extends js.html.Element implements IWebComponent {}
 
 @:build(hide.html.WebComponentMacro.base())
 abstract class WebComponentButton extends js.html.ButtonElement implements IWebComponent {}

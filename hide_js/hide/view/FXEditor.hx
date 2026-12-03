@@ -475,17 +475,17 @@ class FXEditor extends hide.view.FileView {
 
 		var treeColumn = element.find(".tree-column").first();
 		treePanel = new hide.comp.ResizablePanel(Horizontal, treeColumn);
-		treePanel.saveDisplayKey = "treeColumn";
+		treePanel.displayState.setParent(globalState, "treeColumn");
 		treePanel.onResize = () -> @:privateAccess if( scene.window != null) scene.window.checkResize();
 
 		var fxPanel = element.find(".fx-animpanel").first();
 		animPanel = new hide.comp.ResizablePanel(Vertical, fxPanel);
-		animPanel.saveDisplayKey = "animPanel";
+		animPanel.displayState.setParent(globalState, "animPanel");
 		animPanel.onResize = () -> @:privateAccess { if( scene.window != null) scene.window.checkResize(); if( this.curveEditor != null) this.curveEditor.refresh();}
 
 		var leftFxPanel = element.find(".left-fx-animpanel").first();
 		leftAnimPanel = new hide.comp.ResizablePanel(Horizontal, leftFxPanel, After);
-		leftAnimPanel.saveDisplayKey = "leftAnimPanel";
+		leftAnimPanel.displayState.setParent(globalState, "leftAnimPanel");
 		leftAnimPanel.onResize = () -> { @:privateAccess if( scene.window != null) scene.window.checkResize(); rebuildAnimPanel(); };
 
 		tlKeys.empty();
@@ -635,7 +635,7 @@ class FXEditor extends hide.view.FileView {
 		toolsDefs.push({id: "", title : "", icon : "", type : Separator});
 
 
-		tools.saveDisplayKey = "FXScene/tools";
+		tools.displayState.setParent(globalState, "tools");
 
 		tools.makeToolbar(toolsDefs, config, keys);
 
@@ -842,9 +842,9 @@ class FXEditor extends hide.view.FileView {
 		var curveEditorHeight = 100;
 
 		for (curve in curves){
-			var dispKey = getPath() + "/" + curve.getAbsPath(true);
+			var dispKey = "curve:" + curve.getAbsPath(true);
 			curve.maxTime = data.duration == 0 ? 5000 : data.duration;
-			this.curveEditor.saveDisplayKey = dispKey;
+			this.curveEditor.displayState.setParent(fileState, dispKey);
 
 			this.curveEditor.requestXZoom = function(xMin, xMax) {
 				var margin = 10.0;
@@ -910,7 +910,7 @@ class FXEditor extends hide.view.FileView {
 					var prevH = rightPanel.height();
 					var newH = hxd.Math.max(minHeight, prevH + Std.int(step * 20.0));
 					rightPanel.height(newH);
-					saveDisplayState(dispKey + "/height", newH);
+					fileState.set(dispKey + "/height", newH);
 					this.curveEditor.yScale *= newH / prevH;
 					this.curveEditor.refresh();
 					e.preventDefault();
@@ -929,13 +929,13 @@ class FXEditor extends hide.view.FileView {
 	}
 
 	function addHeadersToCurveEditor(sections: Array<Section>) {
-		var savedFoldList : Array<String> = getDisplayState("foldList") != null ? getDisplayState("foldList") : [];
+		var savedFoldList : Array<String> = fileState.get("foldList", []);
 		var toFoldList : Array<{ el: Element, parentEl: Element }> = [];
 
-		var savedLockList : Array<String> = getDisplayState("lockList") != null ? getDisplayState("lockList") : [];
+		var savedLockList : Array<String> = fileState.get("lockList", []);
 		var toLockList : Array<{ parentEl: Element, elements: Array<Dynamic> }> = [];
 
-		var savedHiddenList : Array<String> = getDisplayState("hiddenList") != null ? getDisplayState("hiddenList") : [];
+		var savedHiddenList : Array<String> = fileState.get("hiddenList", []);
 		var toHiddenList : Array<{ parentEl: Element, elements: Array<Dynamic> }> = [];
 
 		var leftPanel = element.find(".left-fx-animpanel").first();
@@ -995,7 +995,7 @@ class FXEditor extends hide.view.FileView {
 						savedHiddenList = savedHiddenList.filter(hidden -> !StringTools.contains(saveKey, hidden));
 					}
 
-					saveDisplayState("hiddenList", savedHiddenList);
+					fileState.set("hiddenList", savedHiddenList);
 
 					for (c in affectedElements)
 						c.hidden = visibilityEl.hasClass("ico-eye-slash");
@@ -1029,7 +1029,7 @@ class FXEditor extends hide.view.FileView {
 						savedLockList.push(saveKey);
 					}
 
-					saveDisplayState("lockList", savedLockList);
+					fileState.set("lockList", savedLockList);
 
 					for (c in affectedElements)
 						c.lock = lockEl.first().hasClass("ico-lock");
@@ -1077,7 +1077,7 @@ class FXEditor extends hide.view.FileView {
 						savedFoldList.remove(section.root.getAbsPath(true));
 					}
 
-					saveDisplayState("foldList", savedFoldList);
+					fileState.set("foldList", savedFoldList);
 					rebuildAnimPanel();
 				});
 			}
@@ -1281,7 +1281,7 @@ class FXEditor extends hide.view.FileView {
 				c.hidden = visibilityEl.hasClass("ico-eye-slash");
 		}
 
-		var prefWidth = leftAnimPanel.getDisplayState("size");
+		var prefWidth = leftAnimPanel.displayState.get("size");
 		if (prefWidth != null)
 			leftPanel.width(prefWidth);
 	}

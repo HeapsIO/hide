@@ -123,18 +123,18 @@ class DetachablePanel extends hide.comp.Component {
 	function saveLayout() {
 		var toSave = element.css(["left", "right"]);
 		if( toSave != null )
-			saveDisplayState("detachedOffsets", toSave);
+			displayState.set("detachedOffsets", toSave);
 	}
 
 	public function resetLayout() {
 		element.css(defaultState);
-		saveDisplayState("detachedOffsets", {});
+		displayState.set("detachedOffsets", {});
 	}
 
 	public function setDetached(val) {
 		element.toggleClass("detached", val);
 		if( val ) {
-			var existingState = getDisplayState("detachedOffsets");
+			var existingState = displayState.get("detachedOffsets");
 			if( existingState != null )
 				element.css(existingState);
 		}
