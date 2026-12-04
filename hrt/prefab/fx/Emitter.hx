@@ -1253,8 +1253,10 @@ class EmitterObject extends h3d.scene.Object {
 		debugGraphics.clear();
 		#end
 
-		// Auto remove of sub emitters: a Follow one is in the list of its particle until the particle dies
-		if( !enable && (particles == null || numInstances <= 0) && isSubEmitter && parentEmitter.orphanSubEmitters?.remove(this) == true ) {
+		// An orphan sub-emitter removes itself once done (stopped and no particle left)
+		var isDone = !enable && (particles == null || numInstances <= 0);
+		var orphans = isSubEmitter ? parentEmitter.orphanSubEmitters : null;
+		if( isDone && orphans != null && orphans.remove(this) ) {
 			remove();
 			return;
 		}
