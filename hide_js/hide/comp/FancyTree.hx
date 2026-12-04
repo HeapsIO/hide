@@ -68,14 +68,12 @@ typedef TreeButton<TreeItem> = {
 }
 
 typedef Params =  {
-	?saveDisplayKey : String,
 	?quickGoto : Bool,
 	?search : Bool,
 	?customScroll : js.html.Element
 }
 
 class FancyTree<TreeItem> extends hide.comp.Component {
-	public var state : hide.tools.EditorState;
 	public var openState : hide.tools.EditorState;
 	var rootData : Array<TreeItemData<TreeItem>> = [];
 	var itemMap : Map<{}, TreeItemData<TreeItem>> = [];
@@ -122,10 +120,6 @@ class FancyTree<TreeItem> extends hide.comp.Component {
 
 
 	public function new(parent: Element, ?params: Params) {
-		state = new hide.tools.EditorState();
-		openState = new hide.tools.EditorState(state, "openState");
-
-		saveDisplayKey = params?.saveDisplayKey;
 		quickGoto = params?.quickGoto != null ? params.quickGoto : true;
 		allowSearch = params?.search;
 		useCustomScroll = params?.customScroll != null;
@@ -140,6 +134,7 @@ class FancyTree<TreeItem> extends hide.comp.Component {
 			</fancy-tree>'
 		);
 		super(parent, el);
+		openState = new hide.tools.EditorState(displayState, "openState");
 
 		searchBarClosable = new FancyClosable(null, element.find("fancy-closable"));
 
@@ -638,7 +633,7 @@ class FancyTree<TreeItem> extends hide.comp.Component {
 				Reflect.setField(openState, item.uniqueName, true);
 			}
 		}
-		state.set("openState", openState);
+		displayState.set("openState", openState);
 		currentRefreshFlags.unset(SaveOpen);
 	}
 

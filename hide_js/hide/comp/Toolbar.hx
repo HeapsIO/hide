@@ -173,10 +173,10 @@ class Toolbar extends Component {
 		color.element.height("100%");
 		color.element.width("100%");
 		color.onChange = function(move) {
-			if( !move ) this.saveDisplayState("color:" + label, color.value);
+			if( !move ) displayState.set("color:" + label, color.value);
 			onChange(color.value);
 		};
-		var def = getDisplayState("color:" + label);
+		var def = displayState.get("color:" + label);
 		if( def == null ) def = defValue;
 		color.value = def;
 		onChange(def);

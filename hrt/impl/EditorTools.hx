@@ -94,12 +94,7 @@ class EditorTools {
 			var category = haxe.EnumTools.createByName(IconCategory, categoryName, []);
 			var ide = hide.Ide.inst;
 			if (!ide.show3DIconsCategory.exists(category)) {
-				var value = js.Browser.window.localStorage.getItem(iconVisibilityKey(category));
-				var shouldBeDisplayed = false;
-				if (value == null || value == "true") {
-					shouldBeDisplayed = true;
-				}
-				ide.show3DIconsCategory.set(category, shouldBeDisplayed);
+				ide.show3DIconsCategory.set(category, ide.globalState.get(iconVisibilityKey(category), true));
 			}
 		}
 	}

@@ -374,12 +374,12 @@ class Prefab extends hide.view.FileView {
 
 		var treeColumn = element.find(".tree-column").first();
 		resizablePanel = new hide.comp.ResizablePanel(Horizontal, treeColumn);
-		resizablePanel.saveDisplayKey = "treeColumn";
+		resizablePanel.displayState.setParent(globalState, "treeColumn");
 		resizablePanel.onResize = () -> @:privateAccess if( scene.window != null) scene.window.checkResize();
 
 		var propsColumn = element.find(".props-column").first();
 		var resizablePanel2 = new hide.comp.ResizablePanel(Horizontal, propsColumn);
-		resizablePanel2.saveDisplayKey = "propsColunm";
+		resizablePanel2.displayState.setParent(globalState, "propsColunm");
 		resizablePanel2.onResize = () -> @:privateAccess if( scene.window != null) scene.window.checkResize();
 
 
@@ -806,7 +806,7 @@ class Prefab extends hide.view.FileView {
 	}
 
 	function applyGraphicsFilter(typeid: String, enable: Bool) {
-		saveDisplayState("graphicsFilters/" + typeid, enable);
+		fileState.set("graphicsFilters/" + typeid, enable);
 
 		var r : h3d.scene.Renderer = scene.s3d.renderer;
 		var all = data.findAll(hrt.prefab.Object3D, true);
@@ -825,7 +825,7 @@ class Prefab extends hide.view.FileView {
 	}
 
 	function applySceneFilter(typeid: String, visible: Bool) {
-		saveDisplayState("sceneFilters/" + typeid, visible);
+		fileState.set("sceneFilters/" + typeid, visible);
 		if (data == null)
 			return;
 		var all = [];
@@ -852,7 +852,7 @@ class Prefab extends hide.view.FileView {
 		}
 		sceneFilters = new Map();
 		for(f in filters) {
-			sceneFilters.set(f, getDisplayState("sceneFilters/" + f) != false);
+			sceneFilters.set(f, fileState.get("sceneFilters/" + f) != false);
 		}
 	}
 
@@ -908,7 +908,7 @@ class Prefab extends hide.view.FileView {
 		filters = filters.copy();
 		graphicsFilters = new Map();
 		for(f in filters) {
-			graphicsFilters.set(f, getDisplayState("graphicsFilters/" + f) != false);
+			graphicsFilters.set(f, fileState.get("graphicsFilters/" + f) != false);
 		}
 	}
 

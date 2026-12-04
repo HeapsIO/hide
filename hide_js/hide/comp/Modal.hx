@@ -53,7 +53,6 @@ class Modal2 extends Component {
 		`dismissable` : closed by Escape, a click outside or the title bar button, else only by `close()`
 	**/
 	public function new(?parent, title: String, saveKey: Null<String>, dismissable = true) {
-		saveDisplayKey = saveKey;
 		super(parent, new Element(
 			'<hide-popover popover="${dismissable ? "auto" : "manual"}">
 				<title-bar>
@@ -62,6 +61,8 @@ class Modal2 extends Component {
 				</title-bar>
 				<hide-content></hide-content>
 			</hide-popover>'));
+		if (saveKey != null)
+			displayState.setParent(ide.globalState, "modal:" + saveKey);
 
 		titleBar = element.find('title-bar');
 		titleElem = titleBar.find('#title');
@@ -71,7 +72,7 @@ class Modal2 extends Component {
 		if( !dismissable ) closeButton.remove();
 		content = element.find('hide-content');
 
-		var size = getDisplayState("size");
+		var size : { w : Int, h : Int } = displayState.get("size");
 		var html = element.get(0);
 		if (size != null) {
 			element.width(size.w);
@@ -85,7 +86,7 @@ class Modal2 extends Component {
 
 	function beforeToggle(event: Dynamic) {
 		if (event.newState == 'closed') {
-			saveDisplayState("size", {w: element.width(), h: element.height()});
+			displayState.set("size", {w: element.width(), h: element.height()});
 		}
 	}
 

@@ -335,7 +335,7 @@ class Curve extends Prefab {
 		});
 
 		var ce = new hide.comp.Timeline(ctx.properties.undo, ctx.properties.element, false);
-		ce.saveDisplayKey = this.getAbsPath(true);
+		ce.displayState.setParent(ctx.scene.editor.view.fileState, "curve:" + getAbsPath(true));
 		ce.curves.push(this);
 		ce.refresh();
 	}

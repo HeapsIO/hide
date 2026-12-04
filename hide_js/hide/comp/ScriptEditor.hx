@@ -19,6 +19,7 @@ class ScriptCache {
 	var content : Map<String,Bool> = [];
 	var configSign : String;
 	var saveTimer : haxe.Timer;
+	var store : hide.tools.EditorState.EditorStateRoot;
 	public var files : Array<String>;
 	public var apiHash : String;
 	public var types : hscript.Checker.CheckerTypes;
@@ -28,12 +29,13 @@ class ScriptCache {
 
 	public function loadConfig( sign : String ) {
 		this.configSign = sign;
-		var key = hide.Ide.inst.localStorage.getItem("script_cache_key");
-		if( key == configSign ) {
-			for( v in (hide.Ide.inst.localStorage.getItem("script_cache_ok") ?? "").split(";") )
-				if( v != "" ) content.set(v,false);
-			for( v in (hide.Ide.inst.localStorage.getItem("script_cache_val") ?? "").split(";") )
-				if( v != "" ) content.set(v,true);
+		var ide = hide.Ide.inst;
+		store = new hide.tools.EditorState.EditorStateRoot(ide.isProjectValid() ? ide.getProjectDataPath(ide.projectDir) + "/scriptCache.json" : null);
+		if( store.get("key") == configSign ) {
+			for( v in (store.get("ok", []) : Array<String>) )
+				content.set(v,false);
+			for( v in (store.get("errors", []) : Array<String>) )
+				content.set(v,true);
 		}
 	}
 
@@ -81,9 +83,9 @@ class ScriptCache {
 		// the most recent ones
 		if( ok.length > MAX_SAVED ) ok = ok.slice(ok.length - MAX_SAVED);
 		if( errors.length > MAX_SAVED ) errors = errors.slice(errors.length - MAX_SAVED);
-		hide.Ide.inst.localStorage.setItem("script_cache_key", configSign);
-		hide.Ide.inst.localStorage.setItem("script_cache_val", errors.join(";"));
-		hide.Ide.inst.localStorage.setItem("script_cache_ok", ok.join(";"));
+		store.set("key", configSign);
+		store.set("errors", errors);
+		store.set("ok", ok);
 	}
 
 	static var CONFIG_HASH : String = null;

@@ -35,7 +35,6 @@ class Ide extends hide.tools.IdeData {
 	public var isDebugger = false;
 
 	public var gamePad(default,null) : hxd.Pad;
-	public var localStorage(get,never) : js.html.Storage;
 
 	public var titleBar(default, null) : hide.ui.TitleBar;
 
@@ -122,10 +121,6 @@ class Ide extends hide.tools.IdeData {
 			startup();
 		}
 		wait();
-	}
-
-	function get_localStorage() {
-		return js.Browser.window.localStorage;
 	}
 
 	function initPad() {
@@ -1560,8 +1555,7 @@ class Ide extends hide.tools.IdeData {
 			electron.App.quit();
 		});
 		menu.find(".project .clear-local").click(function(_) {
-			js.Browser.window.localStorage.clear();
-			electron.App.clearCache();
+				electron.App.clearCache();
 			try sys.FileSystem.deleteFile(userDataPath + "/preferences.json") catch( e : Dynamic ) {};
 			try sys.FileSystem.deleteFile(userDataPath + "/editorState.json") catch( e : Dynamic ) {};
 			js.Browser.location.reload();

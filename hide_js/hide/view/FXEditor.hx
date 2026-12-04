@@ -432,7 +432,7 @@ class FXEditor extends hide.view.FileView {
 
 		var treeColumn = element.find(".tree-column").first();
 		treePanel = new hide.comp.ResizablePanel(Horizontal, treeColumn);
-		treePanel.saveDisplayKey = "treeColumn";
+		treePanel.displayState.setParent(globalState, "treeColumn");
 		treePanel.onResize = () -> @:privateAccess if( scene.window != null) scene.window.checkResize();
 
 		refreshLayout();
@@ -557,7 +557,7 @@ class FXEditor extends hide.view.FileView {
 		toolsDefs.push({id: "", title : "", icon : "", type : Separator});
 
 
-		tools.saveDisplayKey = "FXScene/tools";
+		tools.displayState.setParent(globalState, "tools");
 
 		tools.makeToolbar(toolsDefs, config, keys);
 
@@ -812,8 +812,8 @@ class FXEditor extends hide.view.FileView {
 			return section;
 		}
 
-		var hiddenList : Array<String> = getDisplayState("hiddenList") ?? new Array<String>();
-		var foldList : Array<String> = getDisplayState("foldList") ?? new Array<String>();
+		var hiddenList : Array<String> = fileState.get("hiddenList", []);
+		var foldList : Array<String> = fileState.get("foldList", []);
 
 		var sections = [for (sel in sceneEditor.getSelection()) getSection(sel)];
 
@@ -886,13 +886,13 @@ class FXEditor extends hide.view.FileView {
 	}
 
 	function togglePath(key : String, path : String) {
-		var list : Array<String> = getDisplayState(key) ?? new Array<String>();
+		var list : Array<String> = fileState.get(key, []);
 		var isIn = isPathInList(path, list);
 		// the path, its parents and its children are removed, then the path is added if it was not in the list
 		list = list.filter(p -> !(path == p || StringTools.startsWith(path, p + ".") || StringTools.startsWith(p, path + ".")));
 		if (!isIn)
 			list.push(path);
-		saveDisplayState(key, list);
+		fileState.set(key, list);
 		refreshTimelineView();
 	}
 

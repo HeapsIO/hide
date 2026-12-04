@@ -10,7 +10,7 @@ class FancyArray<T> extends hide.comp.Component {
 	var fancyItems: Element;
 	var itemsElements : Array<Element> = [];
 
-	public function new(parent: Element = null, e: Element = null, name: String, displayKey: String) {
+	public function new(parent: Element = null, e: Element = null, name: String, parentState: hide.tools.EditorState) {
 		if (e == null)
 			e = new Element("<fancy-array></fancy-array>");
 		super(parent, e);
@@ -18,13 +18,9 @@ class FancyArray<T> extends hide.comp.Component {
 		fancyItems = new Element("<fancy-items></fancy-items>").appendTo(element);
 
 		this.name = name;
-		saveDisplayKey = displayKey + "/" + name;
+		displayState.setParent(parentState, name);
 
-		try {
-			itemState = cast haxe.Json.parse(getDisplayState("state")) ?? [];
-		} catch(_) {
-			itemState = [];
-		}
+		itemState = displayState.get("state", []);
 	}
 
 	var dragKeyName : String;
@@ -46,7 +42,7 @@ class FancyArray<T> extends hide.comp.Component {
 	}
 
 	function saveState() {
-		saveDisplayState("state", haxe.Json.stringify(itemState));
+		displayState.set("state", itemState);
 	}
 
 	public function toggleItem(index:Int, ?forceState: Bool) {

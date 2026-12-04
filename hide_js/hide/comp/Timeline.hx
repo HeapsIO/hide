@@ -835,7 +835,7 @@ class Timeline extends hide.comp.Component {
 		this.curves = curves;
 
 		lastValue = [for (c in curves) snapshot(c)];
-		if (getDisplayState("view") == null) {
+		if (displayState.get("view") == null) {
 			zoomAll();
 		}
 		refresh();
@@ -964,7 +964,7 @@ class Timeline extends hide.comp.Component {
 	}
 
 	function saveView() {
-		saveDisplayState("view", {
+		displayState.set("view", {
 			xOffset: xOffset,
 			yOffset: yOffset,
 			xScale: xScale,
@@ -973,7 +973,7 @@ class Timeline extends hide.comp.Component {
 	}
 
 	function applyView () {
-		var view = getDisplayState("view");
+		var view : { xOffset : Float, xScale : Float, yOffset : Float, yScale : Float } = displayState.get("view");
 		if(view != null) {
 			if(!lockViewX) {
 				xOffset = view.xOffset;

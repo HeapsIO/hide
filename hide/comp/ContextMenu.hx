@@ -164,7 +164,7 @@ class ContextMenu {
 
 		filter = "";
 		if (options.rememberSearchKey != null) {
-			filter = Ide.inst.localStorage.getItem(options.rememberSearchKey) ?? "";
+			filter = Ide.inst.globalState.get(options.rememberSearchKey, "");
 		}
 
 		if (options.search != None) {
@@ -179,7 +179,8 @@ class ContextMenu {
             searchInput.onkeyup = (e:js.html.KeyboardEvent) -> {
                 if (filter != searchInput.value) {
                     filter = searchInput.value;
-					Ide.inst.localStorage.setItem(options.rememberSearchKey, filter);
+					if (options.rememberSearchKey != null)
+						Ide.inst.globalState.set(options.rememberSearchKey, filter);
                     refreshMenu();
                 }
             }

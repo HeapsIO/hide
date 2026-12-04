@@ -57,9 +57,8 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 
 	override function new(state) {
 		super(state);
-		saveDisplayKey = "fileBrowser";
 
-		this.favorites = getDisplayState(FAVORITES_KEY);
+		this.favorites = projectState.get(FAVORITES_KEY);
 		if (this.favorites == null)
 			this.favorites = [];
 	}
@@ -168,24 +167,24 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 		filterEnabled = anySet && v;
 
 		filterButton.classList.toggle("selected", filterEnabled);
-		saveDisplayState("filterEnabled", filterEnabled);
+		globalState.set("filterEnabled", filterEnabled);
 		queueGalleryRefresh();
 		return v;
 	}
 
 	function saveFilterState() {
-		saveDisplayState("filterState", [for(k in filterState.keys()) k]);
+		globalState.set("filterState", [for(k in filterState.keys()) k]);
 	}
 
 	function syncCollapseSubfolders() {
 		collapseSubfoldersButton.classList.toggle("selected", collapseSubfolders);
-		saveDisplayState("collapseSubfolders", collapseSubfolders);
+		globalState.set("collapseSubfolders", collapseSubfolders);
 		queueGalleryRefresh();
 	}
 
 	function syncGallerySearchFullPath() {
 		gallerySearchFullPathButton.classList.toggle("selected", gallerySearchFullPath);
-		saveDisplayState("gallerySearchFullPath", gallerySearchFullPath);
+		globalState.set("gallerySearchFullPath", gallerySearchFullPath);
 		queueGalleryRefresh();
 	}
 
@@ -473,7 +472,7 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 		// Favorites tree
 
 		favoritesTree = new hide.comp.FancyTree<FavoriteEntry>(browserLayout.find(".left").find(".top"), {} );
-		favoritesTree.state.setParent(projectState, "favoritesTree");
+		favoritesTree.displayState.setParent(projectState, "favoritesTree");
 		favoritesTree.getChildren = (file: FavoriteEntry) -> {
 			function rec(parent : FavoriteEntry) {
 				if (parent.ref.children == null)
@@ -575,7 +574,7 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 					label: "Clear Favorites",
 					click: () -> {
 						favorites = [];
-						saveDisplayState(FAVORITES_KEY, favorites);
+						projectState.set(FAVORITES_KEY, favorites);
 						favoritesTree.rebuildTree();
 						this.favoritesTree.element.parent().hide();
 					}
@@ -596,7 +595,7 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 
 					for (a in toAdd)
 						this.favorites.push(a.ref.getPath());
-					saveDisplayState(FAVORITES_KEY, this.favorites);
+					projectState.set(FAVORITES_KEY, this.favorites);
 					this.favoritesTree.rebuildTree();
 					this.favoritesTree.element.parent().show();
 				}});
@@ -612,7 +611,7 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 
 						for (a in toRemove)
 							this.favorites.remove(a.ref.getPath());
-						saveDisplayState(FAVORITES_KEY, this.favorites);
+						projectState.set(FAVORITES_KEY, this.favorites);
 						this.favoritesTree.rebuildTree();
 						if (this.favorites.length == 0)
 							this.favoritesTree.element.parent().hide();
@@ -721,7 +720,7 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 
 		// Ressources tree
 		fancyTree = new hide.comp.FancyTree<FileEntry>(browserLayout.find(".left").find(".bot"), { search: true, customScroll: element.find("fancy-scroll").get(0) } );
-		fancyTree.state.setParent(projectState, "tree");
+		fancyTree.displayState.setParent(projectState, "tree");
 		fancyTree.getChildren = (file: FileEntry) -> {
 			if (file == null)
 				return [root];
@@ -921,7 +920,7 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 
 		generateFilters();
 
-		var savedFilters : Array<Dynamic> = getDisplayState("filterState") ?? [];
+		var savedFilters : Array<Dynamic> = globalState.get("filterState") ?? [];
 		for (filter in savedFilters) {
 			if (filters.get(filter) != null) {
 				filterState.set(filter, true);
@@ -932,7 +931,7 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 		filterButton.onclick = (e: js.html.MouseEvent) -> {
 			filterEnabled = !filterEnabled;
 		}
-		filterEnabled = getDisplayState("filterEnabled") ?? false;
+		filterEnabled = globalState.get("filterEnabled") ?? false;
 
 
 		var filterMoreButton = browserLayout.find(".bnt-filter-dropdown").get(0);
@@ -961,7 +960,7 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 		}
 
 
-		collapseSubfolders = getDisplayState("collapseSubfolders") ?? false;
+		collapseSubfolders = globalState.get("collapseSubfolders") ?? false;
 		collapseSubfoldersButton = browserLayout.find(".btn-collapse-folders").get(0);
 		collapseSubfoldersButton.onclick = (e: js.html.MouseEvent) -> {
 			collapseSubfolders = !collapseSubfolders;
@@ -969,7 +968,7 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 		}
 		syncCollapseSubfolders();
 
-		gallerySearchFullPath = getDisplayState("gallerySearchFullPath") ?? false;
+		gallerySearchFullPath = globalState.get("gallerySearchFullPath") ?? false;
 		gallerySearchFullPathButton = browserLayout.find(".btn-seach-full-path").get(0);
 		gallerySearchFullPathButton.onclick = (e: js.html.MouseEvent) -> {
 			gallerySearchFullPath = !gallerySearchFullPath;
@@ -1336,7 +1335,7 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 
 				for (a in toAdd)
 					this.favorites.push(a.getPath());
-				saveDisplayState(FAVORITES_KEY, this.favorites);
+				projectState.set(FAVORITES_KEY, this.favorites);
 				this.favoritesTree.rebuildTree();
 				this.favoritesTree.element.parent().show();
 			}});
@@ -1352,7 +1351,7 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 
 				for (r in toRemove)
 					this.favorites.remove(r.getPath());
-				saveDisplayState(FAVORITES_KEY, this.favorites);
+				projectState.set(FAVORITES_KEY, this.favorites);
 				this.favoritesTree.rebuildTree();
 				if (this.favorites.length == 0)
 					this.favoritesTree.element.parent().hide();

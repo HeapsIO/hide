@@ -130,9 +130,9 @@ class Editor extends Component {
 			parent.append(element);
 
 		element.on("scrollend", function() {
-			saveDisplayState("scroll", element.scrollTop());
+			displayState.set("scroll", element.scrollTop());
 			var v = tables[0]?.getViewLine();
-			if( v != null ) saveDisplayState("scrollLine", v);
+			if( v != null ) displayState.set("scrollLine", v);
 		});
 		element.on("scroll", function(_) {
 			for( t in tables )
@@ -140,8 +140,8 @@ class Editor extends Component {
 		});
 
 		currentSheet = sheet;
-		saveDisplayKey = "cdb_" + sheet.getPath();
-		separatorsState = getDisplayState("separatorsState") ?? new Map();
+		displayState.setParent(ide.projectState, "cdb:" + sheet.getPath());
+		separatorsState = (displayState.get("separatorsState") : Map<String, Bool>) ?? new Map();
 		element.attr("tabindex", 0);
 		element.addClass("is-cdb-editor");
 		element.data("cdb", this);
@@ -224,11 +224,11 @@ class Editor extends Component {
 		DataFiles.load();
 		refresh();
 
-		pendingScroll = getDisplayState("scroll") ?? 0;
+		pendingScroll = displayState.get("scroll") ?? 0;
 		js.Browser.window.requestAnimationFrame((_) -> {
 			if( pendingScroll != null ) {
 				// the virtual table restores its first line : the heights of the rows above can be estimated
-				var v : { line : Int, offset : Float } = getDisplayState("scrollLine");
+				var v : { line : Int, offset : Float } = displayState.get("scrollLine");
 				if( v != null && tables[0] != null && tables[0].virtual )
 					tables[0].scrollToLine(v.line, v.offset);
 				else
@@ -1459,7 +1459,7 @@ class Editor extends Component {
 	static var runningHooks = false;
 	static var queuedCommand: Void -> Void = null;
 	public function saveSeparatorState() {
-		saveDisplayState("separatorsState", separatorsState);
+		displayState.set("separatorsState", separatorsState);
 	}
 
 	function save() {

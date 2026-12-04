@@ -63,7 +63,7 @@ class MultiRange extends Component {
 	public function new(?parent:Element,?root:Element, num : Int , labels : Array<String>) {
         this.numValues = num;
         super(null, null);
-        saveDisplayKey = "MultiRange";
+        displayState.setParent(ide.globalState, "MultiRange");
 
         var flex = new Element("<div>").css("position", "relative").css("width", "110%").appendTo(parent);
         flex.css("display", "flex");
@@ -71,7 +71,7 @@ class MultiRange extends Component {
 		    hide.comp.JsTools.copyAttributes(flex, root);
         element = flex;
 
-        var ds = getDisplayState(uniformLockKey + ":" + labels[0]);
+        var ds = displayState.get(uniformLockKey + ":" + labels[0]);
 
         if (ds != null) {
             isUniform = ds == true;
@@ -132,7 +132,7 @@ class MultiRange extends Component {
 
         linkButton.click(function(e) {
             isUniform = !isUniform;
-            saveDisplayState(uniformLockKey + ":" + labels[0], isUniform);
+            displayState.set(uniformLockKey + ":" + labels[0], isUniform);
             repaint();
         });
 

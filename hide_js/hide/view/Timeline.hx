@@ -152,8 +152,7 @@ class Timeline extends hide.ui.View<{}> {
 		var root = element.get(0);
 		root.innerHTML = "";
 		root.classList.add("timeline");
-		saveDisplayKey = "Timeline";
-		foldedGroups = getDisplayState("foldedGroups") ?? new Array<String>();
+		foldedGroups = globalState.get("foldedGroups", []);
 
 		hide.html.Html.build(root,
 			<div class="timeline-root">
@@ -1163,7 +1162,7 @@ class Timeline extends hide.ui.View<{}> {
 	function toggleRowGroup(type : String) {
 		if (!foldedGroups.remove(type))
 			foldedGroups.push(type);
-		saveDisplayState("foldedGroups", foldedGroups);
+		globalState.set("foldedGroups", foldedGroups);
 		refresh();
 	}
 

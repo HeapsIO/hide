@@ -151,8 +151,6 @@ class GraphEditor extends hide.comp.Component {
 	}
 
 	public function onDisplay() {
-		saveDisplayKey = "hideGraphEditor";
-
 		heapsScene = element.find(".heaps-scene");
 		editorDisplay = new SVG(heapsScene);
 		editorDisplay.element.attr("id", "graph-root");

@@ -26,7 +26,6 @@ class CdbTable extends hide.ui.View<{}> {
 		undoStack[0] = editor.undo;
 		currentSheet = this.config.get("cdb.currentSheet");
 		view = cast this.config.get("cdb.view");
-		saveDisplayKey = "cdb:" + ide.getPath(@:privateAccess ide.databaseFile);
 	}
 
 	override function destroy() {

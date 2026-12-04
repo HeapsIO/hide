@@ -286,7 +286,7 @@ class ViewportOverlaysPopup extends hide.comp.Popup {
 				input.change((e) -> {
 					var val = !ide.show3DIconsCategory.get(k);
 					ide.show3DIconsCategory.set(k, val);
-					js.Browser.window.localStorage.setItem(hrt.impl.EditorTools.iconVisibilityKey(k), val ? "true" : "false");
+					ide.globalState.set(hrt.impl.EditorTools.iconVisibilityKey(k), val);
 
 					if (k.match(hrt.impl.EditorTools.IconCategory.Object3D)) {
 						for (p in editor.sceneData.all()) {
@@ -632,10 +632,6 @@ class ViewModePopup extends hide.comp.Popup {
 			if (slides == null)
 				return;
 
-			if (input.is(':checked')) {
-				this.saveDisplayState("ViewMode", v.name);
-			}
-
 			renderer.displayMode = v.inf.display;
 			if (renderer.displayMode == Debug) {
 				slides.shader.mode = v.inf.debug;
@@ -741,7 +737,7 @@ class IconVisibilityPopup extends hide.comp.Popup {
 				input.change((e) -> {
 				var val = !ide.show3DIconsCategory.get(k);
 				ide.show3DIconsCategory.set(k, val);
-				js.Browser.window.localStorage.setItem(hrt.impl.EditorTools.iconVisibilityKey(k), val ? "true" : "false");
+				ide.globalState.set(hrt.impl.EditorTools.iconVisibilityKey(k), val);
 				});
 				form_div.append(input);
 				form_div.append(new Element('<label for="$k" class="left">$k</label>'));
@@ -852,7 +848,7 @@ class RenderPropsPopup extends Popup {
 
 		if (renderProps is Array) {
 			var a_renderProps = cast (renderProps, Array<Dynamic>);
-			var selectedRenderProps = editor.view.getDisplayState("renderProps");
+			var selectedRenderProps : Dynamic = editor.view.fileState.get("renderProps");
 
 			for (idx in 0...a_renderProps.length) {
 				var rp = a_renderProps[idx];
@@ -864,7 +860,7 @@ class RenderPropsPopup extends Popup {
 					input.get(0).toggleAttribute("checked", true);
 
 				input.change((e) -> {
-					editor.view.saveDisplayState("renderProps", rp);
+					editor.view.fileState.set("renderProps", rp);
 					@:privateAccess editor.queueRefreshRenderProps();
 				});
 
@@ -887,7 +883,7 @@ class RenderPropsPopup extends Popup {
 		var renderProps = view.config.get("scene.renderProps");
 		if (renderProps is Array) {
 			var a_renderProps = cast (renderProps, Array<Dynamic>);
-			var selectedRenderProps = editor.view.getDisplayState("renderProps");
+			var selectedRenderProps : Dynamic = editor.view.fileState.get("renderProps");
 
 			for (idx in 0...a_renderProps.length) {
 				var rp = a_renderProps[idx];
@@ -903,7 +899,7 @@ class RenderPropsPopup extends Popup {
 					input.get(0).toggleAttribute("checked", true);
 
 				input.change((e) -> {
-					editor.view.saveDisplayState("renderProps", rp);
+					editor.view.fileState.set("renderProps", rp);
 					editor.refreshScene();
 				});
 
@@ -1073,6 +1069,8 @@ class SceneEditor {
 
 	public var view(default, null) : hide.view.FileView;
 	var sceneData : PrefabElement;
+	var savedCamera3D : String;
+	var savedCamera2D : String;
 
 	var customEditor : CustomEditor;
 
@@ -1097,7 +1095,7 @@ class SceneEditor {
 		var propsEl = new Element('<div class="props"></div>');
 		properties = new hide.comp.PropsEditor(undo,null,propsEl);
 		properties.onRefresh = refreshProps;
-		properties.saveDisplayKey = view.saveDisplayKey + "/properties";
+		properties.displayState.setParent(view.fileState, "properties");
 
 		sceneTree = buildTree(SceneTree);
 		renderPropsTree = buildTree(RenderPropsTree);
@@ -1769,10 +1767,10 @@ class SceneEditor {
 
 		setupCameraEvents(cameraController);
 
-		var settings = @:privateAccess view.getDisplayState("Camera");
+		var settings = view.fileState.get("Camera");
 		var isGlobalSettings = Ide.inst.currentConfig.get("sceneeditor.camera.isglobalsettings", false);
 		if (isGlobalSettings) {
-			settings = haxe.Json.parse(js.Browser.window.localStorage.getItem("Global/Camera"));
+			settings = ide.globalState.get("sceneEditor.camera");
 		}
 
 		applyCameraControllerSettings(settings);
@@ -1924,13 +1922,17 @@ class SceneEditor {
 
 		var settings = getCameraControllerSettings();
 		cameraController.saveSettings(settings);
+		var save = haxe.Json.stringify(settings);
+		if (save == savedCamera3D)
+			return;
+		savedCamera3D = save;
 
 		var isGlobalSettings = Ide.inst.currentConfig.get("sceneeditor.camera.isglobalsettings", false);
 		if (isGlobalSettings) {
-			js.Browser.window.localStorage.setItem("Global/Camera", haxe.Json.stringify(settings));
+			ide.globalState.set("sceneEditor.camera", settings);
 		}
 		else {
-			@:privateAccess view.saveDisplayState("Camera", settings);
+			view.fileState.set("Camera", settings);
 		}
 	}
 
@@ -1940,17 +1942,17 @@ class SceneEditor {
 					return def;
 			return value;
 		}
-		@:privateAccess snapMoveStep = sanitize(view.getDisplayState("snapMoveStep"), snapMoveStep);
-		@:privateAccess snapRotateStep = sanitize(view.getDisplayState("snapRotateStep"), snapRotateStep);
-		@:privateAccess snapScaleStep = sanitize(view.getDisplayState("snapScaleStep"), snapScaleStep);
-		@:privateAccess snapForceOnGrid = view.getDisplayState("snapForceOnGrid");
+		snapMoveStep = sanitize(view.globalState.get("snapMoveStep"), snapMoveStep);
+		snapRotateStep = sanitize(view.globalState.get("snapRotateStep"), snapRotateStep);
+		snapScaleStep = sanitize(view.globalState.get("snapScaleStep"), snapScaleStep);
+		snapForceOnGrid = view.globalState.get("snapForceOnGrid");
 	}
 
 	public function saveSnapSettings() {
-		@:privateAccess view.saveDisplayState("snapMoveStep", snapMoveStep);
-		@:privateAccess view.saveDisplayState("snapRotateStep", snapRotateStep);
-		@:privateAccess view.saveDisplayState("snapScaleStep", snapScaleStep);
-		@:privateAccess view.saveDisplayState("snapForceOnGrid", snapForceOnGrid);
+		view.globalState.set("snapMoveStep", snapMoveStep);
+		view.globalState.set("snapRotateStep", snapRotateStep);
+		view.globalState.set("snapScaleStep", snapScaleStep);
+		view.globalState.set("snapForceOnGrid", snapForceOnGrid);
 	}
 
 	function toggleSnap(?force: Bool) {
@@ -2050,7 +2052,7 @@ class SceneEditor {
 
 		var saveKey = isSceneTree ? 'tree' : 'renderPropsTree';
 		var tree = new FancyTree<hrt.prefab.Prefab>(null, { quickGoto: false, search: true });
-		tree.state.setParent(view.fileState, saveKey);
+		tree.displayState.setParent(view.fileState, saveKey);
 
 		tree.getChildren = (p : hrt.prefab.Prefab) -> {
 			if (p == null) {
@@ -2833,7 +2835,7 @@ class SceneEditor {
 
 		if (renderProps is Array) {
 			var a_renderProps = cast (renderProps, Array<Dynamic>);
-			var savedRenderProp = @:privateAccess view.getDisplayState("renderProps");
+			var savedRenderProp : Dynamic = view.fileState.get("renderProps");
 
 			// Check if the saved render prop hasn't been deleted from json
 			var isRenderPropAvailable = false;
@@ -2954,7 +2956,7 @@ class SceneEditor {
 		setupCameraEvents(cameraController2D);
 
 		if (camera2D) {
-			var cam2d = @:privateAccess view.getDisplayState("Camera2D");
+			var cam2d : { x : Float, y : Float, z : Float } = view.fileState.get("Camera2D");
 			if( cam2d != null ) {
 				root2d.x = scene.s2d.width*0.5 + cam2d.x;
 				root2d.y = scene.s2d.height*0.5 + cam2d.y;
@@ -2981,7 +2983,7 @@ class SceneEditor {
 		// Load display state
 		{
 			var all = sceneData.flatten(PrefabElement, null);
-			var list = @:privateAccess view.getDisplayState("hideList");
+			var list = view.fileState.get("hideList");
 			if(list != null) {
 				var m = [for(i in (list:Array<Dynamic>)) if (i != "") i => true];
 				for(p in all) {
@@ -3995,12 +3997,12 @@ class SceneEditor {
 			</div>
 		');
 
-		var cdbLarge = @:privateAccess view.getDisplayState("cdbLarge");
+		var cdbLarge : Bool = view.globalState.get("cdbLarge", false);
 		var detachable = new hide.comp.DetachablePanel();
-		detachable.saveDisplayKey = "detachedCdb";
+		detachable.displayState.setParent(ide.globalState, "detachedCdb");
 		group.find(".btn-cdb-large").click((_) -> {
 			cdbLarge = !cdbLarge;
-			@:privateAccess view.saveDisplayState("cdbLarge", cdbLarge);
+			view.globalState.set("cdbLarge", cdbLarge);
 			group.toggleClass("cdb-large", cdbLarge);
 			detachable.setDetached(cdbLarge);
 		});
@@ -5105,9 +5107,9 @@ class SceneEditor {
 		return hideList.exists(e);
 	}
 
-	function saveDisplayState() {
+	function saveHideList() {
 		var state = [for (h in hideList.keys()) { var p = h.getAbsPath(true, true); if (p != "") p; }];
-		@:privateAccess view.saveDisplayState("hideList", state);
+		view.fileState.set("hideList", state);
 	}
 
 	public function setVisible(elements : Array<PrefabElement>, visible: Bool) {
@@ -5131,7 +5133,7 @@ class SceneEditor {
 			}
 			sceneTree.queueRefresh();
 			renderPropsTree.queueRefresh();
-			saveDisplayState();
+			saveHideList();
 		}
 
 		exec(false);
@@ -5155,13 +5157,13 @@ class SceneEditor {
 					elements[i].locked = !isUndo ? locked : prev[i];
 				queueRebuild(sceneData);
 				refreshTree(SceneTree);
-				saveDisplayState();
+				saveHideList();
 				showGizmo = !isUndo ? !locked : locked;
 				moveGizmoToSelection();
 			}));
 		}
 
-		saveDisplayState();
+		saveHideList();
 		showGizmo = !locked;
 		moveGizmoToSelection();
 	}
@@ -5787,7 +5789,11 @@ class SceneEditor {
 
 		if (camera2D) {
 			var save = { x : root2d.x - scene.s2d.width*0.5, y : root2d.y - scene.s2d.height*0.5, z : root2d.scaleX };
-			@:privateAccess view.saveDisplayState("Camera2D", save);
+			var json = haxe.Json.stringify(save);
+			if (json != savedCamera2D) {
+				savedCamera2D = json;
+				view.fileState.set("Camera2D", save);
+			}
 		}
 		if(gizmo != null) {
 			if(!gizmo.isDragged) {
