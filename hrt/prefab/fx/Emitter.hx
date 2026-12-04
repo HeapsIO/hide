@@ -476,14 +476,14 @@ class EmitterObject extends h3d.scene.Object {
 
 	public var particles : PartArray;
 	public var particlesCount : Int;
+	public var listHead : Int = ParticleInstance.NONE;
 	var partSize : Int;
 	
 	// particle buffers recycled between emitters, by power of 2 size
 	static var partPool : Map<Int, Array<PartArray>> = [];
-	// the transforms of the particles of the emitter being updated, from updateParticles to updateMeshBatch
+	// store temp transforms outside ParticleInstance (between updateParticles and updateMeshBatch), for smaller partPool
 	static var partAbsPos : MatArray;
 	static var partAbsPosSize = 0;
-	public var listHead : Int = ParticleInstance.NONE;
 
 	// rare per-particle refs, outside of ParticleInstance to avoid GC scans
 	var partTrails : Array<hrt.prefab.l3d.Trails.TrailHead>;
@@ -525,7 +525,7 @@ class EmitterObject extends h3d.scene.Object {
 	// made from the children of the prefab
 	public var particleTemplate : hrt.prefab.Object3D;
 	public var subEmitterTemplates : Array<Emitter>;
-	public var subEmitters : Array<EmitterObject>;
+	public var orphanSubEmitters : Array<EmitterObject>;
 	public var trails : hrt.prefab.l3d.Trails.TrailObj;
 	public var trailsTemplate : hrt.prefab.l3d.Trails;
 
@@ -699,11 +699,9 @@ class EmitterObject extends h3d.scene.Object {
 
 			// Setup shaders
 			var anims = @:privateAccess prefab.animData;
-			#if (editor || editor_hl)
-			anims = null;
-			#end
-			if( anims == null )
-				anims = @:privateAccess prefab.animData = hrt.prefab.fx.BaseFX.AnimData.ofShaders(findRec(prefab, hrt.prefab.Shader), true);
+			var reuseAnims = #if (editor || editor_hl) false #else anims != null #end; // in the editor, the shaders may have been edited
+			if( !reuseAnims )
+				@:privateAccess prefab.animData = anims = hrt.prefab.fx.BaseFX.AnimData.ofShaders(findRec(prefab, hrt.prefab.Shader), true);
 			for( s in anims.shaders )
 				@:privateAccess s.prefab.makeShaderInstance();
 			paramAnims = anims.bindParams(evaluator, batch);
@@ -776,11 +774,11 @@ class EmitterObject extends h3d.scene.Object {
 	}
 
 	override function onRemove() {
-		if (subEmitters != null) {
-			for (sub in subEmitters) {
+		if (orphanSubEmitters != null) {
+			for (sub in orphanSubEmitters) {
 				sub.remove();
 			}
-			subEmitters = null;
+			orphanSubEmitters = null;
 		}
 
 		for (i in 0...numInstances) {
@@ -823,10 +821,10 @@ class EmitterObject extends h3d.scene.Object {
 			}
 		}
 
-		if(subEmitters != null) {
-			for( s in subEmitters )
+		if(orphanSubEmitters != null) {
+			for( s in orphanSubEmitters )
 				s.remove();
-			subEmitters = null;
+			orphanSubEmitters = null;
 		}
 
 		if (trails != null) {
@@ -899,7 +897,7 @@ class EmitterObject extends h3d.scene.Object {
 	function allocAbsPos() {
 		if(particlesCount <= partAbsPosSize)
 			return;
-		var size = hxd.Math.nextPOT(particlesCount);
+		var size = hxd.Math.nextPOT(hxd.Math.imax(particlesCount, 256));
 		partAbsPos = #if (hl_ver >= version("1.14.0")) hl.CArray.alloc(SMatrix3x4, size) #else [for(i in 0...size) new SMatrix3x4()] #end;
 		partAbsPosSize = size;
 	}
@@ -925,7 +923,7 @@ class EmitterObject extends h3d.scene.Object {
 			particles[listHead].prev = slot;
 		listHead = slot;
 		if (trails != null) {
-			partTrails = partTrails ?? [];
+			if(partTrails == null) partTrails = [];
 			partTrails[slot] = trails.allocTrail();
 		}
 		checkList();
@@ -936,9 +934,9 @@ class EmitterObject extends h3d.scene.Object {
 	function clearInstance(slot: Int) {
 		var subs = partSubEmitters != null ? partSubEmitters[slot] : null;
 		if (subs != null) {
+			if(orphanSubEmitters == null) orphanSubEmitters = [];
 			for (sub in subs) {
-				subEmitters = subEmitters ?? [];
-				subEmitters.push(sub);
+				orphanSubEmitters.push(sub);
 				sub.enable = false;
 			}
 			partSubEmitters[slot] = null;
@@ -1197,7 +1195,7 @@ class EmitterObject extends h3d.scene.Object {
 						var emitter = makeSubEmitter(template, this);
 						emitter.ignoreParentTransform = true;
 						emitter.updateParentNonEmitter();
-						partSubEmitters = partSubEmitters ?? [];
+						if(partSubEmitters == null) partSubEmitters = [];
 						var subs = partSubEmitters[slot];
 						if (subs == null)
 							partSubEmitters[slot] = subs = [];
@@ -1256,7 +1254,7 @@ class EmitterObject extends h3d.scene.Object {
 		#end
 
 		// Auto remove of sub emitters: a Follow one is in the list of its particle until the particle dies
-		if( !enable && (particles == null || numInstances <= 0) && isSubEmitter && parentEmitter.subEmitters?.remove(this) == true ) {
+		if( !enable && (particles == null || numInstances <= 0) && isSubEmitter && parentEmitter.orphanSubEmitters?.remove(this) == true ) {
 			remove();
 			return;
 		}
@@ -1264,8 +1262,8 @@ class EmitterObject extends h3d.scene.Object {
 		curScaleMultiplier = evaluator.getScaleMultiplier(curTime);
 		curOrbitSpeedMultiplier = evaluator.getOrbitSpeedMultiplier(curTime);
 
-		if(subEmitters != null) {
-			for( se in subEmitters ) {
+		if(orphanSubEmitters != null) {
+			for( se in orphanSubEmitters ) {
 				se.tick(dt);
 				#if editor
 				if (debugGraphics.visible) {
@@ -1520,9 +1518,8 @@ class EmitterObject extends h3d.scene.Object {
 							p.updateAbsPos(this, partAbsPos[i]);
 							var pos = partAbsPos[i].getPosition();
 							emitter.setPosition(pos.x - scene.x, pos.y - scene.y, pos.z - scene.z);
-							if(subEmitters == null)
-								subEmitters = [];
-							subEmitters.push(emitter);
+							if(orphanSubEmitters == null) orphanSubEmitters = [];
+							orphanSubEmitters.push(emitter);
 						}
 					}
 					i = disposeInstance(i);

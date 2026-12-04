@@ -45,8 +45,7 @@ class RendererFXAnimation extends ParamAnimation {
 		super(evaluator);
 		this.data = data;
 		this.rfx = rfx;
-		// a renderer FX shows on the whole screen, the FX culled or not
-		syncCulled = true;
+		syncCulled = true;  // a renderer FX shows on the whole screen even when FX is culled
 	}
 
 	static var vector4 = new h3d.Vector4();
@@ -93,7 +92,6 @@ class ShaderAnimation extends ParamAnimation {
 		initVectors();
 	}
 
-	// the animated vector params get objects of their own (a cloned shader shares those of its template), set in place
 	function initVectors() {
 		for(p in data.params) {
 			switch(p.def.type) {
@@ -119,7 +117,6 @@ class ShaderAnimation extends ParamAnimation {
 }
 
 class ShaderDynAnimation extends ShaderAnimation {
-	// a dynamic shader is never cloned (and has no setParamIndexValue): setTime animates its own vectors
 	override function initVectors() {
 	}
 
@@ -195,7 +192,6 @@ typedef RendererFXAnimData = {
 	params: Array<RendererFXParam>,
 };
 
-/** The parameters of a sub FX animated by curves of the SubFX, in the time of the FX that has it **/
 typedef SubFXAnimData = {
 	prefab: SubFX,
 	params: Array<{ name: String, value: Value }>,
@@ -217,7 +213,7 @@ class AnimData {
 		if(root == null)
 			return;
 		function rec(elt: PrefabElement) {
-			// Emitter resolve their own animations
+			// Emitters resolve their own animations
 			if(Std.downcast(elt, hrt.prefab.fx.Emitter) == null) {
 				for(c in BaseFXTools.getAnimatedChildren(elt)) {
 					if(@:privateAccess c.shouldBeInstanciated())
@@ -292,7 +288,7 @@ class AnimData {
 	public static var useAutoPerInstance = true;
 
 	static function subFXData(sub: SubFX) : SubFXAnimData {
-		// most sub FX have no curve
+		// Optim: most sub FX have no curve
 		if(!Lambda.exists(sub.children, c -> c.enabled && Std.isOfType(c, Curve)))
 			return null;
 		var fx = Std.downcast(sub.refInstance, FX);
@@ -311,7 +307,7 @@ class AnimData {
 
 	static function objectAnim(obj3d: hrt.prefab.Object3D, local3d: h3d.scene.Object) : ObjectAnimData {
 		var elt : PrefabElement = obj3d;
-		// most objects have no curve: none of the lookups below would find one
+		// Optim: most objects have no curve
 		if(!Lambda.exists(elt.children, c -> c.enabled && (Std.isOfType(c, Curve) || Std.isOfType(c, Gradient))))
 			return null;
 		var anyFound = false;

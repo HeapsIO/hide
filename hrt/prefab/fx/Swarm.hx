@@ -144,10 +144,8 @@ class SwarmObject extends h3d.scene.Object {
 
 			// Setup shaders
 			var anims = @:privateAccess prefab.animData;
-			#if (editor || editor_hl)
-			anims = null;
-			#end
-			if( anims == null ) {
+			var reuseAnims = #if (editor || editor_hl) false #else anims != null #end; // in the editor, the shaders may have been edited
+			if( !reuseAnims ) {
 				var shaders = [];
 				for( shader in prefab.findAll(hrt.prefab.Shader) ) {
 					// Remove shaders that are not directly parented to this Swarm
@@ -158,7 +156,7 @@ class SwarmObject extends h3d.scene.Object {
 					if (this.prefab == p && shader.enabled)
 						shaders.push(shader);
 				}
-				anims = @:privateAccess prefab.animData = hrt.prefab.fx.BaseFX.AnimData.ofShaders(shaders);
+				@:privateAccess prefab.animData = anims = hrt.prefab.fx.BaseFX.AnimData.ofShaders(shaders);
 			}
 			for( s in anims.shaders )
 				@:privateAccess s.prefab.makeShaderInstance();
