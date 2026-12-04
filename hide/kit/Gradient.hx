@@ -3,6 +3,8 @@ package hide.kit;
 #if domkit
 
 class Gradient extends Widget<hrt.impl.Gradient.GradientData> {
+	public var isEditingSettings = true;
+
 	#if js
 	var gradientBox: hide.comp.GradientEditor.GradientBox;
 	#elseif hui
@@ -12,6 +14,7 @@ class Gradient extends Widget<hrt.impl.Gradient.GradientData> {
 	function makeInput() : NativeElement {
 		#if js
 		gradientBox = new hide.comp.GradientEditor.GradientBox();
+		gradientBox.isEditingSettings = isEditingSettings;
 		gradientBox.onChange = (isTemp) -> {
 			value = gradientBox.value;
 			broadcastValueChange(isTemp);
@@ -21,29 +24,8 @@ class Gradient extends Widget<hrt.impl.Gradient.GradientData> {
 		#elseif hui
 		gradientBox = new hrt.ui.HuiGradientBox();
 		gradientBox.onValueChanged = (isTemp) -> {
-			//var oldData = haxe.Json.parse(haxe.Json.stringify(value));
 			value = gradientBox.value;
 			broadcastValueChange(isTemp);
-			//var newData = haxe.Json.parse(haxe.Json.stringify(value));
-
-			// custom undo redo for gradient
-
-			// parent?.change({
-			// 	callback: changeBehaviorInternal.bind(isTemp),
-			// 	isTemporaryEdit: isTemp, recordUndo: false
-			// });
-
-			// if (!isTemp) {
-			// 	root.editor.recordUndo((isUndo) -> {
-			// 		value = isUndo ? oldData : newData;
-			// 		gradientBox.value = value;
-
-			// 		parent?.change({
-			// 			callback: changeBehaviorInternal.bind(isTemp),
-			// 			isTemporaryEdit: false, recordUndo: false, widget: this,
-			// 		});
-			// 	});
-			// }
 		}
 		return gradientBox;
 		#end

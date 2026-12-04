@@ -61,7 +61,7 @@ class Slider<T:Float> extends Widget<T> {
 	var slider : Dynamic = null;
 	#end
 
-	var showRange: Bool = false;
+	public var showRange: Bool = false;
 	var subPixelSlide : Float = 0;
 	var startValueLinear : Float = 0;
 	var expScale : Null<Float> = null;
@@ -218,7 +218,7 @@ class Slider<T:Float> extends Widget<T> {
 
 		slider.addEventListener("input", (e: js.html.InputEvent) -> {
 			var newValue = Std.parseFloat(slider.value);
-			if (newValue != null) {
+			if (!Math.isNaN(newValue)) {
 				broadcastValueChange(true);
 			}
 		});
@@ -228,7 +228,11 @@ class Slider<T:Float> extends Widget<T> {
 			if (slider.value == displayValue())
 				return;
 			var newValue = Std.parseFloat(slider.value);
-			slideTo(cast newValue ?? value, false, false);
+			if (Math.isNaN(newValue)) {
+				syncValueUI();
+				return;
+			}
+			slideTo(cast newValue, false, false);
 		});
 
 		return container;

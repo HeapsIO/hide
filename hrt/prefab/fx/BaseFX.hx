@@ -1,5 +1,4 @@
 package hrt.prefab.fx;
-import hrt.prefab.Curve;
 import hrt.prefab.Prefab as PrefabElement;
 import hrt.prefab.fx.Value as Value;
 
@@ -11,7 +10,7 @@ typedef ShaderParam = {
 	value: Value
 };
 
-enum AdditionalProperies {
+enum AdditionalProperties {
 	None;
 	PointLight(color : Value, power : Value, size : Value, range : Value );
 	SpotLight(color : Value, power : Value, range : Value, angle : Value, fallOff : Value );
@@ -20,50 +19,51 @@ enum AdditionalProperies {
 
 typedef ShaderParams = Array<ShaderParam>;
 
-/*
-	Basic class used to animate custom properties with curves
-	in FX.
-*/
-class CustomAnimation extends Evaluator {
-	/** This animation will need to keep being updated if setTime was called once **/
-	public var finishSync : Bool = false;
+class ParamAnimation {
+	public var syncCulled : Bool = false;
 	public var startedPlaying : Bool = false;
+	public var evaluator : Evaluator;
+
+	public function new(?evaluator: Evaluator) {
+		this.evaluator = evaluator ?? new Evaluator();
+	}
+
+	inline function getFloat(v: Value, time: Float) return evaluator.getFloat(v, time);
+	inline function getVector(v: Value, time: Float, vec: h3d.Vector4) return evaluator.getVector(v, time, vec);
+	inline function getVector3(v: Value, time: Float, vec: h3d.Vector) return evaluator.getVector3(v, time, vec);
 
 	public function setTime(time: Float) {
-		throw "This method should overrided!";
+		throw "not implemented";
 	}
 }
 
-class RendererFXAnimation extends CustomAnimation {
-	public var params : Array<{field : hrt.prefab.Prefab.PrefabField, value : Value}>;
+class RendererFXAnimation extends ParamAnimation {
+	public var data : RendererFXAnimData;
 	public var rfx : hrt.prefab.rfx.RendererFX;
 
-	override public function setTime(time: Float) {
-		for(param in params) {
-			Reflect.setField(rfx, param.field.name, getFloat(param.value, time));
-		}
+	public function new(data, rfx, ?evaluator) {
+		super(evaluator);
+		this.data = data;
+		this.rfx = rfx;
+		syncCulled = true;  // a renderer FX shows on the whole screen even when FX is culled
 	}
-}
-
-class ScreenShaderGraphFXAnimation extends CustomAnimation {
-	public var params : Array<{name : String, type: hxsl.Ast.Type, value : Value}>;
-	public var rfx : hrt.prefab.rfx.ScreenShaderGraph;
 
 	static var vector4 = new h3d.Vector4();
 	override public function setTime(time: Float) {
-		for(param in params) {
+		var target : Dynamic = Std.isOfType(rfx, hrt.prefab.rfx.ScreenShaderGraph) ? rfx.props : rfx;
+		for(param in data.params) {
 			switch(param.type) {
 				case TFloat:
-					Reflect.setField(rfx.props, param.name, getFloat(param.value, time));
+					Reflect.setField(target, param.name, getFloat(param.value, time));
 				case TVec(4, VFloat):
 					getVector(param.value, time, vector4);
-					Reflect.setProperty(rfx.props, param.name, vector4.toColor());
+					Reflect.setProperty(target, param.name, vector4.toColor());
 				case TVec(n, VFloat):
 					getVector(param.value, time, vector4);
-					var arr = Reflect.getProperty(rfx.props, param.name);
+					var arr = Reflect.getProperty(target, param.name);
 					if (arr == null) {
 						arr = [];
-						Reflect.setField(rfx.props, param.name, arr);
+						Reflect.setField(target, param.name, arr);
 					}
 					if (!(arr is Array))
 						throw "unsupported";
@@ -82,37 +82,34 @@ class ScreenShaderGraphFXAnimation extends CustomAnimation {
 	}
 }
 
-class ShaderAnimation extends CustomAnimation {
-	public var params : ShaderParams;
+class ShaderAnimation extends ParamAnimation {
+	public var data : ShaderAnimData;
 	public var shader : hxsl.Shader;
-	var vector4 = new h3d.Vector4();
+	public function new(data, shader, ?evaluator) {
+		super(evaluator);
+		this.data = data;
+		this.shader = shader;
+		initVectors();
+	}
 
-	public function initVectors() {
-		for(param in params) {
-			switch(param.def.type) {
-			case TVec(4, VFloat): shader.setParamIndexValue(param.idx, new h3d.Vector4());
-			case TVec(_, VFloat): shader.setParamIndexValue(param.idx, new h3d.Vector());
-			default:
+	function initVectors() {
+		for(p in data.params) {
+			switch(p.def.type) {
+				case TVec(4, VFloat): shader.setParamIndexValue(p.idx, new h3d.Vector4());
+				case TVec(_, VFloat): shader.setParamIndexValue(p.idx, new h3d.Vector());
+				default:
 			}
 		}
 	}
 
 	override public function setTime(time: Float) {
-		for(param in params) {
+		for(param in data.params) {
 			switch(param.def.type) {
-			case TFloat:
-				shader.setParamIndexFloatValue(param.idx, getFloat(param.value, time));
-			case TInt:
-				shader.setParamIndexValue(param.idx, hxd.Math.round(getFloat(param.value, time)));
-			case TBool:
-				shader.setParamIndexValue(param.idx, getFloat(param.value, time) >= 0.5);
-			case TVec(4, VFloat):
-				var vector : h3d.Vector4 = shader.getParamValue(param.idx);
-				getVector(param.value, time, vector);
-			case TVec(_, VFloat):
-				getVector(param.value, time, vector4);
-				var vector : h3d.Vector = shader.getParamValue(param.idx);
-				vector.set(vector4.x, vector4.y, vector4.z);
+			case TFloat: shader.setParamIndexFloatValue(param.idx, getFloat(param.value, time));
+			case TInt: shader.setParamIndexValue(param.idx, hxd.Math.round(getFloat(param.value, time)));
+			case TBool: shader.setParamIndexValue(param.idx, getFloat(param.value, time) >= 0.5);
+			case TVec(4, VFloat): getVector(param.value, time, shader.getParamValue(param.idx));
+			case TVec(_, VFloat): getVector3(param.value, time, shader.getParamValue(param.idx));
 			default:
 			}
 		}
@@ -120,14 +117,12 @@ class ShaderAnimation extends CustomAnimation {
 }
 
 class ShaderDynAnimation extends ShaderAnimation {
-	var tmpVector4 = new h3d.Vector4();
-
 	override function initVectors() {
 	}
 
 	override function setTime(time: Float) {
 		var shader : hxsl.DynamicShader = cast shader;
-		for(param in params) {
+		for(param in data.params) {
 			var v = param.def;
 			switch(v.type) {
 				case TFloat:
@@ -154,28 +149,341 @@ class ShaderDynAnimation extends ShaderAnimation {
 						vector = new h3d.Vector();
 						shader.setParamValue(v, vector);
 					}
-					getVector(param.value, time, tmpVector4);
-					vector.set(tmpVector4.x, tmpVector4.y, tmpVector4.z);
+					getVector3(param.value, time, vector);
 				default:
 			}
 		}
 	}
 }
 
-typedef ObjectAnimation = {
-	?elt: hrt.prefab.Object3D,
-	?obj: h3d.scene.Object,
-	?elt2d: hrt.prefab.Object2D,
-	?obj2d: h2d.Object,
-	?position: Value,
-	?localPosition: Value,
-	?scale: Value,
-	?rotation: Value,
-	?localRotation: Value,
+// Supports overriding xyz components separately
+typedef VectorAnimation = { ?x: Value, ?y: Value, ?z: Value };
+
+typedef ObjectAnimData = {
+	elt: hrt.prefab.Object3D,
+	?position: VectorAnimation,
+	?scale: VectorAnimation,
+	?rotation: VectorAnimation,
 	?color: Value,
 	?visibility: Value,
-	?additionalProperies : AdditionalProperies
+	?additionalProperties : AdditionalProperties
 };
+
+typedef ObjectAnimation2D = {
+	elt2d: hrt.prefab.Object2D,
+	obj2d: h2d.Object,
+	?position: VectorAnimation,
+	?scale: VectorAnimation,
+	?rotation: VectorAnimation,
+	?color: Value,
+	?visibility: Value,
+};
+
+typedef ShaderAnimData = {
+	prefab: hrt.prefab.Shader,
+	params: ShaderParams,
+	perInstance: Array<String>,
+};
+
+typedef RendererFXParam = { name : String, type : hxsl.Ast.Type, value : Value };
+
+typedef RendererFXAnimData = {
+	prefab: hrt.prefab.rfx.RendererFX,
+	params: Array<RendererFXParam>,
+};
+
+typedef SubFXAnimData = {
+	prefab: SubFX,
+	params: Array<{ name: String, value: Value }>,
+};
+
+typedef SubFXAnimation = {
+	anim: hrt.prefab.fx.FX.FXAnimation,
+	data: SubFXAnimData,
+};
+
+
+class AnimData {
+	public var objects : Array<ObjectAnimData> = [];
+	public var shaders : Array<ShaderAnimData> = [];
+	public var rendererFXs : Array<RendererFXAnimData> = [];
+	public var subFXs : Array<SubFXAnimData>;
+
+	public function new(?root: PrefabElement) {
+		if(root == null)
+			return;
+		function rec(elt: PrefabElement) {
+			// Emitters resolve their own animations
+			if(Std.downcast(elt, hrt.prefab.fx.Emitter) == null) {
+				for(c in BaseFXTools.getAnimatedChildren(elt)) {
+					if(@:privateAccess c.shouldBeInstanciated())
+						rec(c);
+				}
+			}
+
+			var obj3d = elt.to(hrt.prefab.Object3D);
+			if(obj3d != null) {
+				var anim = objectAnim(obj3d, obj3d.local3d);
+				if(anim != null)
+					objects.push(anim);
+			}
+
+			var shader = elt.to(hrt.prefab.Shader);
+			if(shader != null) {
+				var s = shaderData(shader);
+				if(s.params != null)
+					shaders.push(s);
+			}
+
+			var e = rendererFXData(elt);
+			if(e != null)
+				rendererFXs.push(e);
+
+			var sub = Std.downcast(elt, SubFX);
+			if(sub != null) {
+				var s = subFXData(sub);
+				if(s != null) {
+					if(subFXs == null) subFXs = [];
+					subFXs.push(s);
+				}
+			}
+		}
+		rec(root);
+	}
+
+	public static function ofShaders(shaders: Array<hrt.prefab.Shader>, particle = false) : AnimData {
+		var d = new AnimData();
+		// the shaders without curves too: bindParams applies them to the batch
+		d.shaders = [for(s in shaders) shaderData(s, particle)];
+		return d;
+	}
+
+	public function bindObjects() : Array<h3d.scene.Object> {
+		return [for(a in objects) a.elt.local3d];
+	}
+
+	public function bindParams(?evaluator: Evaluator, ?batch: h3d.scene.MeshBatch) : Array<ParamAnimation> {
+		var anims = [];
+		for(s in shaders)
+			bindShader(s, anims, evaluator, batch);
+		for(e in rendererFXs)
+			bindRendererFX(e, anims, evaluator);
+		return anims;
+	}
+
+	public function bindSubFXs() : Array<SubFXAnimation> {
+		if(subFXs == null)
+			return null;
+		var ret = null;
+		for(s in subFXs) {
+			var anim = Std.downcast(s.prefab.refInstance?.findFirstLocal3d(), hrt.prefab.fx.FX.FXAnimation);
+			if(anim == null)
+				continue;
+			if(ret == null) ret = [];
+			ret.push({ anim: anim, data: s });
+		}
+		return ret;
+	}
+
+	public static var useAutoPerInstance = true;
+
+	static function subFXData(sub: SubFX) : SubFXAnimData {
+		// Optim: most sub FX have no curve
+		if(!Lambda.exists(sub.children, c -> c.enabled && Std.isOfType(c, Curve)))
+			return null;
+		var fx = Std.downcast(sub.refInstance, FX);
+		if(fx == null)
+			return null;
+		var params = null;
+		for(p in fx.parameters) {
+			var c = Curve.getCurve(sub, SubFX.paramCurveName(p.name));
+			if(c == null)
+				continue;
+			if(params == null) params = [];
+			params.push({ name: p.name, value: c.makeVal() });
+		}
+		return params == null ? null : { prefab: sub, params: params };
+	}
+
+	static function objectAnim(obj3d: hrt.prefab.Object3D, local3d: h3d.scene.Object) : ObjectAnimData {
+		var elt : PrefabElement = obj3d;
+		// Optim: most objects have no curve
+		if(!Lambda.exists(elt.children, c -> c.enabled && (Std.isOfType(c, Curve) || Std.isOfType(c, Gradient))))
+			return null;
+		var anyFound = false;
+
+		function makeVal(name, def) : Value {
+			var c = Curve.getCurve(elt, name);
+			if(c != null)
+				anyFound = true;
+
+			if (c == null)
+				return def;
+			return c.makeVal();
+		}
+
+		function makeColor(name: String) {
+			var v = BaseFXTools.getColorValue(elt, name);
+			if (v != null)
+				anyFound = true;
+			return v;
+		}
+
+		var ap : AdditionalProperties = null;
+
+		if( Std.isOfType(local3d, h3d.scene.pbr.PointLight)) {
+			ap = PointLight(makeColor("color"), makeVal("power", null), makeVal("size", null), makeVal("range", null) );
+		}
+		else if( Std.isOfType(local3d, h3d.scene.pbr.SpotLight)) {
+			ap = SpotLight(makeColor("color"), makeVal("power", null), makeVal("range", null), makeVal("angle", null), makeVal("fallOff", null) );
+		}
+		else if( Std.isOfType(local3d, h3d.scene.pbr.DirLight)) {
+			ap = DirLight(makeColor("color"), makeVal("power", null));
+		}
+
+		var anim : ObjectAnimData = {
+			elt: obj3d,
+			position: BaseFXTools.vectorAnimation(elt, "position"),
+			scale: BaseFXTools.vectorAnimation(elt, "scale"),
+			rotation: BaseFXTools.vectorAnimation(elt, "rotation"),
+			color: makeColor("color"),
+			visibility: makeVal("visibility", null),
+			additionalProperties: ap,
+		};
+		return anyFound || anim.position != null || anim.scale != null || anim.rotation != null ? anim : null;
+	}
+
+	static function shaderParams(basePrefab: hrt.prefab.Prefab, shaderDef: hxsl.SharedShader, particle = false) {
+		if(shaderDef == null)
+			return null;
+
+		var ret : ShaderParams = null;
+
+		var paramCount = 0;
+		for(v in shaderDef.data.vars) {
+			if(v.kind != Param)
+				continue;
+
+			paramCount++;
+
+			var size = particle ? EmitterParam.getParamSize(v) : 0;
+			var val = size > 0 ? particleValue(cast basePrefab, v.name, size) : shaderValue(basePrefab, v.name, v.type);
+			if(val == null)
+				continue;
+			if(ret == null) ret = [];
+			ret.push({
+				idx: paramCount - 1,
+				def: v,
+				value: val,
+			});
+		}
+
+		return ret;
+	}
+
+	static function shaderValue(basePrefab: hrt.prefab.Prefab, name: String, type: hxsl.Ast.Type) : Value {
+		var gradient = Gradient.getGradient(basePrefab, name);
+		if (gradient != null)
+			return gradient.makeVal();
+		var curves = Curve.getCurves(basePrefab, name);
+		if (curves == null || curves.length == 0)
+			return null;
+		switch (type) {
+			case TVec(_, VFloat):
+				return BaseFXTools.getVectorValue(curves);
+			default:
+				return Curve.getCurve(basePrefab, name)?.makeVal();
+		}
+	}
+
+	static function particleValue(shader: hrt.prefab.Shader, name: String, size: Int) : Value {
+		if(shader.particleParams == null)
+			return null;
+		var keys = [for(i in 0...size) EmitterParam.curveName(name, size, i)];
+		inline function isCurve(i: Int) return switch(shader.particleParams.get(keys[i])) { case Curve: true; default: false; };
+		if(![for(i in 0...size) isCurve(i)].contains(true))
+			return null;
+		var prop : Dynamic = Reflect.field(shader.props, name);
+		function comp(i: Int) {
+			var base = EmitterParam.baseComponent(prop, size, i);
+			return isCurve(i) ? EmitterParam.ParamBuilder.curve(shader, keys[i], base) : Evaluator.vVal(base);
+		}
+		return size == 1 ? comp(0) : VVector(comp(0), comp(1), size > 2 ? comp(2) : VZero);
+	}
+
+	static function rendererFXParams(rfxElt: hrt.prefab.rfx.RendererFX) {
+		var classRfx = Type.getClass(cast rfxElt);
+		var originalProps : Array<Dynamic> = @:privateAccess Prefab.getSerializablePropsForClass(classRfx);
+		var serializedProps : Array<Dynamic> = originalProps.copy();
+		var ret : Array<RendererFXParam> = null;
+		for (f in serializedProps) {
+			if (!(Reflect.field(rfxElt, f.name) is Float))
+				continue;
+
+			var curve = Curve.getCurve(rfxElt, f.name);
+			if(curve == null)
+				continue;
+			if(ret == null) ret = [];
+			ret.push({
+				name : f.name,
+				type : TFloat,
+				value : curve.makeVal()
+			});
+		}
+
+		return ret;
+	}
+
+	static function shaderData(shader: hrt.prefab.Shader, particle = false) : ShaderAnimData {
+		var params = shaderParams(shader, shader.getShaderDefinition(), particle);
+		return { prefab: shader, params: params, perInstance: params == null ? emptyParams : [for(p in params) p.def.name] };
+	}
+
+	static function rendererFXData(elt: PrefabElement) : RendererFXAnimData {
+		var rendererFX = elt.to(hrt.prefab.rfx.RendererFX);
+		if (rendererFX == null || !rendererFX.enabled)
+			return null;
+		var screenShaderGraph = elt.to(hrt.prefab.rfx.ScreenShaderGraph);
+		if (screenShaderGraph != null) {
+			var params = shaderParams(screenShaderGraph, screenShaderGraph.getShaderDefinition());
+			if (params == null)
+				return null;
+			return { prefab: rendererFX, params: [for (param in params) { name: param.def.name, type: param.def.type, value: param.value }] };
+		}
+		var params = rendererFXParams(rendererFX);
+		return params == null ? null : { prefab: rendererFX, params: params };
+	}
+
+	static var emptyParams : Array<String> = [];
+	static function bindShader(data: ShaderAnimData, anims: Array<ParamAnimation>, evaluator: Evaluator, batch: h3d.scene.MeshBatch) {
+		var shader = data.prefab.shader;
+		if (shader == null || Std.isOfType(shader, hrt.prefab.fx.gpuemitter.ComputeUtils))
+			return;
+		var params = data.params;
+
+		if(useAutoPerInstance && batch != null) @:privateAccess {
+			var perInstance = batch.instancedParams;
+			if ( perInstance == null ) {
+				perInstance = new hxsl.Cache.BatchInstanceParams([]);
+				batch.instancedParams = perInstance;
+			}
+			perInstance.forcedPerInstance.push({
+				shader: shader.shader.data.name,
+				params: data.perInstance
+			});
+		}
+
+		if(params != null)
+			anims.push(Std.isOfType(shader,hxsl.DynamicShader) ? new ShaderDynAnimation(data, shader, evaluator) : new ShaderAnimation(data, shader, evaluator));
+
+		if(batch != null)
+			@:privateAccess data.prefab.applyShader(batch, batch.material, shader);
+	}
+
+	static function bindRendererFX(data: RendererFXAnimData, anims: Array<ParamAnimation>, evaluator: Evaluator) {
+		anims.push(new RendererFXAnimation(data, @:privateAccess data.prefab.instance, evaluator));
+	}
+}
 
 interface BaseFX {
 
@@ -191,88 +499,45 @@ interface BaseFX {
 }
 
 class BaseFXTools {
-	public static var useAutoPerInstance = true;
+	public static function getVectorValue(curves: Array<Curve>, defVal: Float=0.0) : Value {
+		inline function find(s) {
+			return findSuffix(curves, s);
+		}
+		var x = find(":x");
+		var y = find(":y");
+		var z = find(":z");
 
-	public static function makeShaderParams(basePrefab: hrt.prefab.Prefab, shaderDef: hxsl.SharedShader) {
-		if(shaderDef == null)
-			return null;
-
-		var ret : ShaderParams = null;
-
-		var paramCount = 0;
-		for(v in shaderDef.data.vars) {
-			if(v.kind != Param)
-				continue;
-
-			paramCount++;
-
-			var prop = Reflect.field(basePrefab.props, v.name);
-			if (prop == null)
-				prop = Reflect.field(basePrefab, v.name);
-			if (prop == null)
-				prop = hrt.prefab.DynamicShader.getDefault(v.type);
-
-			var curves = Curve.getCurves(basePrefab, v.name);
-			if(curves == null || curves.length == 0)
-				continue;
-
-			switch(v.type) {
-				case TVec(_, VFloat) :
-					var isColor = v.name.toLowerCase().indexOf("color") >= 0;
-					var val = isColor ? Curve.getColorValue(curves) : Curve.getVectorValue(curves);
-					if(ret == null) ret = [];
-					ret.push({
-						idx: paramCount - 1,
-						def: v,
-						value: val,
-					});
-
-				default:
-					var base = 1.0;
-					if(Std.isOfType(prop, Float) || Std.isOfType(prop, Int))
-						base = cast prop;
-					var curve = Curve.getCurve(basePrefab, v.name);
-					var val = Value.VConst(base);
-					if(curve != null)
-						val = Value.VMult(curve.makeVal(), VConst(base));
-					if(ret == null) ret = [];
-					ret.push({
-						idx: paramCount - 1,
-						def: v,
-						value: val,
-					});
-			}
+		inline function curveOrVal(c: Curve, defVal: Float) : Value {
+			return c == null ? VConst(defVal) : c.makeVal();
 		}
 
-		return ret;
+		return VVector(
+			curveOrVal(x, defVal),
+			curveOrVal(y, defVal),
+			curveOrVal(z, defVal));
 	}
 
-	public static function makeRendererFXParams(rfxElt: hrt.prefab.rfx.RendererFX) {
-		var classRfx = Type.getClass(cast rfxElt);
-		var originalProps : Array<Dynamic> = @:privateAccess Prefab.getSerializablePropsForClass(classRfx);
-		var serializedProps : Array<Dynamic> = originalProps.copy();
-		var ret : Array<{field : hrt.prefab.Prefab.PrefabField, value : Value}> = null;
-		for (f in serializedProps) {
-			if (!(Reflect.field(rfxElt, f.name) is Float))
-				continue;
+	public static function getColorValue(elt: PrefabElement, name: String) : Value {
+		var gradient = Gradient.getGradient(elt, name);
+		if (gradient != null)
+			return gradient.makeVal();
+		return Curve.getCurve(elt, name + ":a")?.makeVal();
+	}
 
-			var curves = Curve.getCurves(rfxElt, f.name);
-			if(curves == null || curves.length == 0)
-				continue;
+	static inline function findSuffix(curves: Array<Curve>, suffix: String) {
+		return Lambda.find(curves, c -> StringTools.endsWith(c.name.toLowerCase(), suffix));
+	}
 
-			var base = 1.0;
-			var curve = Curve.getCurve(rfxElt, f.name);
-			var val = Value.VConst(base);
-			if(curve != null)
-				val = Value.VMult(curve.makeVal(), VConst(base));
-			if(ret == null) ret = [];
-			ret.push({
-				field : f,
-				value : val
-			});
+	public static function vectorAnimation(elt: PrefabElement, name: String) : VectorAnimation {
+		var curves = Curve.getCurves(elt, name);
+		if(curves == null || curves.length == 0)
+			return null;
+		if(curves.length == 1 && curves[0].name == name) {
+			var v = curves[0].makeVal();
+			return { x: v, y: v, z: v };
 		}
-
-		return ret;
+		inline function comp(suffix: String) return Lambda.find(curves, c -> StringTools.endsWith(c.name.toLowerCase(), suffix))?.makeVal();
+		return { x: comp(":x"), y: comp(":y"), z: comp(":z") };
 	}
 
 	/**
@@ -284,74 +549,6 @@ class BaseFXTools {
 		if (ref == null || ref.refInstance == null || Std.isOfType(ref, SubFX) || Std.isOfType(ref.refInstance, FX) || @:privateAccess !ref.shouldBeInstanciated())
 			return elt.children;
 		return elt.children.concat([ref.refInstance]);
-	}
-
-	static var emptyParams : Array<String> = [];
-	public static function getCustomAnimations(elt: PrefabElement, anims: Array<CustomAnimation>, ?batch: h3d.scene.MeshBatch) {
-		// Init all animations recursively except Emitter ones (called in Emitter)
-		if(Std.downcast(elt, hrt.prefab.fx.Emitter) == null) {
-			for(c in getAnimatedChildren(elt)) {
-				getCustomAnimations(c, anims, batch);
-			}
-		}
-
-		var shader = elt.to(hrt.prefab.Shader);
-		if (shader != null && shader.shader != null && !Std.isOfType(shader.shader, hrt.prefab.fx.gpuemitter.ComputeUtils) ) {
-			var params = makeShaderParams(shader, shader.getShaderDefinition());
-			var shader = shader.shader;
-
-			if(useAutoPerInstance && batch != null) @:privateAccess {
-				var perInstance = batch.instancedParams;
-				if ( perInstance == null ) {
-					perInstance = new hxsl.Cache.BatchInstanceParams([]);
-					batch.instancedParams = perInstance;
-				}
-				perInstance.forcedPerInstance.push({
-					shader: shader.shader.data.name,
-					params: params == null ? emptyParams : params.map(p -> p.def.name)
-				});
-			}
-
-			if(params != null) {
-				var anim = Std.isOfType(shader,hxsl.DynamicShader) ? new ShaderDynAnimation() : new ShaderAnimation();
-				anim.shader = shader;
-				anim.params = params;
-				anim.initVectors();
-				anims.push(anim);
-			}
-
-			if(batch != null) {
-				var shaderPrefab = Std.downcast(elt, hrt.prefab.Shader);
-				@:privateAccess shaderPrefab.applyShader(batch, batch.material, shader);
-			}
-		}
-
-		var rendererFX = elt.to(hrt.prefab.rfx.RendererFX);
-		if (rendererFX != null && rendererFX.enabled) {
-			var screenShaderGraph = elt.to(hrt.prefab.rfx.ScreenShaderGraph);
-			if (screenShaderGraph != null) {
-				var params = makeShaderParams(screenShaderGraph, screenShaderGraph.getShaderDefinition());
-				if (params != null) {
-					var anim = new ScreenShaderGraphFXAnimation();
-					anim.params = [for (param in params)
-						{ name: param.def.name, type:param.def.type, value: param.value}
-					];
-					anim.rfx = cast @:privateAccess screenShaderGraph.instance;
-					anims.push(anim);
-					anim.finishSync = true;
-				}
-			}
-			else {
-				var params = makeRendererFXParams(rendererFX);
-				if (params != null) {
-					var anim = new RendererFXAnimation();
-					anim.params = params;
-					anim.rfx = @:privateAccess rendererFX.instance;
-					anims.push(anim);
-					anim.finishSync = true;
-				}
-			}
-		}
 	}
 
 	public static function getFXRoot(elt : PrefabElement ) : PrefabElement {
@@ -366,7 +563,4 @@ class BaseFXTools {
 		return null;
 	}
 
-	#if editor
-	public function refreshObjectAnims() { }
-	#end
 }

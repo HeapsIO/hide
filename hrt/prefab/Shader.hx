@@ -2,6 +2,7 @@ package hrt.prefab;
 
 import hrt.impl.Gradient;
 import hrt.impl.TextureType;
+import hrt.prefab.fx.EmitterParam;
 
 #if editor
 import hide.prefab.HideProps;
@@ -19,9 +20,30 @@ class Shader extends Prefab {
 
 	public var shader : hxsl.Shader;
 
+	// When under an emitter, shader params can use modes
+	public var particleParams : Map<String, ParamMode>;
+
 	function new(parent, sh: ContextShared) {
 		super(parent, sh);
 		props = {};
+	}
+
+	override function load(data: Dynamic) {
+		super.load(data);
+		particleParams = EmitterParam.loadShaderModes(data.particleParams);
+	}
+
+	override function save() : Dynamic {
+		var data = super.save();
+		var pp = EmitterParam.saveShaderModes(particleParams);
+		if (pp != null)
+			data.particleParams = pp;
+		return data;
+	}
+
+	override function copy(data: Prefab) {
+		super.copy(data);
+		particleParams = (cast data : Shader).particleParams?.copy();
 	}
 
 	public function makeShader() : hxsl.Shader {
@@ -56,7 +78,7 @@ class Shader extends Prefab {
 			return;
 		var rootFx = Std.downcast(getRoot(), hrt.prefab.fx.FX);
 		var fxAnim = Std.downcast(rootFx?.local3d, hrt.prefab.fx.FX.FXAnimation);
-		fxAnim?.updateCustomAnims(rootFx);
+		fxAnim?.rebuildAnims(rootFx);
 		#end
 	}
 
@@ -214,6 +236,7 @@ class Shader extends Prefab {
 		}
 	}
 
+	// the object of p is walked unless it is under `walked`, the object walked for one of its parents
 	function walkRec(p: Prefab, walked: h3d.scene.Object, callb, filterObj: h3d.scene.Object -> Bool, onlyTarget) {
 		var o = p.to(Object3D)?.local3d;
 		if( o != null && !isUnder(o, walked) && (filterObj == null || filterObj(o)) ) {
@@ -275,6 +298,7 @@ class Shader extends Prefab {
 		}
 
 		// can't use apply3d(), macros?
+		// the field (makeShaderInstance sets it), not the local: a closure on `this` only
 		if( shared.current3d != null )
 			iterMaterials((obj, mat) -> applyShader(obj, mat, this.shader), null, true);
 	}
@@ -335,7 +359,8 @@ class Shader extends Prefab {
 		ctx.build(
 			<category("Shader") id="shaderCat"/>
 		);
-		shaderCat.buildPropsList(props, this.props);
+		if (!hrt.prefab.fx.EmitterHelper.editParticleShader(ctx, this, props, shaderCat))
+			shaderCat.buildPropsList(props, this.props);
 	}
 
 	function getEditProps(shaderDef: hxsl.SharedShader) : Array<hrt.prefab.Props.PropDef> {
@@ -445,7 +470,7 @@ class Shader extends Prefab {
 			// Notify change to FX in case param is used by curves
 			var fx = findParent(hrt.prefab.fx.FX);
 			if(fx != null) {
-				@:privateAccess Std.downcast(fx.local3d, hrt.prefab.fx.FX.FXAnimation)?.updateCustomAnims(fx);
+				@:privateAccess Std.downcast(fx.local3d, hrt.prefab.fx.FX.FXAnimation)?.rebuildAnims(fx);
 				//shared.editor.queueRebuild(fx);
 			}
 		});
