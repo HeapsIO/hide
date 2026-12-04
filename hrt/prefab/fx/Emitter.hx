@@ -1325,14 +1325,15 @@ class EmitterObject extends h3d.scene.Object {
 		if( full )
 			updateMeshBatch();
 
-		// after the mesh batch: their ticks reuse partAbsPos
-		if( partSubEmitters != null )
+		// tick sub-emitters after the mesh batch (they rewrite partAbsPos)
+		if( partSubEmitters != null ) {
 			for( i in 0...numInstances ) {
 				var subs = partSubEmitters[i];
 				if( subs != null )
 					for( sub in subs )
 						sub.tick(dt, true);
 			}
+		}
 
 		curTime += dt;
 		if( curTime > 0 )
@@ -1659,7 +1660,7 @@ class EmitterObject extends h3d.scene.Object {
 		if (!seek) {
 			if (dt == 0) {
 				#if editor
-				return partialUpdate();  // in editor, keep updating graphics so they pick up inspector changes
+				return partialUpdate();  // in editor, keep updating graphics during pause so they pick up inspector changes
 				#else
 				return;
 				#end
@@ -2306,7 +2307,8 @@ class SVector4 {
 		return new h3d.Vector4(x, y, z, w);
 	}
 
-	// same as `v.transform3x3(m)` with `m` the matrix of this quaternion (h3d.Quat.toMatrix)
+	// When `this` represents a quaternion, rotate v directly
+	// same result as `v.transform3x3(quat.toMatrix())`
 	inline function rotate(v: h3d.Vector4) {
 		// v + 2w (q x v) + 2 q x (q x v)
 		var tx = 2 * (y * v.z - z * v.y);

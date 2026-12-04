@@ -241,13 +241,11 @@ class Emitter2DEvaluator extends Evaluator {}
 class Emitter2DObject extends h2d.Object {
 	public var particles : Array<Particle2DInstance> = [];
 	public var batch : h2d.SpriteBatch;
-	// built by the prefab, with a Value per param and animated property (EmitterMacros)
 	public var evaluator : Emitter2DEvaluator;
 	var rand : hxd.Rand;
 
 	var prevTime : Float;
 	var curTime = 0.;
-	// the values of the over time settings at the current tick, shared by the particles
 	var curScaleMultiplier = 1.;
 	var curOrbitSpeedMultiplier = 1.;
 	var countToEmit = 0.;

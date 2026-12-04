@@ -77,13 +77,13 @@ class EmitterHelper {
 		return (hxd.Rand.inlineHash(i, seed + stream) & 0xFFFFFF) / 0x1000000;
 	}
 
-	// the emission rate at `time`: its random goes to a new value every `changeTime`
+	// emission rate at `time`: random goes to a new value every `changeTime`
 	public static function getRate( ev : Evaluator, rate : Value, time : Float, changeTime : Float, seed : Int ) : Float {
 		var step = time / Math.max(changeTime, 0.01), i = Math.floor(step);
 		return ev.getAtRandom(rate, time, hxd.Math.lerp(stepRandom(i, seed, Rate), stepRandom(i + 1, seed, Rate), step - i));
 	}
 
-	// the particles of the burst number `burst`, a range drawn for each burst (both bounds included)
+	// particles of the burst number `burst`, range drawn for each burst (both bounds included)
 	public static function getBurstCount( ev : Evaluator, count : Value, time : Float, burst : Int, seed : Int ) : Int {
 		var u = stepRandom(burst, seed, BurstParticles);
 		return switch( count ) {
@@ -92,7 +92,7 @@ class EmitterHelper {
 		}
 	}
 
-	// the number of bursts, a range drawn once per emitter (both bounds included). A fractional count is rounded up, as the old Float burstCount
+	// number of bursts, range drawn once per emitter (both bounds included)
 	public static function getBurstTotal( ev : Evaluator, count : Value, seed : Int ) : Int {
 		var u = stepRandom(0, seed, BurstCount);
 		return switch( count ) {
@@ -101,8 +101,7 @@ class EmitterHelper {
 		}
 	}
 
-	// the time between the burst number `burst` and the next one, a range drawn for each burst.
-	// A constant <= 0 stops the bursts (as before), a random one is at least 1ms
+	// time between the burst number `burst` and the next one, range drawn for each burst.
 	public static function getBurstInterval( ev : Evaluator, interval : Value, time : Float, burst : Int, seed : Int ) : Float {
 		return switch( interval ) {
 		case VZero: 0;
@@ -172,7 +171,6 @@ class EmitterHelper {
 		return parts[a].distToCam >= parts[b].distToCam;
 	}
 
-	// Merge of two sorted, non empty lists, `a` first when equal. Stops when one is done: the `prev` of the rest are kept.
 	static function merge( parts : PartArray, a : Int, b : Int ) : Int {
 		var head = NONE, tail = NONE;
 		while( true ) {
@@ -724,7 +722,6 @@ class EmitterHelper {
 
 #if domkit
 
-// a gradient over the particle life, a child of its shader: its reset and paste make their own undo
 private class ParticleGradient extends hide.kit.Gradient {
 	public var onReset : Void -> Void;
 
