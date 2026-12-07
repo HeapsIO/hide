@@ -5952,6 +5952,7 @@ class SceneEditor {
 		hrt.shader.TextureMult,
 		hrt.shader.EmissiveMult,
 		hrt.shader.GradientFlat,
+		hrt.shader.Dithering,
 	];
 
 	function getNewShaderMenu(parentElt: PrefabElement, ?onMake: PrefabElement->Void) : hrt.ui.HuiMenu.MenuItem {
