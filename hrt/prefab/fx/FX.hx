@@ -22,18 +22,6 @@ enum FXPlayState {
 class FXAnimation extends h3d.scene.Object {
 	public static var defaultCullingDistance = 0.0;
 
-	/** The closest FX animation above `obj`, or null **/
-	public static function getParent(obj: h3d.scene.Object) : FXAnimation {
-		var p = obj.parent;
-		while(p != null) {
-			var anim = Std.downcast(p, FXAnimation);
-			if(anim != null)
-				return anim;
-			p = p.parent;
-		}
-		return null;
-	}
-
 	public static var debugFX(default, null) = false;
 	static var debugRFX : DesaturateRFX;
 
@@ -101,7 +89,6 @@ class FXAnimation extends h3d.scene.Object {
 	public var shaderTargets : Array<hrt.prefab.fx.ShaderTarget.ShaderTargetObj>;
 
 	public var subFXs : Array<FXAnimation> = [];
-	/** The animated parameters of the sub FX, null when none **/
 	var subFXParams : Array<BaseFX.SubFXAnimation>;
 
 	public dynamic function onPlayStateChange(newPlayState: FXPlayState) : Void {
@@ -827,6 +814,17 @@ class FXAnimation extends h3d.scene.Object {
 
 		super.onRemove();
 	}
+
+	public static function getParent(obj: h3d.scene.Object) : FXAnimation {
+		var p = obj.parent;
+		while(p != null) {
+			var anim = Std.downcast(p, FXAnimation);
+			if(anim != null)
+				return anim;
+			p = p.parent;
+		}
+		return null;
+	}
 }
 
 enum abstract ParameterType(String) {
@@ -852,14 +850,6 @@ class FX extends Object3D implements BaseFX {
 	@:s public var parameters : Array<Parameter> = [];
 
 	@:persist var animData : AnimData;
-
-	function getAnimData(root: PrefabElement) : AnimData {
-		#if !(editor || editor_hl)
-		if(animData != null)
-			return animData;
-		#end
-		return animData = new AnimData(root);
-	}
 
 	#if editor
 	static var identRegex = ~/^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -990,6 +980,14 @@ class FX extends Object3D implements BaseFX {
 
 	function createInstance(parent: h3d.scene.Object) : FXAnimation {
 		return new FXAnimation(parent);
+	}
+
+	function getAnimData(root: PrefabElement) : AnimData {
+		#if !(editor || editor_hl)
+		if(animData != null)
+			return animData;
+		#end
+		return animData = new AnimData(root);
 	}
 
 	#if (editor || editor_hl)

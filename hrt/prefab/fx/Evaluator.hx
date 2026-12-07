@@ -68,15 +68,9 @@ class ParamValues {
 
 class Evaluator {
 	public var parameters = new ParamValues();
+	public var randomSlots = 0;
 
-	var tmpColor = new h3d.Vector4();
-
-	/*
-		The randoms of the particles: a particle has a seed (its index), its random `rid` is in one table shared by all
-		emitters, at seed + rid * RAND_STEP. A fast lookup and nothing per emitter; the quality doesn't matter, it's visual.
-	*/
 	public static inline var RAND_SIZE = 4096;
-	// odd: the randoms of a particle are far apart in the table
 	public static inline var RAND_STEP = 0x9E3779B1;
 	public static var RAND : haxe.ds.Vector<Float> = makeRand();
 
@@ -84,16 +78,13 @@ class Evaluator {
 		var r = new hxd.Rand(0x5EED);
 		var v = new haxe.ds.Vector<Float>(RAND_SIZE);
 		for(i in 0...RAND_SIZE)
-			v[i] = (r.srand() + 1) * 0.5;
+			v[i] = (r.srand() + 1) * 0.5;  // VRandom needs rnd in [0-1]
 		return v;
 	}
 
-	/** The seed of a new particle, from the random stream of its emitter **/
 	public static inline function particleSeed(rand: hxd.Rand) {
 		return rand.random(RAND_SIZE);
 	}
-
-	public var randomSlots = 0;
 
 	public function new() {
 	}
@@ -180,7 +171,6 @@ class Evaluator {
 		return vec;
 	}
 
-	// inlined, `vec` stays on the stack
 	public inline function getFastVec(pidx: Int, v: Value, time: Float, vec: h3d.Vector4) {
 		switch(v) {
 			case VVector(x, y, z):
@@ -199,6 +189,7 @@ class Evaluator {
 			case VVector(x, y, z):
 				vec.set(getFast(pidx, x, time), getFast(pidx, y, time), getFast(pidx, z, time));
 			case VGradient(g):
+				static var tmpColor = new h3d.Vector4();
 				g.eval(time, tmpColor);
 				vec.set(tmpColor.r, tmpColor.g, tmpColor.b);
 			case VZero:

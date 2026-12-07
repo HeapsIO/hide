@@ -8,7 +8,8 @@ class SubFX extends Reference implements hrt.prefab.fx.Event.IEvent{
 	@:s public var loop(default, set) : Bool;
 	@:s public var speed(default, set) : Float = 1.0;
 	@:s public var duration : Float;
-	/** Values of parameters of the referenced FX, by name. A curve `paramCurveName(name)` animates one instead, in the time of the parent FX **/
+
+	/** Overrides of the parameters of the referenced FX, by name **/
 	@:s public var params : Dynamic;
 
 	var instance : hrt.prefab.fx.FX.FXAnimation;

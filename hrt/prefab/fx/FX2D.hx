@@ -205,7 +205,6 @@ class FX2D extends Object2D implements BaseFX {
 	@:s var loop : Bool = false;
 	@:s var startLoop : Float = 0.0;
 
-	/** The version of the loaded data (0 when missing in the data), `FX.VERSION` for an FX created in code **/
 	@:s public var version : Int = 0;
 
 	public function new(parent:Prefab, contextShared: ContextShared) {
