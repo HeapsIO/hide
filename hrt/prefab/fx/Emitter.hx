@@ -80,6 +80,8 @@ enum ParticleColorMode {
 }
 
 typedef PartArray = #if (hl_ver >= version("1.14.0")) hl.CArray<ParticleInstance> #else Array<ParticleInstance> #end;
+// a struct is boxed at each write in an Array (or a haxe.ds.Vector), not in a NativeArray
+typedef TrailRefs = #if hl hl.NativeArray<hrt.prefab.l3d.Trails.TrailHead> #else Array<hrt.prefab.l3d.Trails.TrailHead> #end;
 typedef MatArray = #if (hl_ver >= version("1.14.0")) hl.CArray<SMatrix3x4> #else Array<SMatrix3x4> #end;
 typedef Single = #if (hl_ver >= version("1.13.0")) hl.F32 #else Float #end;
 
@@ -486,7 +488,7 @@ class EmitterObject extends h3d.scene.Object {
 	static var partAbsPosSize = 0;
 
 	// rare per-particle refs, outside of ParticleInstance to avoid GC scans
-	var partTrails : Array<hrt.prefab.l3d.Trails.TrailHead>;
+	var partTrails : TrailRefs;  // as long as `particles`, null until the first trail
 	var partSubEmitters : Array<Array<EmitterObject>>;  // Follow sub-emitters
 	
 	public var batch : h3d.scene.MeshBatch;
@@ -896,6 +898,7 @@ class EmitterObject extends h3d.scene.Object {
 			partPool.set(partSize, free = []);
 		free.push(particles);
 		particles = null;
+		partTrails = null;  // its slots are cleared
 	}
 
 	function allocInstance() {
@@ -911,7 +914,7 @@ class EmitterObject extends h3d.scene.Object {
 			particles[listHead].prev = slot;
 		listHead = slot;
 		if (trails != null) {
-			if(partTrails == null) partTrails = [];
+			if(partTrails == null) partTrails = #if hl new hl.NativeArray(partSize) #else [] #end;
 			partTrails[slot] = trails.allocTrail();
 		}
 		checkList();
