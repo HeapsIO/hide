@@ -200,7 +200,7 @@ class Migrate {
 			return;
 		if( !warned ) {
 			warned = true;
-			log('[hide] FX data of an older version is upgraded to version ${FX.VERSION} when it is read ($path). Migrate the project once with the migration tool (hide/migrate.hxml).');
+			// log('[hide] FX data of an older version is upgraded to version ${FX.VERSION} when it is read ($path). Migrate the project once with the migration tool (hide/migrate.hxml).');
 		}
 		for( w in r.report.warnings )
 			log('[hide] warning: $w');
