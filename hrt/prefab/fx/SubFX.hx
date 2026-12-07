@@ -15,7 +15,7 @@ class SubFX extends Reference implements hrt.prefab.fx.Event.IEvent{
 	var instance : hrt.prefab.fx.FX.FXAnimation;
 
 	public static inline function paramCurveName(name: String) {
-		// not a channel of the object (position, color...), which are read by prefix before the ':'
+		// prefixed to avoid clashes with the curves of the object (position, color...)
 		return "param:" + name;
 	}
 
@@ -99,8 +99,8 @@ class SubFX extends Reference implements hrt.prefab.fx.Event.IEvent{
 		}
 
 		#if editor
-		// an override removed (undo) goes back to the default
 		if (instance != null) {
+			// reset to default first so removing params or undo resets correctly
 			instance.setParameters(Std.downcast(refInstance, FX)?.parameters);
 			applyParams();
 		}
