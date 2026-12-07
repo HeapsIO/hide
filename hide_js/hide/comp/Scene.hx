@@ -187,12 +187,17 @@ class Scene extends hide.comp.Component implements h3d.IDrawable {
 		@:privateAccess engine.resCache.set(Scene, this);
 		engine.backgroundColor = 0xFF111111;
 		canvas.id = null;
+		var ready = false;
 		engine.onResized = function() {
 			if( s2d == null ) return;
 			setCurrent();
 			visible = engine.width > 32 && engine.height > 32; // 32x32 when hidden !
 			s2d.scaleMode = Resize; // setter call
 			onResize();
+
+			// the ResizeObserver runs after the frame render : render again at the new size before the paint
+			if( ready )
+				sync();
 		};
 		engine.onReady = function() {
 			if( engine.driver == null ) return;
@@ -223,6 +228,7 @@ class Scene extends hide.comp.Component implements h3d.IDrawable {
 			onResize();
 			sync();
 			ide.registerUpdate(sync);
+			ready = true;
 		};
 		engine.init();
 	}
