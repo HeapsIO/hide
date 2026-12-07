@@ -308,15 +308,15 @@ class Prefab extends hide.view.FileView {
 
 				<hide-split-container class="scene-partition" style="flex: 1; min-height: 0;">
 					<div class="heaps-scene"></div>
-					<hide-split-container class="tree-column" direction="vertical" anchor="next" size="${ide.globalState.get("sceneEditor.treeWidth", 300)}">
-						<div class="flex vertical">
+					<hide-split-container class="tree-column" direction="vertical" anchor="next" size="${ide.globalState.get("sceneEditor.treeWidth", 300)}" style="--min-panel-size: 200px">
+						<div class="flex vertical" style="--min-panel-size: 100px">
 							<div class="prefab-col-title">
 								Scene tree
 							</div>
 							<div class="hide-scenetree"></div>
 						</div>
 
-						<div class="render-props-edition flex vertical" anchor="next" size="${ide.globalState.get("sceneEditor.renderPropsHeight", 300)}">
+						<div class="render-props-edition flex vertical" anchor="next" size="${ide.globalState.get("sceneEditor.renderPropsHeight", 300)}" style="--min-panel-size: 100px">
 							<div class="prefab-col-title">
 								Render props
 							</div>
@@ -331,7 +331,7 @@ class Prefab extends hide.view.FileView {
 						size="${ide.globalState.get("sceneEditor.propsWidth", 320)}"
 						style="--min-panel-size: 320px"
 					>
-						<div class="props-column">
+						<div class="props-column" style="--min-panel-size: 200px">
 								<div class="prefab-col-title">
 									Inspector
 								</div>
