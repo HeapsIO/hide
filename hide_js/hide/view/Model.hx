@@ -686,7 +686,9 @@ class Model extends FileView {
 		if (canMultiEdit(h3d.mat.Material))
 			onSelectMaterials(cast elts);
 
-		if (canMultiEdit(h3d.scene.Skin.Joint))
+		var isJointSelection = canMultiEdit(h3d.scene.Skin.Joint);
+		sceneEditor.setHighlightedJoints(isJointSelection ? cast elts : []);
+		if (isJointSelection)
 			onSelectJoints(cast elts);
 	}
 
@@ -1561,10 +1563,6 @@ class Model extends FileView {
 	}
 
 	function onSelectJoints(joints : Array<h3d.scene.Skin.Joint>) {
-		// Graphic debug for selected joints
-		if ( @:privateAccess sceneEditor.jointsGraphics != null )
-			sceneEditor.setJointsDebugVisibility(true, [for (j in joints) j.name]);
-
 		if (joints.length == 0)
 			return;
 
