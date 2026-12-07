@@ -262,6 +262,13 @@ class AnimData {
 		return [for(a in objects) a.elt.local3d];
 	}
 
+	/** For the shaders of a mesh batch (particles): makes their instances, then binds their params **/
+	public function bindShaders(evaluator: Evaluator, batch: h3d.scene.MeshBatch) : Array<ParamAnimation> {
+		for(s in shaders)
+			@:privateAccess s.prefab.makeShaderInstance();
+		return bindParams(evaluator, batch);
+	}
+
 	public function bindParams(?evaluator: Evaluator, ?batch: h3d.scene.MeshBatch) : Array<ParamAnimation> {
 		var anims = [];
 		for(s in shaders)

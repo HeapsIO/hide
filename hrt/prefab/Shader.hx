@@ -236,7 +236,6 @@ class Shader extends Prefab {
 		}
 	}
 
-	// the object of p is walked unless it is under `walked`, the object walked for one of its parents
 	function walkRec(p: Prefab, walked: h3d.scene.Object, callb, filterObj: h3d.scene.Object -> Bool, onlyTarget) {
 		var o = p.to(Object3D)?.local3d;
 		if( o != null && !isUnder(o, walked) && (filterObj == null || filterObj(o)) ) {
@@ -298,7 +297,6 @@ class Shader extends Prefab {
 		}
 
 		// can't use apply3d(), macros?
-		// the field (makeShaderInstance sets it), not the local: a closure on `this` only
 		if( shared.current3d != null )
 			iterMaterials((obj, mat) -> applyShader(obj, mat, this.shader), null, true);
 	}

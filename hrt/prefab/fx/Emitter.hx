@@ -585,16 +585,6 @@ class EmitterObject extends h3d.scene.Object {
 		return emitter;
 	}
 
-	function getParentFX() : hrt.prefab.fx.FX.FXAnimation {
-		var p = parent;
-		while (p != null) {
-			var anim = Std.downcast(p, hrt.prefab.fx.FX.FXAnimation);
-			if( anim != null ) return anim;
-			p = p.parent;
-		}
-		return null;
-	}
-
 	override function onAdd() {
 		super.onAdd();
 		scene = getScene();
@@ -607,7 +597,7 @@ class EmitterObject extends h3d.scene.Object {
 
 	function init(prefab: Emitter) {
 		this.prefab = prefab;
-		var anim = getParentFX();
+		var anim = hrt.prefab.fx.FX.FXAnimation.getParent(this);
 		if(anim != null)
 			evaluator.parameters = @:privateAccess anim.evaluator.parameters;
 
@@ -702,9 +692,7 @@ class EmitterObject extends h3d.scene.Object {
 			var reuseAnims = #if (editor || editor_hl) false #else anims != null #end; // in the editor, the shaders may have been edited
 			if( !reuseAnims )
 				@:privateAccess prefab.animData = anims = hrt.prefab.fx.BaseFX.AnimData.ofShaders(findRec(prefab, hrt.prefab.Shader), true);
-			for( s in anims.shaders )
-				@:privateAccess s.prefab.makeShaderInstance();
-			paramAnims = anims.bindParams(evaluator, batch);
+			paramAnims = anims.bindShaders(evaluator, batch);
 
 			// Animated textures animations
 			var frameCount = prefab.frameCount == 0 ? prefab.frameDivisionX * prefab.frameDivisionY : prefab.frameCount;
@@ -841,7 +829,7 @@ class EmitterObject extends h3d.scene.Object {
 			obj = obj.parent;
 		}
 		trace('curTime: $curTime, numInstances: $numInstances, emitCount: $emitCount');
-		var fx = getParentFX();
+		var fx = hrt.prefab.fx.FX.FXAnimation.getParent(this);
 		if(fx != null)
 			trace("parent fx: " + fx.prefab.name);
 		throw (kind != null ? kind : "emitter error") + ' ($path)';
@@ -1959,7 +1947,7 @@ class Emitter extends Object3D implements hrt.prefab.fx.EmitterParam.IEmitter {
 
 		emitterObj.init(this);
 
-		var fx = emitterObj.getParentFX();
+		var fx = hrt.prefab.fx.FX.FXAnimation.getParent(emitterObj);
 		if (fx != null)
 			emitterObj.setRandSeed(@:privateAccess fx.randSeed);
 

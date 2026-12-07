@@ -158,25 +158,16 @@ class SwarmObject extends h3d.scene.Object {
 				}
 				@:privateAccess prefab.animData = anims = hrt.prefab.fx.BaseFX.AnimData.ofShaders(shaders);
 			}
-			for( s in anims.shaders )
-				@:privateAccess s.prefab.makeShaderInstance();
-			var fx = parent;
-			while( fx != null && !(fx is hrt.prefab.fx.FX.FXAnimation) )
-				fx = fx.parent;
-			paramAnims = anims.bindParams(fx == null ? null : @:privateAccess (cast fx : hrt.prefab.fx.FX.FXAnimation).evaluator, batch);
+			var fx = hrt.prefab.fx.FX.FXAnimation.getParent(this);
+			paramAnims = anims.bindShaders(@:privateAccess fx?.evaluator, batch);
 
 			// Pre-heat the swarm system
 			stepTime = 2.0 * stepSize + hxd.Math.EPSILON;
 			//updateMeshBatch();
 		}
 
-		if (prefab.relativeToRoot) {
-			var cur = parent;
-			while(cur != null && Std.downcast(cur, hrt.prefab.fx.FX.FXAnimation) == null) {
-				cur = cur.parent;
-			}
-			relativeTo = cur;
-		}
+		if (prefab.relativeToRoot)
+			relativeTo = hrt.prefab.fx.FX.FXAnimation.getParent(this);
 	}
 
 	static var tmpVector = new h3d.Vector();

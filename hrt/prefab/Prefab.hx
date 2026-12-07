@@ -372,7 +372,6 @@ class Prefab {
 		Find the first h3d.scene.Object in this hierarchy, in either this or its parents
 	**/
 	public function findFirstLocal3d(followRefs: Bool = false) : h3d.scene.Object {
-		// like findParent but alloc free (called often)
 		var current = this;
 		while(current != null) {
 			var o3d = Std.downcast(current, Object3D);

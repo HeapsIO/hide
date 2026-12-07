@@ -22,6 +22,18 @@ enum FXPlayState {
 class FXAnimation extends h3d.scene.Object {
 	public static var defaultCullingDistance = 0.0;
 
+	/** The closest FX animation above `obj`, or null **/
+	public static function getParent(obj: h3d.scene.Object) : FXAnimation {
+		var p = obj.parent;
+		while(p != null) {
+			var anim = Std.downcast(p, FXAnimation);
+			if(anim != null)
+				return anim;
+			p = p.parent;
+		}
+		return null;
+	}
+
 	public static var debugFX(default, null) = false;
 	static var debugRFX : DesaturateRFX;
 

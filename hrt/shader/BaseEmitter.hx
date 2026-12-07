@@ -15,7 +15,6 @@ class BaseEmitter extends hxsl.Shader {
 		@param var meshTransform : Mat4;
 		@param var meshTransformInverse : Mat4;
 
-		// Particle colors, all disabled by default
 		@const var randomMode : hrt.prefab.fx.Emitter.ParticleColorMode;
 		@param var randomColor1 : Vec4;
 		@param var randomColor2 : Vec4;

@@ -82,14 +82,7 @@ class GPUEmitterObject extends h3d.scene.MeshBatch {
 
 	public function new(data, primitive, materials, ?parent) {
 		super(primitive, null, parent);
-		fxAnim = null;
-		var p = parent;
-		while ( p != null ) {
-			fxAnim = Std.downcast(p, hrt.prefab.fx.FX.FXAnimation);
-			if ( fxAnim != null )
-				break;
-			p = p.parent;
-		}
+		fxAnim = hrt.prefab.fx.FX.FXAnimation.getParent(this);
 
 
 		this.data = data;
