@@ -225,11 +225,11 @@ class ContextMenu {
     }
 
     function onGlobalKeyDown(e:js.html.KeyboardEvent) {
-        if (!handleMovementKeys(e)) {
-            if (searchBar != null) {
-                searchBar.style.display = "block";
-                searchInput.focus();
-            }
+        if (handleMovementKeys(e)) {
+            e.stopPropagation();
+        } else if (searchBar != null) {
+            searchBar.style.display = "block";
+            searchInput.focus();
         }
     }
 
