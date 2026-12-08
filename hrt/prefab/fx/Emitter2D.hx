@@ -575,6 +575,18 @@ class Emitter2D extends Object2D {
 		return data;
 	}
 
+	override function getFilePaths(set: hrt.prefab.FilePath -> Void) {
+		super.getFilePaths(set);
+		for(param in PARAMS) {
+			switch(param.t) {
+				case PTexture, PTexturePath, PFile(_):
+					var path : String = Reflect.field(props, param.name);
+					if( path != null && path != "" ) set(path);
+				default:
+			}
+		}
+	}
+
 	override function load( obj : Dynamic ) {
 		super.load(obj);
 		for(param in emitterParams) {

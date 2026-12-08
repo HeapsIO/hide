@@ -379,7 +379,7 @@ class LightProbe extends Object3D {
 	@:s public var shape : Shape = Cube;
 
 	// Texture Mode
-	@:s public var texturePath : String = null;
+	@:s public var texturePath : hrt.prefab.FilePath = null;
 	@:s public var hdrMax : Float = 10.0;
 	@:s public var rotation : Float = 0.0;
 

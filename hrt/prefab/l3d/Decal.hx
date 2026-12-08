@@ -10,9 +10,9 @@ enum abstract DecalMode(String) {
 @:prefabIcon(HuiRes.ui.icons.prefab.decal)
 class Decal extends Object3D {
 
-	@:s var albedoMap : String;
-	@:s var normalMap : String;
-	@:s var pbrMap : String;
+	@:s var albedoMap : hrt.prefab.FilePath;
+	@:s var normalMap : hrt.prefab.FilePath;
+	@:s var pbrMap : hrt.prefab.FilePath;
 	@:s var albedoStrength : Float = 1.0;
 	@:s var normalStrength: Float = 1.0;
 	@:s var surfaceNormal : Bool = true;

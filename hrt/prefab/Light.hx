@@ -69,7 +69,7 @@ class Light extends Object3D {
 	// Spot
 	@:s public var angle : Float = 90;
 	@:s public var fallOff : Float = 80;
-	@:s public var cookiePath : String = null;
+	@:s public var cookiePath : FilePath = null;
 	public var cookieTex : h3d.mat.Texture = null;
 
 	// Dir

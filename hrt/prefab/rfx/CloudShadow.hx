@@ -48,7 +48,7 @@ class CloudShadow extends RendererFX {
 	@:s public var scale : Float = 1;
 	@:s public var speed : Float;
 	@:s public var angle : Float;
-	@:s public var texturePath : String;
+	@:s public var texturePath : hrt.prefab.FilePath;
 	@:s public var distort : {
 		var path : String;
 		var scale : Float;
@@ -60,6 +60,11 @@ class CloudShadow extends RendererFX {
 	override function makeInstance() : Void {
 		super.makeInstance();
 		updateInstance();
+	}
+
+	override function getFilePaths(set: hrt.prefab.FilePath -> Void) {
+		super.getFilePaths(set);
+		if( distort?.path != null ) set(distort.path);
 	}
 
 	override function updateInstance(?propName : String ) {

@@ -15,9 +15,9 @@ typedef OverrideProperty = {
 class Material extends Prefab {
 
 	@:s public var wrapRepeat = false;
-	@:s public var diffuseMap : String;
-	@:s public var normalMap : String;
-	@:s public var specularMap : String;
+	@:s public var diffuseMap : FilePath;
+	@:s public var normalMap : FilePath;
+	@:s public var specularMap : FilePath;
 	@:s public var materialName : String;
 	@:c public var color : Array<Float> = [1,1,1,1];
 	@:s public var mainPassName : String;

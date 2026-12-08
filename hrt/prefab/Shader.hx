@@ -79,6 +79,20 @@ class Shader extends Prefab {
 		return files;
 	}
 
+	override function getFilePaths(set: FilePath -> Void) {
+		super.getFilePaths(set);
+		var shaderDef = getShaderDefinition();
+		if( shaderDef == null )
+			return;
+		for(v in shaderDef.data.vars) {
+			if(v.kind != Param || !v.type.match(TSampler(_)))
+				continue;
+			var val : Dynamic = Reflect.field(props, v.name);
+			if (Std.isOfType(val, String))
+				set(val);
+		}
+	}
+
 	function syncShaderVars( shader : hxsl.Shader, shaderDef : hxsl.SharedShader ) {
 		for(v in shaderDef.data.vars) {
 			if(v.kind != Param)

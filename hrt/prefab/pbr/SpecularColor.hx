@@ -24,7 +24,7 @@ class SpecularColor extends Prefab {
 	// and is provided for faking the appearance of materials with complex surface structure.
 	@:s public var specularTint : Float = 0.0;
 
-	@:s public var specularColorPath : String;
+	@:s public var specularColorPath : hrt.prefab.FilePath;
 	@:s public var specularColorCustomValue : Int;
 	@:s public var mode : SpecularColorMode = Albedo;
 

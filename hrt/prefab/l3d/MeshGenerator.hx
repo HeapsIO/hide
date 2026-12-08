@@ -143,6 +143,16 @@ class MeshGenerator extends Object3D {
 			root.load(obj.root);
 	}
 
+	override function getFilePaths(set: hrt.prefab.FilePath -> Void) {
+		super.getFilePaths(set);
+		function addRec(mp : MeshPart) {
+			if( mp == null ) return;
+			if( mp.meshPath != null ) set(mp.meshPath);
+			for( c in mp.childParts ) addRec(c);
+		}
+		addRec(root);
+	}
+
 	override function makeInstance() : Void {
 		local3d = new h3d.scene.Object(shared.current3d);
 		local3d.name = name;
