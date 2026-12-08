@@ -10,6 +10,29 @@ enum PathPart {
 typedef Path = Array<PathPart>;
 
 class CdbUtils {
+	/**
+		Parses a line path built from `cdb.Sheet.getPath() + ":" + lineIndex` (e.g. `levels@waves:3:1`).
+		Returns null if `str` is not a path (e.g. a line id).
+	**/
+	public static function parseLinePath( str : String ) : { sheet : String, path : Path } {
+		if( str == null || str.indexOf(":") < 0 )
+			return null;
+
+		var path : Path = [];
+		var segs = str.split("@");
+		var root = segs.shift().split(":");
+		if( root.length > 1 )
+			path.push(Line(Std.parseInt(root[1])));
+
+		for( s in segs ) {
+			var parts = s.split(":");
+			path.push(Line(Std.parseInt(parts[1]), parts[0]));
+			if( parts.length > 2 )
+				path.push(Line(Std.parseInt(parts[2])));
+		}
+		return { sheet : root[0], path : path };
+	}
+
 	public static function splitPath(rs: cdb.Sheet.Reference) {
 		var path = [];
 		var coords = [];

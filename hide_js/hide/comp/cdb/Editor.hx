@@ -2609,11 +2609,10 @@ class Editor extends Component {
 
 	public function popupLine( line : Line ) {
 		var sheet = line.table.sheet;
-		var remoteMenu: Array<hrt.ui.HuiMenu.MenuItem> = [];
-		if (sheet.idCol != null) {
-			var id = Reflect.field(line.obj, sheet.idCol.name);
-			remoteMenu.append(hide.view.RemoteConsoleView.getCdbMenuActions(sheet.name, id));
-		}
+		var id : String = sheet.idCol == null ? null : Reflect.field(line.obj, sheet.idCol.name);
+		if (id == null || id == "")
+			id = sheet.getPath() + ":" + line.index;
+		var remoteMenu = hide.view.RemoteConsoleView.getCdbMenuActions(sheet.name, id);
 
 		if( !line.table.canInsert() ) {
 			if (!remoteMenu.isEmpty()) {
