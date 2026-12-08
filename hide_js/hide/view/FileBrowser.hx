@@ -742,6 +742,20 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 
 		fancyTree.getIcon = getIcon;
 
+		fancyTree.getPreview = (file: FileEntry) -> {
+			if (file.kind == Dir)
+				return null;
+
+			if (file.iconPath == null || file.iconPath == "loading")
+				file.getIcon((path) -> if (path != null) fancyTree.refreshPreview());
+
+			// relative position so the tooltip is sized by its content
+			return '<fancy-gallery-item style="position:relative;width:512px;height:544px">
+				<fancy-thumbnail>${getThumbnail(file)}</fancy-thumbnail>
+				<fancy-name>${file.name}</fancy-name>
+			</fancy-gallery-item>';
+		};
+
 		fancyTree.onNameChange = renameHandler;
 
 		fancyTree.onSearch = () -> {
