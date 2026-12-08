@@ -86,9 +86,6 @@ class Reference extends Object3D {
 		// hide_hl saves the Edit mode references itself in its save process
 		#if editor
 		if( !shared.isTempSave() && editMode == Edit && refInstance != null ) {
-			var sheditor = Std.downcast(shared, hide.prefab.ContextShared);
-			if( sheditor.editor != null ) sheditor.editor.watchIgnoreChanges(source);
-
 			var s = refInstance.serialize();
 			sys.io.File.saveContent(hide.Ide.inst.getPath(source), hide.Ide.inst.toJSON(s));
 		}

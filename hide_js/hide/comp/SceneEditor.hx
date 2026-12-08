@@ -1021,6 +1021,8 @@ class SceneEditor {
 	public var event(default, null) : hxd.WaitEvent;
 	var hideList : Map<PrefabElement, Bool> = new Map();
 	var prefabsPaths : hrt.tools.ManyToMany<PrefabElement, hrt.prefab.FilePath> = new hrt.tools.ManyToMany();
+	var changedPaths : Map<hrt.prefab.FilePath, Bool> = [];
+	var reloadPathsTimer : haxe.Timer;
 	public var selectedPrefabs : Array<PrefabElement> = [];
 
 	public var root2d : h2d.Object = null;
@@ -1107,7 +1109,12 @@ class SceneEditor {
 		scene.onResize = function() {
 			if( cameraController2D != null ) cameraController2D.toTarget();
 			onResize();
+
+			if (scene.visible)
+				reloadPrefabFilePaths();
 		};
+
+		hide.tools.FileManager.inst.watchFileChange(fileChangeWatcher);
 
 		hide.tools.DragAndDrop.makeDropTarget(scene.element.get(0), onDropEvent);
 
@@ -1412,31 +1419,48 @@ class SceneEditor {
 		scene.dispose();
 		ruler?.dispose();
 		ruler = null;
-		clearWatches();
+		hide.tools.FileManager.inst.unwatchFileChange(fileChangeWatcher);
+		reloadPathsTimer?.stop();
+		reloadPathsTimer = null;
+	}
+
+	function fileChangeWatcher(entry: hide.tools.FileManager.FileEntry) {
+		var path : hrt.prefab.FilePath = entry.getRelPath();
+		if (!prefabsPaths.iterLefts(path).hasNext())
+			return;
+
+		changedPaths.set(path, true);
+
+		if (scene.visible && reloadPathsTimer == null) {
+			reloadPathsTimer = haxe.Timer.delay(() -> {
+				reloadPathsTimer = null;
+				reloadPrefabFilePaths();
+			}, 100);
+		}
+	}
+
+	function reloadPrefabFilePaths() {
+		// collect first : rebuilding updates prefabsPaths
+		var toRebuild : Array<PrefabElement> = [];
+		for (path in changedPaths.keys()) {
+			scene.refreshFileCache(path);
+			for (p in prefabsPaths.iterLefts(path)) {
+				if (!toRebuild.contains(p))
+					toRebuild.push(p);
+			}
+		}
+		changedPaths.clear();
+
+		beginRebuild();
+		for (p in toRebuild)
+			queueRebuild(p);
+		endRebuild();
 	}
 
 	function set_camera2D(b) {
 		if( cameraController != null ) cameraController.visible = !b;
 		if( cameraController2D != null ) cameraController2D.visible = b;
 		return camera2D = b;
-	}
-
-	public function onResourceChanged(lib : hxd.fmt.hmd.Library) {
-
-		var models = sceneData.findAll(PrefabElement);
-		var toRebuild : Array<PrefabElement> = [];
-		for(m in models) {
-			if(Ide.inst.getPath(m.source) == Reflect.getProperty(lib.resource.entry, "originalPath")) {
-				if (toRebuild.indexOf(m) < 0) {
-					toRebuild.push(m);
-				}
-			}
-		}
-
-		for(m in toRebuild) {
-			removeInstance(m);
-			makePrefab(m);
-		}
 	}
 
 	public dynamic function onResize() {
@@ -2666,38 +2690,6 @@ class SceneEditor {
 		selectElements(selectedPrefabs, Nothing);
 	}
 
-	var refWatches : Map<String,{ callb : Void -> Void, ignoreCount : Int }> = [];
-
-	public function watchIgnoreChanges( source : String ) {
-		var w = refWatches.get(source);
-		if( w == null ) return;
-		w.ignoreCount++;
-	}
-
-	public function watch( source : String ) {
-		var w = refWatches.get(source);
-		if( w != null ) return;
-		w = { callb : function() {
-			if( w.ignoreCount > 0 ) {
-				w.ignoreCount--;
-				return;
-			}
-			if( view.modified && !ide.confirm('${source} has been modified, reload and ignore local changes?') )
-				return;
-			view.undo.clear();
-			view.rebuild();
-		}, ignoreCount : 0 };
-		refWatches.set(source, w);
-		ide.fileWatcher.register(source, w.callb, false, scene.element);
-	}
-
-	function clearWatches() {
-		var prev = refWatches;
-		refWatches = [];
-		for( source => w in prev )
-			ide.fileWatcher.unregister(source, w.callb);
-	}
-
 	function teardownRenderer() {
 		scene.s3d.renderer.dispose();
 		scene.s3d.renderer = h3d.mat.MaterialSetup.current.createRenderer();
@@ -2876,8 +2868,6 @@ class SceneEditor {
 	}
 
 	public function refreshScene() {
-
-		clearWatches();
 
 		if (root2d != null) root2d.remove();
 		if (root3d != null) root3d.remove();
