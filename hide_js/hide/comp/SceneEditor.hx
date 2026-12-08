@@ -1035,7 +1035,6 @@ class SceneEditor {
 	var guide2d : h2d.Object = null;
 	var grid2d : h2d.Graphics = null;
 	var grid : h3d.scene.Graphics;
-	var jointsGraphics : h3d.scene.Graphics = null;
 	var rootDebugCollider : h3d.scene.Object = null;
 
 	var currentRenderProps: hrt.prefab.RenderProps;
@@ -1251,7 +1250,7 @@ class SceneEditor {
 
 	public function updateJointsVisibility() {
 		var visible = getOrInitConfig("sceneeditor.jointsToggle", false) && showOverlays;
-		setJointsDebugVisibility(visible, null);
+		setJointsDebugVisibility(visible);
 	}
 
 	public function updateCollidersVisibility() {
@@ -3600,52 +3599,25 @@ class SceneEditor {
 		}
 	}
 
-	@:access(h3d.scene.Skin)
-	public function setJointsDebugVisibility(visible = true, selectedJoints : Array<String>) {
-		if( visible ) {
-			if( jointsGraphics == null ) {
-				jointsGraphics = new h3d.scene.Graphics(scene.s3d);
-				jointsGraphics.material.mainPass.depth(false, Always);
-				jointsGraphics.material.mainPass.setPassName("overlay");
+	public function setJointsDebugVisibility(visible : Bool) {
+		for( m in scene.s3d.getMeshes() ) {
+			var sk = Std.downcast(m, h3d.scene.Skin);
+			if( sk != null )
+				sk.showJoints = visible;
+		}
+	}
+
+	public function setHighlightedJoints(joints : Array<h3d.scene.Skin.Joint>) {
+		for( m in scene.s3d.getMeshes() ) {
+			var sk = Std.downcast(m, h3d.scene.Skin);
+			if( sk == null )
+				continue;
+			var highlighted = [];
+			for( j in joints ) {
+				if( j.skin == sk )
+					highlighted.push(sk.getSkinData().allJoints[j.index]);
 			}
-
-			jointsGraphics.clear();
-
-			for ( m in scene.s3d.getMeshes() ) {
-				var sk = Std.downcast(m,h3d.scene.Skin);
-				if( sk != null ) {
-					var topParent : h3d.scene.Object = sk;
-					while( topParent.parent != null )
-						topParent = topParent.parent;
-					jointsGraphics.follow = topParent;
-
-					if (selectedJoints != null) {
-						for (selectedJoint in selectedJoints) {
-							var skinData = sk.getSkinData();
-							for( j in skinData.allJoints ) {
-								var m = sk.jointsData[j.index].currentAbsPos;
-								var mp = j.parent == null ? sk.absPos : sk.jointsData[j.parent.index].currentAbsPos;
-								if ( j.name == selectedJoint ) {
-									jointsGraphics.lineStyle(1, 0x00FF00FF);
-									jointsGraphics.moveTo(mp._41, mp._42, mp._43);
-									jointsGraphics.lineTo(m._41, m._42, m._43);
-								}
-							}
-						}
-					}
-
-					sk.showJoints = true;
-				}
-			}
-		} else if( jointsGraphics != null ) {
-			jointsGraphics.remove();
-			jointsGraphics = null;
-			for ( m in scene.s3d.getMeshes() ) {
-				var sk = Std.downcast(m,h3d.scene.Skin);
-				if( sk != null ) {
-					sk.showJoints = false;
-				}
-			}
+			sk.highlightedJoints = highlighted;
 		}
 	}
 
@@ -5980,6 +5952,7 @@ class SceneEditor {
 		hrt.shader.TextureMult,
 		hrt.shader.EmissiveMult,
 		hrt.shader.GradientFlat,
+		hrt.shader.Dithering,
 	];
 
 	function getNewShaderMenu(parentElt: PrefabElement, ?onMake: PrefabElement->Void) : hrt.ui.HuiMenu.MenuItem {
