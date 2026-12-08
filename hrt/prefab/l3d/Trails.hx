@@ -122,7 +122,8 @@ class TrailObj extends h3d.scene.Mesh {
 	var colorShader : h3d.shader.VertexColorAlpha;
 
 	public function calcMaxTrailPoints() : Int {
-		return hxd.Math.ceil( prefab.lifetime * prefab.framerate ) + 2; // Segment count + head and tail
+		var rate = prefab.framerate > 0 ? prefab.framerate : 240;
+		return hxd.Math.ceil( prefab.lifetime * rate ) + 2; // Segment count + head and tail
 	}
 
 	/**
@@ -436,7 +437,7 @@ class TrailObj extends h3d.scene.Mesh {
 
 		t.cooldown -= dt;
 		if ( t.cooldown <= 0 ) {
-			t.cooldown = 1.0 / prefab.framerate;
+			t.cooldown = prefab.framerate > 0 ? 1.0 / prefab.framerate : 0;
 			addPoint(t, x, y, z);
 		}
 
@@ -931,7 +932,7 @@ class Trails extends Object3D {
 		ctx.build(
 			<root>
 				<category("Trail Properties")>
-					<range(1, 60) field={framerate}/>
+					<range(0, 60) field={framerate}/>
 					<range(0, 1) field={lifetime}/>
 					<line label="Width">
 						<range(0, 10) label="Start" field={startWidth}/>
@@ -1002,7 +1003,7 @@ class Trails extends Object3D {
 		var mainElement = new hide.Element('
 		<div class="group" name="Trail Properties">
 			<dl id="trail-properties">
-				<dt>Framerate</dt><dd><input type="range" field="framerate" min="1" max="60"/></dd>
+				<dt>Framerate</dt><dd><input type="range" field="framerate" min="0" max="60"/></dd>
 				<dt>Lifetime</dt><dd><input type="range" field="lifetime" min="0" max="1"/></dd>
 				<dt>Width Start</dt><dd><input type="range" field="startWidth" min="0" max="10"/></dd>
 				<dt>Width End</dt><dd><input type="range" field="endWidth" min="0" max="10"/></dd>
