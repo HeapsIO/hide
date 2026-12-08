@@ -1020,6 +1020,7 @@ class SceneEditor {
 	public var ide : hide.Ide;
 	public var event(default, null) : hxd.WaitEvent;
 	var hideList : Map<PrefabElement, Bool> = new Map();
+	var prefabsPaths : hrt.tools.ManyToMany<PrefabElement, hrt.prefab.FilePath> = new hrt.tools.ManyToMany();
 	public var selectedPrefabs : Array<PrefabElement> = [];
 
 	public var root2d : h2d.Object = null;
@@ -2845,6 +2846,7 @@ class SceneEditor {
 			refreshRenderPropsStack ++;
 
 			renderPropsRoot = renderPropsRoot.make();
+			updatePrefabPaths(renderPropsRoot);
 
 			refreshRenderPropsStack --;
 
@@ -3604,7 +3606,13 @@ class SceneEditor {
 		}
 	}
 
+	function updatePrefabPaths(p: PrefabElement) {
+		prefabsPaths.removeLeft(p);
+		p.getFilePaths((path) -> prefabsPaths.insert(p, path));
+	}
+
 	public function onPrefabChange(p: PrefabElement, ?pname: String) {
+		updatePrefabPaths(p);
 		applySceneStyle(p);
 
 		if(p != sceneData)
@@ -3695,6 +3703,7 @@ class SceneEditor {
 			}
 
 			removeInteractive(e);
+			prefabsPaths.removeLeft(e);
 		}
 
 		var parent = elt.parent;
@@ -5637,6 +5646,7 @@ class SceneEditor {
 				throw "current3d is not in scene";
 			prefab.setEditor(this, this.scene);
 			prefab.make();
+			updatePrefabPaths(prefab);
 		}
 
 		for( p in prefab.flatten(null, null) ) {
@@ -5666,6 +5676,7 @@ class SceneEditor {
 			return;
 		}
 		p.make(p.shared);
+		updatePrefabPaths(p);
 	}
 
 	function isMatLib() {
