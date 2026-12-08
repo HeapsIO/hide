@@ -118,6 +118,13 @@ class FancyTree<TreeItem> extends hide.comp.Component {
 	var moveLastDragOver: TreeItemData<TreeItem>;
 	var moveLastDragOverStart: Float = 0;
 
+	var preview : FancyTooltip;
+	var previewData : TreeItemData<TreeItem>;
+	var hoveredData : TreeItemData<TreeItem>;
+	var previewAlt = false;
+	var mouseX = 0;
+	var mouseY = 0;
+	static final previewMargin = 32;
 
 	public function new(parent: Element, ?params: Params) {
 		quickGoto = params?.quickGoto != null ? params.quickGoto : true;
@@ -176,6 +183,33 @@ class FancyTree<TreeItem> extends hide.comp.Component {
 		});
 		resizeObserver.observe(element.get(0));
 
+		// Alt key is listened on the document only while hovered, as the tree may not have the focus
+		function onPreviewKey(e: js.html.KeyboardEvent) {
+			if (e.key == "Alt") {
+				previewAlt = e.altKey;
+				updatePreview();
+			}
+		}
+
+		fancyTree.onmouseenter = (e) -> {
+			js.Browser.document.addEventListener("keydown", onPreviewKey);
+			js.Browser.document.addEventListener("keyup", onPreviewKey);
+		}
+
+		fancyTree.onmouseleave = (e) -> {
+			js.Browser.document.removeEventListener("keydown", onPreviewKey);
+			js.Browser.document.removeEventListener("keyup", onPreviewKey);
+			hoveredData = null;
+			updatePreview();
+		}
+
+		fancyTree.onmousemove = (e: js.html.MouseEvent) -> {
+			previewAlt = e.altKey;
+			mouseX = e.clientX;
+			mouseY = e.clientY;
+			updatePreview();
+		}
+
 		hide.tools.DragAndDrop.makeDropTarget(element.get(0), (event: hide.tools.DragAndDrop.DropEvent, dragData: hide.tools.DragAndDrop.DragData) -> {
 			switch (event) {
 				case Enter:
@@ -192,6 +226,44 @@ class FancyTree<TreeItem> extends hide.comp.Component {
 		To customise the icon of an element
 	**/
 	public dynamic function getIcon(item: TreeItem) : String {return null;}
+
+	/**
+		Html shown in a tooltip when the item is hovered while holding Alt. null for no preview
+	**/
+	public dynamic function getPreview(item: TreeItem) : String {return null;}
+
+	/**
+		Regenerates the preview of the hovered item
+	**/
+	public function refreshPreview() {
+		previewData = null;
+		updatePreview();
+	}
+
+	function updatePreview() {
+		var data = previewAlt ? hoveredData : null;
+		if (data != previewData) {
+			previewData = data;
+			var html = data != null ? getPreview(data.item) : null;
+			if (html == null) {
+				preview?.hide();
+				return;
+			}
+
+			// child of the tree to be removed with it, the popover is displayed in the top layer anyway
+			preview ??= new FancyTooltip(element);
+			preview.element.get(0).innerHTML = html;
+			preview.show();
+		}
+
+		if (previewData == null || preview == null)
+			return;
+
+		var el = preview.element.get(0);
+		var win = js.Browser.window;
+		preview.x = hxd.Math.iclamp(mouseX + previewMargin, previewMargin, Std.int(win.innerWidth) - el.offsetWidth - previewMargin);
+		preview.y = hxd.Math.iclamp(mouseY - Std.int(el.offsetHeight / 2), previewMargin, Std.int(win.innerHeight) - el.offsetHeight - previewMargin);
+	}
 
 	/**
 		The display name of an item
@@ -777,6 +849,10 @@ class FancyTree<TreeItem> extends hide.comp.Component {
 			element.onclick = dataClickHandler.bind(data);
 			element.oncontextmenu = contextMenuHandler.bind(data);
 			element.ondblclick = doubleClickHander.bind(data);
+			element.onmouseenter = (e) -> {
+				hoveredData = data;
+				updatePreview();
+			}
 
 			data.element = element;
 
