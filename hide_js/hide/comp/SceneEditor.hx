@@ -1451,10 +1451,49 @@ class SceneEditor {
 		}
 		changedPaths.clear();
 
+		var refs : Array<Reference> = [];
+		var actions : Array<(isUndo: Bool) -> Void> = [];
+		var hasEditRef = false;
+
 		beginRebuild();
-		for (p in toRebuild)
-			queueRebuild(p);
+		for (p in toRebuild) {
+			var ref = Std.downcast(p, Reference);
+			var diskInstance = ref == null ? null : try {
+				var res = hxd.res.Loader.currentInstance.load(ref.source).toPrefab();
+				hrt.prefab.Prefab.createFromDynamic(@:privateAccess res.loadData(), null, new ContextShared(ref.source, null, null, true));
+			} catch (e) null;
+
+			if (diskInstance == null) {
+				queueRebuild(p);
+				continue;
+			}
+
+			refs.push(ref);
+			actions.push(ref.editorSyncSourceAction(diskInstance, true));
+			if (ref.editMode == Edit)
+				hasEditRef = true;
+		}
 		endRebuild();
+
+		if (actions.length == 0)
+			return;
+
+		function exec(isUndo: Bool) {
+			beginRebuild();
+			for (i in 0...actions.length) {
+				var i = isUndo ? actions.length - i - 1 : i;
+				removeInstance(refs[i], false);
+				actions[i](isUndo);
+				queueRebuild(refs[i]);
+			}
+			endRebuild();
+			refreshTree(All);
+
+			if (isUndo && hasEditRef)
+				ide.quickMessage("Reference in edit mode was reset to a previous version. Saving the scene will revert the prefab to that version");
+		}
+		exec(false);
+		undo.change(Custom(exec));
 	}
 
 	function set_camera2D(b) {
