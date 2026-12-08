@@ -98,10 +98,11 @@ class CdbTable extends hide.ui.View<{}> {
 						}
 					}
 				case Script(line):
-					var cell = lastCell;
+					var cell : hide.comp.cdb.Cell = lastCell;
 					if (cell != null) {
 						#if js
-						//cell.open(false);
+						if (cell.line.subTable?.cell != cell)
+							cell.open(false);
 						var scr = Std.downcast(cell.line.subTable, hide.comp.cdb.ScriptTable);
 						if (scr != null) {
 							haxe.Timer.delay(function() {
