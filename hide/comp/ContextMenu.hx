@@ -663,6 +663,10 @@ class ContextMenu {
             autoCleanupTimer.stop();
             autoCleanupTimer = null;
         }
+        if (popupTimer != null) {
+            popupTimer.stop();
+            popupTimer = null;
+        }
         if (parentMenu != null) {
             if (parentMenu.currentSubmenu != this)
                 throw "parentMenu.currentSubmenu != this";
