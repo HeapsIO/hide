@@ -46,6 +46,11 @@ class Material extends Prefab {
 		this.color = p.color;
 	}
 
+	override function getFilePaths(set: FilePath -> Void) {
+		super.getFilePaths(set);
+		if (refMatLib != null && refMatLib != "") set(refMatLib.substring(0, refMatLib.lastIndexOf("/")));
+	}
+
 	override function save() : Dynamic {
 		var obj = super.save();
 		if(color != null && h3d.Vector.fromArray(color).toColor() != 0xffffffff) obj.color = color;
