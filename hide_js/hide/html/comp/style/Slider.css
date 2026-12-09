@@ -1,0 +1,54 @@
+:host {
+	--_slider-height: var(--slider-height, 22px);
+	--_slider-background: var(--slider-background, var(--theme-widget-background));
+	--_slider-foreground: var(--slider-foreground, var(--theme-widget-foreground));
+	--_slider-border-color: var(--slider-border-color, var(--theme-widget-border-color));
+	--_slider-range-fill: var(--slider-range-fill, var(--theme-accent-dimmed));
+
+	display: inline-flex;
+	position: relative;
+	box-sizing: border-box;
+	height: var(--_slider-height);
+	min-width: 0;
+}
+
+input {
+	flex: 1 1;
+	width: 100%;
+	min-width: 0;
+	height: 100%;
+	box-sizing: border-box;
+	margin: 0;
+	padding: 0 0 0 5px;
+	overflow: clip;
+
+	font: inherit;
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+	color: var(--_slider-foreground);
+	text-shadow: 0 1px 0 black;
+	text-align: left;
+	cursor: ew-resize;
+
+	/* --_fill is set by the component when the range is shown */
+	background: linear-gradient(to right, var(--_slider-range-fill) var(--_fill, 0%), transparent var(--_fill, 0%)) var(--_slider-background);
+	border: 1px solid var(--_slider-border-color);
+	border-radius: var(--theme-border-radius);
+}
+
+input:hover {
+	background-color: hsl(from var(--_slider-background) h s calc(l + 10));
+}
+
+input:focus {
+	outline-color: #777;
+}
+
+.unit {
+	position: absolute;
+	right: 14px;
+	align-self: center;
+	color: #666;
+	font-size: 11px;
+	font-style: italic;
+}

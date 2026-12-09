@@ -200,6 +200,12 @@ kit-root {
 				background-color: var(--widget-bg-disabled);
 				border-color: var(--widget-border-color-disabled);
 			}
+
+			hide-slider {
+				--slider-background: var(--widget-bg-disabled);
+				--slider-foreground: var(--font-color-disabled);
+				--slider-border-color: var(--widget-border-color-disabled);
+			}
 		}
 
 		--basic-border: 1px solid;
@@ -703,28 +709,14 @@ kit-root {
 				}
 			}
 
-			kit-slider {
+			hide-slider {
 				flex: var(--width,1) 1;
-				position: relative;
-				display: flex;
-
-				>input {
-					font-variant-numeric: tabular-nums;
-					cursor: ew-resize;
-					height: 100%;
-					vertical-align: center;
-				}
-
-				height: var(--widget-height);
 				align-self: flex-start;
-
-				kit-unit {
-					right: 14px;
-					color: #666;
-					position: absolute;
-					align-self: center;
-					font-style: italic;
-				}
+				--slider-height: var(--widget-height);
+				--slider-background: var(--widget-bg);
+				--slider-foreground: var(--widget-font-color);
+				--slider-border-color: var(--widget-border-color);
+				--slider-range-fill: var(--range-fill);
 			}
 
 			hide-select {
