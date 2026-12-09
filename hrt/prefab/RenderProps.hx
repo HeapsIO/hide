@@ -107,7 +107,7 @@ class RenderProps extends Object3D {
 						p = p.parent;
 					}
 
-					if (fxAnim.effects == null || visible == false)
+					if (fxAnim.effects == null || visible == false || @:privateAccess fxAnim.firstSync)
 						continue;
 					for (e in fxAnim.effects) {
 						if (@:privateAccess e.instance == null)
