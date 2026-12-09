@@ -41,7 +41,7 @@ class Slider extends WebComponent {
 	/**
 		Called with the new value when the user slides (`isTemporary` until the pointer is released) or types it (`doSnap` false).
 	**/
-	public dynamic function onSlide(v : Float, isTemporary : Bool, doSnap : Bool) {
+	public dynamic function onValueChange(v : Float, isTemporary : Bool, doSnap : Bool) {
 	}
 
 	public function new() {
@@ -194,7 +194,7 @@ class Slider extends WebComponent {
 			subPixelSlide = newValueLinear - startValueLinear;
 
 			slideValue = linearToValue(newValueLinear);
-			onSlide(slideValue, true, true);
+			onValueChange(slideValue, true, true);
 		});
 
 		root.addEventListener("pointerup", (e : js.html.PointerEvent) -> {
@@ -207,12 +207,12 @@ class Slider extends WebComponent {
 			endDrag();
 
 			if (wasDragging) {
-				onSlide(slideValue, false, true);
+				onValueChange(slideValue, false, true);
 			} else if (direction != 0) {
 				var increment = step ?? 1.0;
 				if (e.ctrlKey) increment *= 10.0;
 				if (e.shiftKey) increment /= 10.0;
-				onSlide(linearToValue(clampLinear(valueToLinear(value) + direction * increment)), false, true);
+				onValueChange(linearToValue(clampLinear(valueToLinear(value) + direction * increment)), false, true);
 			} else {
 				input.focus();
 				input.select();
@@ -226,7 +226,7 @@ class Slider extends WebComponent {
 			var wasDragging = dragging;
 			endDrag();
 			if (wasDragging)
-				onSlide(slideValue, false, true);
+				onValueChange(slideValue, false, true);
 		});
 
 		var inputSave = null;
@@ -253,7 +253,12 @@ class Slider extends WebComponent {
 			// only trigger a change if the value was edited
 			if (input.value == displayValue())
 				return;
-			onSlide(Std.parseFloat(input.value), false, false);
+			var typedValue = Std.parseFloat(input.value);
+			if (Math.isNaN(typedValue)) {
+				input.value = displayValue();
+				return;
+			}
+			onValueChange(typedValue, false, false);
 		});
 	}
 

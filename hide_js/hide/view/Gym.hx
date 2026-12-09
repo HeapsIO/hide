@@ -587,7 +587,7 @@ class Gym extends hide.ui.View<{}> {
 			indeterminateSlider.indeterminate = true;
 
 			for (slider in [defaultSlider, rangeSlider, intSlider, expSlider, indeterminateSlider]) {
-				slider.onSlide = (v, isTemporary, doSnap) -> {
+				slider.onValueChange = (v, isTemporary, doSnap) -> {
 					slider.indeterminate = false;
 					slider.value = slider.int ? Math.round(v) : v;
 				};

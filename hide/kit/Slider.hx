@@ -102,7 +102,7 @@ class Slider<T:Float> extends Widget<T> {
 		if (tooltip == null)
 			slider.title = "Shift : Precise movement\nCtrl : Fast Movement";
 
-		slider.onSlide = (v, isTemporary, doSnap) -> slideTo(cast v, isTemporary, doSnap);
+		slider.onValueChange = (v, isTemporary, doSnap) -> slideTo(cast v, isTemporary, doSnap);
 		slider.addEventListener("input", (e: js.html.InputEvent) -> broadcastValueChange(true));
 
 		return slider;
