@@ -3,13 +3,33 @@
 	--_slider-background: var(--slider-background, var(--theme-widget-background));
 	--_slider-foreground: var(--slider-foreground, var(--theme-widget-foreground));
 	--_slider-border-color: var(--slider-border-color, var(--theme-widget-border-color));
-	--_slider-range-fill: var(--slider-range-fill, var(--theme-accent-dimmed));
+	--_slider-range-fill-base: var(--slider-range-fill, var(--theme-accent-dimmed));
+	--_slider-background-focus: var(--slider-background-focus, var(--theme-mantle));
 
 	display: inline-flex;
 	position: relative;
 	box-sizing: border-box;
 	height: var(--_slider-height);
 	min-width: 0;
+
+	--_slider-range-fill: var(--_slider-range-fill-base);
+
+	/* --_fill is set by the component when the range is shown */
+	background: linear-gradient(to right, var(--_slider-range-fill) var(--_fill, 0%), transparent var(--_fill, 0%)) var(--_slider-background);
+	border: 1px solid var(--_slider-border-color);
+	border-radius: var(--theme-border-radius);
+}
+
+:host(:hover) {
+	background-color: hsl(from var(--_slider-background) h s calc(l + 10));
+}
+
+:host(:focus-within) {
+	background-color: var(--_slider-background-focus);
+	--_slider-range-fill: hsl(from var(--_slider-range-fill-base) h s calc(l - 10));
+	button {
+		visibility: hidden;
+	}
 }
 
 input {
@@ -19,7 +39,7 @@ input {
 	height: 100%;
 	box-sizing: border-box;
 	margin: 0;
-	padding: 0 0 0 5px;
+	padding: 0;
 	overflow: clip;
 
 	font: inherit;
@@ -28,20 +48,55 @@ input {
 	color: var(--_slider-foreground);
 	text-shadow: 0 1px 0 black;
 	text-align: left;
-	cursor: ew-resize;
+	cursor: default;
 
-	/* --_fill is set by the component when the range is shown */
-	background: linear-gradient(to right, var(--_slider-range-fill) var(--_fill, 0%), transparent var(--_fill, 0%)) var(--_slider-background);
-	border: 1px solid var(--_slider-border-color);
-	border-radius: var(--theme-border-radius);
-}
+	&:focus {
+		outline: none;
+	}
 
-input:hover {
-	background-color: hsl(from var(--_slider-background) h s calc(l + 10));
+	background: none;
+	border: none;
 }
 
 input:focus {
 	outline-color: #777;
+}
+
+button {
+	display: flex;
+	flex: none;
+	align-items: center;
+	box-sizing: border-box;
+	width: 10px;
+	height: 100%;
+	margin: 0;
+	padding: 0;
+	--icon-size: 10px;
+
+	color: var(--_slider-foreground);
+	background: none;
+	border: none;
+	cursor: default;
+}
+
+button hide-icon {
+	visibility: hidden;
+}
+
+:host(:hover) input:not(:focus) ~ button hide-icon {
+	visibility: visible;
+}
+
+button:hover {
+	background-color: hsl(from var(--_slider-foreground) h s l / 0.15);
+}
+
+.decrement {
+	order: -1;
+}
+
+.decrement hide-icon {
+	rotate: 180deg;
 }
 
 .unit {

@@ -3,7 +3,7 @@ package hide.html.comp;
 import hide.html.WebComponent;
 
 /**
-	Number field edited by dragging horizontally (Shift : precise, Ctrl : fast), or by typing after a click.
+	Number field edited by dragging horizontally (Shift : precise, Ctrl : fast), by clicking its hover arrows (one `step`), or by typing after a click.
 	The drag is linear in the space of `expScale` (x = s^l) or `polyScale` (x = l^s) when set.
 	The native `input` event bubbles while typing.
 	Styled by `--slider-height`, `--slider-background`, `--slider-foreground`, `--slider-border-color` and `--slider-range-fill`.
@@ -53,15 +53,46 @@ class Slider extends WebComponent {
 		root.append(input);
 		value = 0;
 
+		function createButton(className : String) {
+			var button = js.Browser.document.createButtonElement();
+			button.className = className;
+			button.tabIndex = -1;
+			var icon = js.Browser.document.createElement("hide-icon");
+			icon.setAttribute("icon", HideRes.icon.chevron_right.entry.path);
+			button.append(icon);
+			root.append(button);
+			return button;
+		}
+		var decrementButton = createButton("decrement");
+		var incrementButton = createButton("increment");
+
+		function clampLinear(v : Float) : Float {
+			var min = min != null ? valueToLinear(min) : null;
+			var max = max != null ? valueToLinear(max) : null;
+			if (wrap && min != null && max != null) {
+				var size = max - min;
+				return ((v - min + size) % size) + min;
+			}
+			if (min != null)
+				v = hxd.Math.max(v, min);
+			if (max != null)
+				v = hxd.Math.min(v, max);
+			return v;
+		}
+
 		var capture = false;
 		var hasMoved = false;
 		var ignoreMoveEvents = 2;
 		var subPixelSlide = 0.0;
 		var startValueLinear = 0.0;
 		var slideValue = 0.0;
-		input.addEventListener("pointerdown", (e : js.html.PointerEvent) -> {
-			if (e.button != 0)
+		var direction = 0;
+		root.addEventListener("pointerdown", (e : js.html.PointerEvent) -> {
+			var button = (cast e.target : js.html.Element).closest("button");
+			if (e.button != 0 || (e.target != input && button == null))
 				return;
+
+			direction = button == null ? 0 : button == incrementButton ? 1 : -1;
 
 			e.preventDefault();
 			e.stopPropagation();
@@ -75,7 +106,7 @@ class Slider extends WebComponent {
 			ignoreMoveEvents = 2;
 		});
 
-		input.addEventListener("pointermove", (e : js.html.PointerEvent) -> {
+		root.addEventListener("pointermove", (e : js.html.PointerEvent) -> {
 			if (!capture)
 				return;
 
@@ -107,17 +138,7 @@ class Slider extends WebComponent {
 
 			subPixelSlide += e.movementX / ownerDocument.defaultView.devicePixelRatio * mult;
 
-			var newValueLinear = startValueLinear + subPixelSlide;
-
-			if (wrap && min != null && max != null) {
-				var size = max - min;
-				newValueLinear = ((newValueLinear - min + size) % size) + min;
-			} else {
-				if (min != null)
-					newValueLinear = hxd.Math.max(newValueLinear, min);
-				if (max != null)
-					newValueLinear = hxd.Math.min(newValueLinear, max);
-			}
+			var newValueLinear = clampLinear(startValueLinear + subPixelSlide);
 
 			subPixelSlide = newValueLinear - startValueLinear;
 
@@ -126,7 +147,7 @@ class Slider extends WebComponent {
 			hasMoved = true;
 		});
 
-		input.addEventListener("pointerup", (e : js.html.PointerEvent) -> {
+		root.addEventListener("pointerup", (e : js.html.PointerEvent) -> {
 			if (!capture)
 				return;
 
@@ -135,11 +156,16 @@ class Slider extends WebComponent {
 			capture = false;
 			ownerDocument.exitPointerLock();
 
-			if (!hasMoved) {
+			if (hasMoved) {
+				onSlide(slideValue, false, true);
+			} else if (direction != 0) {
+				var increment = step ?? 1.0;
+				if (e.ctrlKey) increment *= 10.0;
+				if (e.shiftKey) increment /= 10.0;
+				onSlide(linearToValue(clampLinear(valueToLinear(value) + direction * increment)), false, true);
+			} else {
 				input.focus();
 				input.select();
-			} else {
-				onSlide(slideValue, false, true);
 			}
 		});
 
@@ -202,9 +228,9 @@ class Slider extends WebComponent {
 			var min = valueToLinear(min);
 			var max = valueToLinear(max);
 			var alpha = hxd.Math.clamp((valueToLinear(value) - min) / (max - min)) * 100;
-			input.style.setProperty("--_fill", '$alpha%');
+			style.setProperty("--_fill", '$alpha%');
 		} else {
-			input.style.removeProperty("--_fill");
+			style.removeProperty("--_fill");
 		}
 	}
 
