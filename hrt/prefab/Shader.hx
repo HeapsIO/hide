@@ -10,6 +10,7 @@ import hide.prefab.HideProps;
 @:prefabIcon(hrt.ui.HuiRes.ui.icons.prefab.shader)
 @:prefabCategory("Shader")
 @:prefabHideInAddMenu
+@:prefabClean
 class Shader extends Prefab {
 
 	static final PASS_SELECT = "$PASS_SELECT";

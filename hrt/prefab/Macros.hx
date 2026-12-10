@@ -513,6 +513,15 @@ class Macros {
 
 		buildFields.push(serFieldField);
 
+		var hasPrefabClean = Context.getLocalClass().get().meta.has(":prefabClean");
+		buildFields.push({
+			name: "supportsClean",
+			doc: "True if this prefab class has the @:prefabClean meta : it supports the clean() api",
+			access: typeName != "Prefab" ? [AOverride] : [],
+			kind: FFun({args: [], ret: macro : Bool, expr: macro return $v{hasPrefabClean}}),
+			pos: Context.currentPos(),
+		});
+
 
 
 		for (f in buildFields) {

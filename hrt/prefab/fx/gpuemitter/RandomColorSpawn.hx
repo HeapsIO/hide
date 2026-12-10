@@ -19,6 +19,7 @@ class RandomColorSpawnShader extends ComputeUtils {
 	}
 }
 
+@:prefabClean
 class RandomColorSpawn extends SpawnShader {
 
 	@:s var color1 : Int = 0xFFFFFFFF;

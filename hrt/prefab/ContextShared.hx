@@ -44,6 +44,15 @@ class #if editor ContextSharedBase #else ContextShared #end {
 	**/
 	public var isInstance(default, null) : Bool = false;
 
+	/**
+		False if a prefab of this tree (including its references) that can be instanciated
+		has no @:prefabClean meta when loaded. Inherited by clones.
+	**/
+	public var canClean(default, null) : Bool = true;
+
+	/** If > 0, the branch currently loaded won't be made **/
+	var loadDontMake : Int = 0;
+
 	#if (editor || editor_hl)
 	/**
 		Set to true by editors while they load prefabs for other purposes than loading the prefab file

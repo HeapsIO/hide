@@ -12,6 +12,7 @@ typedef OverrideProperty = {
 	var value : Dynamic;
 };
 @:prefabIcon(HuiRes.ui.icons.prefab.material)
+@:prefabClean
 class Material extends Prefab {
 
 	@:s public var wrapRepeat = false;

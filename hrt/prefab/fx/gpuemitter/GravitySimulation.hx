@@ -12,6 +12,7 @@ class GravitySimulationShader extends ComputeUtils {
 	}
 }
 
+@:prefabClean
 class GravitySimulation extends SimulationShader {
 	@:s var gravityX : Float = 0.0;
 	@:s var gravityY : Float = 0.0;

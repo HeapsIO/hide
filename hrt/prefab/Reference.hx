@@ -232,6 +232,8 @@ class Reference extends Object3D {
 			return;
 
 		resolve();
+		if (refInstance != null && !refInstance.shared.canClean && @:privateAccess shared.loadDontMake == 0)
+			@:privateAccess shared.canClean = false;
 	}
 	#end
 

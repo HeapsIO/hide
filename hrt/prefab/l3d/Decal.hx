@@ -8,6 +8,7 @@ enum abstract DecalMode(String) {
 }
 
 @:prefabIcon(HuiRes.ui.icons.prefab.decal)
+@:prefabClean
 class Decal extends Object3D {
 
 	@:s var albedoMap : String;

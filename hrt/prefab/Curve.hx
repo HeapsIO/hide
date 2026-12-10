@@ -48,6 +48,7 @@ class CurveKey {
 typedef CurveKeys = Array<CurveKey>;
 
 @:prefabIcon(HuiRes.ui.icons.prefab.curve)
+@:prefabClean
 class Curve extends Prefab {
 	#if !editor
 	public static var BAKE_ENABLE = true;

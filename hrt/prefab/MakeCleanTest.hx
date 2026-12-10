@@ -332,6 +332,115 @@ class MakeCleanTest {
 		return test.result;
 	}
 
+	/**
+		Checks instantiate() on a prefab file :
+		- its heaps tree is equivalent to the one of a clone made with make(sh)
+		- a second instantiate() builds an equivalent tree of new objects, without modifying the first one
+		- the cached prefab of the resource is not modified and keeps no scene object
+		`initContext` initializes the context of each instantiation and make (e.g. roots attached to a scene).
+	**/
+	public static function runInstantiate(file : String, ?initContext : Prefab.InstantiateContext -> Void) : MakeCleanResult {
+		var test = new MakeCleanTest(file);
+		try {
+			test.testInstantiate(initContext);
+		} catch (e : haxe.Exception) {
+			test.fail(null, "", "exception in " + test.phase + " : " + e.details());
+		}
+		restoreRandom();
+		return test.result;
+	}
+
+	function testInstantiate(initContext : Prefab.InstantiateContext -> Void) {
+		var template = hxd.res.Loader.currentInstance.load(result.file).to(hrt.prefab.Resource).load();
+
+		function newContext() : Prefab.InstantiateContext {
+			var ctx : Prefab.InstantiateContext = {};
+			if (initContext != null)
+				initContext(ctx);
+			ctx.root2d ??= new h2d.Object();
+			ctx.root3d ??= new h3d.scene.Object();
+			return ctx;
+		}
+
+		function dumps(ctx : Prefab.InstantiateContext, owners : haxe.ds.ObjectMap<Dynamic, String>) {
+			return [new TreeDump(ctx.root3d, owners), new TreeDump(ctx.root2d, owners)];
+		}
+
+		// The reference : the instantiation of a clone, as instantiate() does when the tree doesn't support clean()
+		function makeReference() {
+			var ctx = newContext();
+			seedRandom();
+			var p = template.make(new ContextShared(template.shared.currentPath, ctx.root2d, ctx.root3d));
+			restoreRandom();
+
+			var owners = new haxe.ds.ObjectMap<Dynamic, String>();
+			for (o in p.findAll(Object3D, null, true))
+				if (o.local3d != null && !owners.exists(o.local3d))
+					owners.set(o.local3d, o.type);
+			for (o in p.findAll(Object2D, null, true))
+				if (o.local2d != null && !owners.exists(o.local2d))
+					owners.set(o.local2d, o.type);
+			return dumps(ctx, owners);
+		}
+
+		// The prefabs of an instantiated tree are cleaned : the owners are taken from the reference at the same path
+		var reference : Array<TreeDump> = null;
+		function instantiate() {
+			var ctx = newContext();
+			seedRandom();
+			template.instantiate(ctx);
+			restoreRandom();
+
+			var instDumps = dumps(ctx, new haxe.ds.ObjectMap());
+			for (i => d in instDumps) {
+				for (path => e in d.entries)
+					e.owner ??= reference[i].entries.get(path)?.owner;
+				for (j => path in d.objectPaths)
+					d.objectOwners[j] ??= reference[i].entries.get(path)?.owner;
+			}
+			return { ctx : ctx, dumps : instDumps };
+		}
+
+		phase = "baseline";
+		reference = makeReference();
+		var referenceB = makeReference();
+		var unstable = [for (i => d in reference) [for (f in diff(d, referenceB[i], false)) f.path]];
+		result.unstableTreePaths = unstable[0].concat(unstable[1]);
+
+		for (c in template.findAll(Prefab, null, true)) {
+			var list = Std.isOfType(c, Unknown) ? result.unknownTypes : result.types;
+			if (!list.contains(c.type))
+				list.push(c.type);
+		}
+
+		phase = "template";
+		var templateState1 = new StateDump(template);
+
+		phase = "instantiate 1";
+		var inst1 = instantiate();
+		phase = "instantiate 2";
+		var inst2 = instantiate();
+
+		phase = "compare";
+		var templateState2 = new StateDump(template);
+		checkSceneObjects(templateState2, "template");
+		compare(templateState1, templateState2, "template", true);
+
+		for (i in 0...2) {
+			compare(reference[i], inst1.dumps[i], "instantiate 1 tree", false, unstable[i]);
+			compare(inst1.dumps[i], inst2.dumps[i], "instantiate 2 tree", false, unstable[i]);
+			var inst1After = new TreeDump(i == 0 ? (inst1.ctx.root3d:Dynamic) : (inst1.ctx.root2d:Dynamic), new haxe.ds.ObjectMap());
+			compare(inst1.dumps[i], inst1After, "instantiate 1 tree after instantiate 2", false);
+
+			var inst1Objects = new haxe.ds.ObjectMap<Dynamic, Bool>();
+			for (o in inst1.dumps[i].objects)
+				inst1Objects.set(o, true);
+			for (j => o in inst2.dumps[i].objects)
+				if (inst1Objects.exists(o))
+					fail(inst2.dumps[i].objectOwners[j], inst2.dumps[i].objectPaths[j], "instantiate 2 tree : object of instantiate 1 reused");
+		}
+	}
+
 	function fail(prefabType : Null<String>, path : String, message : String) {
 		result.failures.push({ prefabType : prefabType, path : path, message : message });
 	}

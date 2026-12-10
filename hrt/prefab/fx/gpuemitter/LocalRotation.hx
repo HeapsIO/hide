@@ -19,6 +19,7 @@ class LocalRotationShader extends ComputeUtils {
 	}
 }
 
+@:prefabClean
 class LocalRotation extends SimulationShader {
 
 	@:s var speedRotation : Float = 1.0;

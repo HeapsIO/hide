@@ -64,6 +64,7 @@ class TurbulenceSimulationShader extends ComputeUtils {
 	}
 }
 
+@:prefabClean
 class TurbulenceSimulation extends SimulationShader {
 	static var noiseTex : h3d.mat.Texture;
 

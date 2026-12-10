@@ -4,6 +4,7 @@ import hxd.Math;
 @:prefabIcon(HuiRes.ui.icons.prefab.object2d)
 @:prefabName("Object 2D")
 @:prefabCategory("2D")
+@:prefabClean
 class Object2D extends Prefab {
 
 	public var local2d : h2d.Object = null;

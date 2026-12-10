@@ -3,6 +3,7 @@ package hrt.prefab.l3d;
 // NOTE(ces) : Not Tested
 
 @:prefabHideInAddMenu
+@:prefabClean
 class Particles3D extends Object3D {
 
 	@:s var data : Any;

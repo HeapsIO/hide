@@ -2,6 +2,7 @@ package hrt.prefab;
 
 @:prefabIcon(HuiRes.ui.icons.prefab.model)
 @:prefabHideInAddMenu
+@:prefabClean
 class Model extends Object3D {
 
 	@:s public var animation : Null<String>;

@@ -20,6 +20,7 @@ class SphereSpawnShader extends ComputeUtils {
 	}
 }
 
+@:prefabClean
 class SphereSpawn extends SpawnShader {
 	@:s var minRadius : Float = 0.2;
 	@:s var maxRadius : Float = 1.0;

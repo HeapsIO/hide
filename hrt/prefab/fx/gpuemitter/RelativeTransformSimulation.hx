@@ -88,6 +88,7 @@ class RelativeTransformSimulationShader extends ComputeUtils {
 	}
 }
 
+@:prefabClean
 class RelativeTransformSimulation extends SimulationShader {
 
 	@:s var x : Float = 0.0;

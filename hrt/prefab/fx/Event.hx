@@ -24,6 +24,7 @@ interface IEvent {
 }
 
 @:prefabIcon(HuiRes.ui.icons.prefab.event)
+@:prefabClean
 class Event extends hrt.prefab.Prefab implements IEvent {
 	@:s public var time(default, set): Float = 0.0;
 	@:s public var duration: Float = 0.0;
@@ -169,6 +170,7 @@ class Event extends hrt.prefab.Prefab implements IEvent {
 }
 
 @:prefabIcon(HuiRes.ui.icons.prefab.event3d)
+@:prefabClean
 class Event3D extends hrt.prefab.Object3D implements IEvent {
 	@:s public var time(default, set): Float = 0.0;
 	@:s public var duration: Float = 0.0;

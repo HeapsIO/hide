@@ -45,6 +45,7 @@ class OrbitSpeedSimulationShader extends ComputeUtils {
 	}
 }
 
+@:prefabClean
 class OrbitSpeedSimulation extends SimulationShader {
 	@:s var axisX : Float = 0.0;
 	@:s var axisY : Float = 0.0;

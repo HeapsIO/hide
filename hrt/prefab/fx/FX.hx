@@ -917,6 +917,7 @@ typedef Parameter = {
 };
 
 @:prefabHideInAddMenu
+@:prefabClean
 class FX extends Object3D implements BaseFX {
 
 	@:s public var duration : Float;

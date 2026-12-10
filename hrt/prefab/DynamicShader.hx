@@ -1,5 +1,6 @@
 package hrt.prefab;
 
+@:prefabClean
 class DynamicShader extends Shader {
 
 	@:persist var shaderDef : {> hrt.prefab.Cache.ShaderDef, ?sclass : Class<hxsl.Shader>, ?isShaderGraph : Bool } = { shader : null, inits : null };
@@ -56,7 +57,8 @@ class DynamicShader extends Shader {
 		// Optim: when the context allows it (eg, FX), the copies of a template clone its
 		// shader (fast macro copies), which already has the params of their props: no update of the params
 		// Saves lots of allocations in syncShaderVars
-		if( shared.cloneShaders && template != null && getShaderDefinition() != null && shaderDef.sclass != null ) {
+		var template = template ?? this;
+		if( shared.cloneShaders && getShaderDefinition() != null && shaderDef.sclass != null ) {
 			if( template.templateShader == null ) {
 				// makeShader() also sets the live shader of the template : keep it unchanged
 				var live = template.shader;

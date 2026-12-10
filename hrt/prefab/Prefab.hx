@@ -39,6 +39,12 @@ abstract ContextMake(ContextShared) from ContextShared to ContextShared {
 	}
 }
 
+@:structInit
+class InstantiateContext {
+	public var root2d : h2d.Object = null;
+	public var root3d : h3d.scene.Object = null;
+}
+
 #if (editor || editor_hl)
 enum TreeChangedResult {
 	Skip; /**Don't rebuild this prefab**/
@@ -189,6 +195,36 @@ class Prefab {
 	}
 
 	/**
+		Makes this prefab under `ctx.root2d` / `ctx.root3d` (created if null), leaving this prefab untouched.
+		Allows to make() the same prefab many times without side effects, and is faster than clone().make() if the whole prefab tree support clean(), otherwise it
+		falls back to doing a clone and make.
+	**/
+	public function instantiate( ?ctx : InstantiateContext ) : InstantiateContext {
+		if (parent != null)
+			throw "instantiate() must be called on a root prefab";
+
+		ctx ??= {};
+		ctx.root2d ??= new h2d.Object();
+		ctx.root3d ??= new h3d.scene.Object();
+
+		if (shared.canClean) {
+			var wasInstance = shared.isInstance;
+			shared.isInstance = true;
+			shared.root2d = shared.current2d = ctx.root2d;
+			shared.root3d = shared.current3d = ctx.root3d;
+
+			make();
+			clean();
+
+			shared.isInstance = wasInstance;
+		} else {
+			make(new ContextShared(shared.currentPath, ctx.root2d, ctx.root3d));
+		}
+
+		return ctx;
+	}
+
+	/**
 		Create a copy of the data this prefab and all of its children (unless `withChildren` is `false`), without calling `make()` on them.
 		If `parent` is given, then `sh` will be set to `parent.shared`. If `parent` and `sh` is null, `sh` will be set to a new context shared will be created.
 		The `parent` and `sh` are then given to the clone constructor.
@@ -208,6 +244,7 @@ class Prefab {
 				#end
 			}
 		}
+		sh.canClean = sh.canClean && shared.canClean;
 
 		var thisClass = Type.getClass(this);
 
@@ -269,6 +306,7 @@ class Prefab {
 		Object created by the prefabs can keep a reference to the prefab that created them, but they must only use that ref to read fields marked @:s, @:c and @:persist (or if they must modify their prefab, they
 		must check that the prefab still reference them, for example by doing `prefab.local3d == this`).
 		For that reason, it's important that these fields stay the same after a make(); clean(); make(); cycle. This can be tested with the MakeCleanTest class.
+		make prefabs that properly support clean with @:prefabClean (@:prefabClean is not inherited automatically)
 	**/
 	public final function clean() : Void {
 		resetInstanceVars(false);
@@ -1079,12 +1117,22 @@ class Prefab {
 
 		prefabInstance.load(data);
 
+		var sh = prefabInstance.shared;
+		var dontMake = !prefabInstance.shouldBeInstanciated();
+		if (dontMake)
+			sh.loadDontMake++;
+		else if (sh.loadDontMake == 0 && !prefabInstance.supportsClean())
+			sh.canClean = false;
+
 		var children : Array<Dynamic> = Reflect.field(data, "children");
 		if (children != null) {
 			for (child in children) {
 				createFromDynamic(child, prefabInstance);
 			}
 		}
+
+		if (dontMake)
+			sh.loadDontMake--;
 
 		return prefabInstance;
 	}

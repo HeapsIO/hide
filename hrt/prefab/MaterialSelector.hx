@@ -16,6 +16,7 @@ typedef SelectedPass = {
 }
 
 @:prefabIcon(HuiRes.ui.icons.prefab.material_selector)
+@:prefabClean
 class MaterialSelector extends hrt.prefab.Prefab {
 	public static var CONFIG_KEY = "materialSelector";
 

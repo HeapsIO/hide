@@ -218,6 +218,7 @@ class FX2DAnimation extends h2d.Object implements BaseFX.IFXAnimation {
 }
 
 @:prefabHideInAddMenu
+@:prefabClean
 class FX2D extends Object2D implements BaseFX {
 
 	@:s public var duration : Float;

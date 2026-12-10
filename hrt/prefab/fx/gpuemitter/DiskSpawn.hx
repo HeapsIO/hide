@@ -18,6 +18,7 @@ class DiskSpawnShader extends ComputeUtils {
 	}
 }
 
+@:prefabClean
 class DiskSpawn extends SpawnShader {
 	@:s var minRadius : Float = 0.2;
 	@:s var maxRadius : Float = 1.0;

@@ -15,6 +15,7 @@ class CubeSpawnShader extends ComputeUtils {
 	}
 }
 
+@:prefabClean
 class CubeSpawn extends SpawnShader {
 	@:s var cubeEdge : Float = 1.0;
 

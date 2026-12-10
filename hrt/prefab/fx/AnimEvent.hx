@@ -1,5 +1,6 @@
 package hrt.prefab.fx;
 
+@:prefabClean
 class AnimEvent extends hrt.prefab.fx.Event {
 
 	@:s public var animation: String;

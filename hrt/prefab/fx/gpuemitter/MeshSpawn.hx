@@ -103,6 +103,7 @@ class MeshSpawnShader extends ComputeUtils {
 	}
 }
 
+@:prefabClean
 class MeshSpawn extends SpawnShader {
 
 	override function makeShader() {

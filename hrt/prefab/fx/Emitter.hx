@@ -1747,6 +1747,7 @@ class EmitterObject extends h3d.scene.Object {
 @:prefabName("Emitter")
 @:prefabIcon(hrt.ui.HuiRes.ui.icons.prefab.emitter)
 @:build(hrt.prefab.fx.EmitterMacros.build())
+@:prefabClean
 class Emitter extends Object3D {
 
 	// PROPERTIES

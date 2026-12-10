@@ -14,6 +14,7 @@ class CullingContainerObject extends h3d.scene.Object {
 }
 
 @:prefabIcon(HuiRes.ui.icons.prefab.culling_container)
+@:prefabClean
 class CullingContainer extends Object3D {
 	@:s var cullDistance : Float = 100;
 
