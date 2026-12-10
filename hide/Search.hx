@@ -5,9 +5,6 @@ typedef SearchRanges = Array<Int>;
 
 typedef SearchQuery = Array<String>;
 
-typedef FuzzySearchResult = {lastCharPos: Int, distance: Int};
-typedef BatchFuzzySearchAsyncResult = {pos: Int, lastCharPos: Int, distance: Int};
-
 enum abstract MatchRank(Int) to Int {
 	var Exact;
 	var Prefix;
