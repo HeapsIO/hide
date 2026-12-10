@@ -100,7 +100,7 @@ class SubFX extends Reference implements hrt.prefab.fx.Event.IEvent{
 	#if editor
 
 	public function getDisplayInfo(ctx:hide.prefab.EditContext) {
-		var ref : BaseFX = Std.downcast(resolve(), FX) ?? Std.downcast(resolve(), FX2D);
+		var ref : BaseFX = (Std.downcast(resolve(), FX) : BaseFX) ?? Std.downcast(resolve(), FX2D);
 		return {
 			label: ref != null ? new haxe.io.Path(source).file + (speed != 1 ? ' x${hxd.Math.fmt(speed)}' : "") : "null",
 			length: ref != null ? ref.duration / speed : 1.0,
