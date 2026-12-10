@@ -547,6 +547,54 @@ class Gym extends hide.ui.View<{}> {
 		}
 
 		{
+			var sliders = section(element, "Hide Sliders");
+			hide.html.Html.build(sliders.get(0),
+				<div>
+					<h1>Default</h1>
+					<hide-slider id="defaultSlider"/>
+
+					<h1>Range [0, 10] with unit</h1>
+					<hide-slider id="rangeSlider" unit="m/s"/>
+
+					<h1>Int, wrapping in [0, 360]</h1>
+					<hide-slider id="intSlider" unit="°"/>
+
+					<h1>Exponential [0.01, 100]</h1>
+					<hide-slider id="expSlider"/>
+
+					<h1>Indeterminate</h1>
+					<hide-slider id="indeterminateSlider"/>
+				</div>
+			);
+
+			rangeSlider.min = 0;
+			rangeSlider.max = 10;
+			rangeSlider.showRange = true;
+			rangeSlider.value = 2.5;
+
+			intSlider.int = true;
+			intSlider.wrap = true;
+			intSlider.min = 0;
+			intSlider.max = 360;
+			intSlider.value = 90;
+
+			expSlider.expScale = 1.2;
+			expSlider.min = 0.01;
+			expSlider.max = 100;
+			expSlider.showRange = true;
+			expSlider.value = 1;
+
+			indeterminateSlider.indeterminate = true;
+
+			for (slider in [defaultSlider, rangeSlider, intSlider, expSlider, indeterminateSlider]) {
+				slider.onValueChange = (v, isTemporary, doSnap) -> {
+					slider.indeterminate = false;
+					slider.value = slider.int ? Math.round(v) : v;
+				};
+			}
+		}
+
+		{
 			var search = section(element, "Search Files");
 			hide.html.Html.build(search.get(0),
 				<div>

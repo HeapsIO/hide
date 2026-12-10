@@ -54,7 +54,7 @@ class Slider<T:Float> extends Widget<T> {
 
 
 	#if js
-	var slider: js.html.InputElement;
+	var slider: hide.html.comp.Slider;
 	#elseif hui
 	var slider: hrt.ui.HuiSlider;
 	#else
@@ -62,10 +62,6 @@ class Slider<T:Float> extends Widget<T> {
 	#end
 
 	public var showRange: Bool = false;
-	var subPixelSlide : Float = 0;
-	var startValueLinear : Float = 0;
-	var expScale : Null<Float> = null;
-	var polyScale : Null<Float> = null;
 
 	function parseScaleParam(param: Dynamic, def: Float) : Null<Float>  {
 		if (param is Bool) {
@@ -83,8 +79,8 @@ class Slider<T:Float> extends Widget<T> {
 	}
 
 	function makeInput() : NativeElement {
-		expScale = parseScaleParam(exp, 1.2);
-		polyScale = parseScaleParam(poly, 2.0);
+		var expScale = parseScaleParam(exp, 1.2);
+		var polyScale = parseScaleParam(poly, 2.0);
 
 		if (expScale != null && polyScale != null) {
 			throw "Slider can't be both exp and poly";
@@ -95,147 +91,21 @@ class Slider<T:Float> extends Widget<T> {
 
 		#if js
 
-		var container = js.Browser.document.createElement("kit-slider");
-		slider = js.Browser.document.createInputElement();
-		container.append(slider);
-
-		if (unit != null) {
-			var unitElement = js.Browser.document.createElement("kit-unit");
-			container.append(unitElement);
-			unitElement.textContent = unit;
-		}
+		slider = hide.html.comp.Slider.create();
+		slider.unit = unit;
+		slider.step = step;
+		slider.int = int;
+		slider.wrap = wrap;
+		slider.expScale = expScale;
+		slider.polyScale = polyScale;
 
 		if (tooltip == null)
 			slider.title = "Shift : Precise movement\nCtrl : Fast Movement";
 
-		var capture = false;
-		var hasMoved = false;
-		var ignoreMoveEvents = 2;
-		slider.addEventListener("pointerdown", (e: js.html.PointerEvent) -> {
-			if (e.button != 0)
-				return;
+		slider.onValueChange = (v, isTemporary, doSnap) -> slideTo(cast v, isTemporary, doSnap);
+		slider.addEventListener("input", (e: js.html.InputEvent) -> broadcastValueChange(true));
 
-			e.preventDefault();
-			e.stopPropagation();
-
-			slider.setPointerCapture(e.pointerId);
-			slider.requestPointerLock();
-			subPixelSlide = 0;
-			startValueLinear = valueToLinear(value);
-			capture = true;
-			hasMoved = false;
-			ignoreMoveEvents = 2;
-		});
-
-		slider.addEventListener("pointermove", (e: js.html.PointerEvent) -> {
-			if (!capture)
-				return;
-
-			// Ignore nth move events to remove some weirdness with display scaling
-			if (ignoreMoveEvents > 0) {
-				ignoreMoveEvents--;
-				return;
-			}
-
-			e.preventDefault();
-			e.stopPropagation();
-
-
-
-			var min = min != null ? valueToLinear(min) : null;
-			var max = max != null ? valueToLinear(max) : null;
-
-			var mult : Float = int ? null : step;
-			if (min != null && max != null && mult == null) {
-				mult = (max - min) / 1000.0;
-			}
-			if (mult == null) {
-				if (int) {
-					mult = 0.01 * (step ?? 1.0);
-				} else {
-					mult = 0.01;
-				}
-			}
-			if (e.ctrlKey) mult *= 10.0;
-			if (e.shiftKey) mult /= 10.0;
-
-			subPixelSlide += e.movementX / slider.ownerDocument.defaultView.devicePixelRatio * mult;
-
-			var newValueLinear = startValueLinear + subPixelSlide;
-
-			if (wrap && min != null && max !=null) {
-				var size = max - min;
-				newValueLinear = ((newValueLinear - min + size) % size) + min;
-			} else {
-				if (min != null)
-					newValueLinear = hxd.Math.max(newValueLinear, min);
-				if (max != null)
-					newValueLinear = hxd.Math.min(newValueLinear, max);
-			}
-
-			subPixelSlide = newValueLinear - startValueLinear;
-
-			slideTo(cast linearToValue(newValueLinear), true);
-			hasMoved = true;
-		});
-
-		slider.addEventListener("pointerup", (e: js.html.PointerEvent) -> {
-			if (!capture)
-				return;
-
-			e.preventDefault();
-			e.stopPropagation();
-			capture = false;
-			slider.ownerDocument.exitPointerLock();
-
-			if (!hasMoved) {
-				slider.focus();
-				slider.select();
-			} else {
-				slideTo(value, false);
-			}
-		});
-
-		var inputSave = null;
-		slider.addEventListener("focus", (e: js.html.InputEvent) -> {
-			inputSave = slider.value;
-		});
-
-		slider.addEventListener("keydown", (e: js.html.KeyboardEvent) -> {
-			if (e.key == "Enter") {
-				e.preventDefault();
-				e.stopPropagation();
-				slider.blur();
-			} else if (e.key == "Escape") {
-				e.preventDefault();
-				e.stopPropagation();
-				if (inputSave != null)
-					slider.value = inputSave;
-				inputSave = null;
-				slider.blur();
-			}
-		});
-
-		slider.addEventListener("input", (e: js.html.InputEvent) -> {
-			var newValue = Std.parseFloat(slider.value);
-			if (!Math.isNaN(newValue)) {
-				broadcastValueChange(true);
-			}
-		});
-
-		slider.addEventListener("blur", (e: js.html.FocusEvent) -> {
-			// only trigger a change if the value was edited
-			if (slider.value == displayValue())
-				return;
-			var newValue = Std.parseFloat(slider.value);
-			if (Math.isNaN(newValue)) {
-				syncValueUI();
-				return;
-			}
-			slideTo(cast newValue, false, false);
-		});
-
-		return container;
+		return slider;
 		#elseif hui
 		var s = new hrt.ui.HuiSlider();
 		s.decimals = decimals;
@@ -350,62 +220,25 @@ class Slider<T:Float> extends Widget<T> {
 		return v;
 	}
 
-	function linearToValue(v: Float) : Float {
-		if (expScale != null)
-			return hxd.Math.pow(expScale, v);
-		if (polyScale != null)
-			return hxd.Math.pow(v, polyScale);
-		return v;
-	}
-
-	function valueToLinear(v:Float) : Float {
-		if (expScale != null)
-			return hxd.Math.logBase(v, expScale);
-		if (polyScale != null)
-			return hxd.Math.pow(v, 1.0/polyScale);
-		return v;
-	}
-
 	override function customIndeterminate():Bool {
 		return true;
 	}
-
-	#if js
-	function displayValue() : String {
-		return Std.string(int ? value : hxd.Math.fmt(value));
-	}
-	#end
 
 	override function syncValueUI() {
 		if (slider == null)
 			return;
 
-		if (isIndeterminate()) {
-			#if js
-			slider.value = "---";
-			#end
-			return;
-		}
 		#if js
-		slider.value = displayValue();
+		slider.min = min;
+		slider.max = max;
+		slider.showRange = showRange;
+		slider.indeterminate = isIndeterminate();
+		slider.value = value;
 		#elseif hui
+		if (isIndeterminate())
+			return;
 		slider.value = value;
 		#end
-
-		if (showRange && min != null && max != null) {
-			var min : Float = valueToLinear(min);
-			var max : Float = valueToLinear(max);
-			var value : Float = valueToLinear(value);
-
-			var alpha = hxd.Math.clamp((value - min) / (max - min)) * 100;
-			#if js
-			slider.style.background = 'linear-gradient(to right, var(--range-fill) ${alpha}%, var(--widget-bg) ${alpha}%)';
-			#end
-		} else {
-			#if js
-			slider.style.background = null;
-			#end
-		}
 	}
 
 	function getDefaultFallback() : T {

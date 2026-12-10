@@ -182,6 +182,7 @@ class TemporalFiltering extends hrt.prefab.rfx.RendererFX {
 	public var pass = new h3d.pass.ScreenFx(new TemporalFilteringShader());
 	var curMatNoJitter = new h3d.Matrix();
 	var prevMatJittered = new h3d.Matrix();
+	var prevProjJittered = new h3d.Matrix();
 	var historyIndex = 0;
 
 	override function start( r:h3d.scene.Renderer) {
@@ -213,6 +214,7 @@ class TemporalFiltering extends hrt.prefab.rfx.RendererFX {
 			ctx.camera.getInverseProj();
 			s.cameraInverseViewProj.initInverse(curMatNoJitter);
 			@:privateAccess r.ctx.cameraPreviousViewProj.load(prevMatJittered);
+			@:privateAccess r.ctx.cameraPrevProj.load(prevProjJittered);
 		}
 	}
 
@@ -243,6 +245,7 @@ class TemporalFiltering extends hrt.prefab.rfx.RendererFX {
 
 			// Remove Jitter for effects post TAA
 			prevMatJittered.load(r.ctx.camera.m);
+			prevProjJittered.load(r.ctx.camera.mproj);
 			r.ctx.camera.update();
 			// Update inverse proj
 			r.ctx.camera.getInverseProj();

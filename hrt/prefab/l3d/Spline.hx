@@ -327,6 +327,26 @@ class Spline extends hrt.prefab.Object3D {
 		return out;
 	}
 
+	public function getLocalCurvePoint(t: Float, ?tangent: h3d.Vector) : h3d.col.Point {
+		if (localSamples.length <= 1)
+			return null;
+		// samples loaded from the prefab don't have their realPointIndex
+		if (localSamples[localSamples.length - 1].realPointIndex == 0)
+			invalidateSamples();
+
+		t = hxd.Math.clamp(t, 0, 1);
+		var i = 0;
+		while (i < localSamples.length - 2 && localSamples[i + 1].t < t)
+			i++;
+		var s1 = localSamples[i], s2 = localSamples[i + 1];
+		var k = hxd.Math.lerp(s1.realPointIndex, s2.realPointIndex, (t - s1.t) / (s2.t - s1.t));
+		var idx = hxd.Math.imin(Std.int(k), loop ? points.length - 1 : points.length - 2);
+		var p1 = points[idx], p2 = points[(idx + 1) % points.length];
+		if (tangent != null)
+			tangent.load(getTangentBetween(k - idx, p1, p2));
+		return getPointBetween(k - idx, p1, p2);
+	}
+
 	inline public function getPoint(t: Float, ?out: h3d.col.Point) : h3d.col.Point {
 
 		if (worldSamples.length <= 1)
