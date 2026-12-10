@@ -223,7 +223,7 @@ class GPUEmitterObject extends h3d.scene.MeshBatch {
 		particleShader.particleStride = stride;
 	}
 
-	function dispatch(ctx : h3d.scene.RenderContext) {
+	override function dispatch(ctx : h3d.scene.RenderContext) {
 		if ( particleFormat == null )
 			particleFormat = getParticleFormat();
 		if ( particleBuffer == null || particleBuffer.format != particleFormat )
