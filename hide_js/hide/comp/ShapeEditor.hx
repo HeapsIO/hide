@@ -150,7 +150,7 @@ class ShapeEditor extends Component {
 
 		var lclOffsetPosition = new h3d.Vector(0, 0, 0);
 		var lclOffsetRotation = new h3d.Vector(0, 0, 0);
-		var lclOffsetScale = new h3d.Vector(0, 0, 0);
+		var lclScaleFactor = new h3d.Vector(0, 0, 0);
 
 		var initialShape = this.shapes[selectedShapeIdx];
 		var initialRelPos = new h3d.Matrix();
@@ -162,7 +162,7 @@ class ShapeEditor extends Component {
 		gizmo.onStartMove = function(_) {
 			lclOffsetPosition.set(0, 0, 0);
 			lclOffsetRotation.set(0, 0, 0);
-			lclOffsetScale.set(1, 1, 1);
+			lclScaleFactor.set(1, 1, 1);
 
 			initialShape = shapes[selectedShapeIdx];
 			initialRelPos.load(interactives[selectedShapeIdx].getTransform());
@@ -190,37 +190,34 @@ class ShapeEditor extends Component {
 				lclOffsetRotation.load(curRelPos.getEulerAngles() - initialRelPos.getEulerAngles());
 
 			 if (scale != null)
-				lclOffsetScale.load(scale);
+				lclScaleFactor.load(scale);
 
 			// Update interactive
 			switch (initialShape) {
 				case Box(center, rotation, x, y, z):
-					if (lclOffsetScale != null) {
+					if (lclScaleFactor != null) {
 						curRelPos.prependScale(1 / x, 1 / y, 1 / z);
-						curRelPos.prependScale(x + lclOffsetScale.x - 1, y + lclOffsetScale.y - 1, z + lclOffsetScale.z - 1);
+						curRelPos.prependScale(x * lclScaleFactor.x, y * lclScaleFactor.y, z * lclScaleFactor.z);
 					}
 
 				case Sphere(center, radius):
-					if (lclOffsetScale != null) {
-						var offsetRadius = lclOffsetScale.x != 1 ? lclOffsetScale.x : lclOffsetScale.y != 1 ? lclOffsetScale.y : lclOffsetScale.z;
-						offsetRadius -= 1;
+					if (lclScaleFactor != null) {
+						var radiusScale = lclScaleFactor.x != 1 ? lclScaleFactor.x : lclScaleFactor.y != 1 ? lclScaleFactor.y : lclScaleFactor.z;
 						curRelPos.prependScale(1 / radius, 1 / radius, 1 / radius);
-						curRelPos.prependScale(radius + offsetRadius, radius + offsetRadius, radius + offsetRadius);
+						curRelPos.prependScale(radius * radiusScale, radius * radiusScale, radius * radiusScale);
 					}
 
 				case Capsule(center, rotation, radius, height):
-					if (lclOffsetScale != null) {
-						if (lclOffsetScale.x == lclOffsetScale.y && lclOffsetScale.x == lclOffsetScale.z) {
-							var radiusOffset = lclOffsetScale.x == 1 ? lclOffsetScale.y : lclOffsetScale.x;
-							radiusOffset -= 1;
+					if (lclScaleFactor != null) {
+						if (lclScaleFactor.x == lclScaleFactor.y && lclScaleFactor.x == lclScaleFactor.z) {
+							var radiusScale = lclScaleFactor.x == 1 ? lclScaleFactor.y : lclScaleFactor.x;
 							curRelPos.prependScale(1 / radius, 1 / radius, 1 / height);
-							curRelPos.prependScale(radius + radiusOffset, radius + radiusOffset, height + lclOffsetScale.z - 1);
+							curRelPos.prependScale(radius * radiusScale, radius * radiusScale, height * lclScaleFactor.z);
 						}
 						else {
 							// We need to recreate the capsule prim if scale isn't uniform
-							var radiusOffset = lclOffsetScale.x == 1 ? lclOffsetScale.y : lclOffsetScale.x;
-							radiusOffset -= 1;
-							var newShape = Capsule(curRelPos.getPosition(), curRelPos.getEulerAngles(), radius + radiusOffset, height + lclOffsetScale.z - 1);
+							var radiusScale = lclScaleFactor.x == 1 ? lclScaleFactor.y : lclScaleFactor.x;
+							var newShape = Capsule(curRelPos.getPosition(), curRelPos.getEulerAngles(), radius * radiusScale, height * lclScaleFactor.z);
 							shapes[selectedShapeIdx] = newShape;
 							interactives[selectedShapeIdx].remove();
 							interactives[selectedShapeIdx] = getInteractive(newShape, true, rootDebugObj);
@@ -228,11 +225,10 @@ class ShapeEditor extends Component {
 					}
 
 				case Cylinder(center, rotation, radius, height):
-					if (lclOffsetScale != null) {
-						var radiusOffset = lclOffsetScale.x == 1 ? lclOffsetScale.y : lclOffsetScale.x;
-						radiusOffset -= 1;
+					if (lclScaleFactor != null) {
+						var radiusScale = lclScaleFactor.x == 1 ? lclScaleFactor.y : lclScaleFactor.x;
 						curRelPos.prependScale(1 / radius, 1 / radius, 1 / height);
-						curRelPos.prependScale(radius + radiusOffset, radius + radiusOffset, height + lclOffsetScale.z - 1);
+						curRelPos.prependScale(radius * radiusScale, radius * radiusScale, height * lclScaleFactor.z);
 					}
 
 				default:
@@ -244,24 +240,21 @@ class ShapeEditor extends Component {
 		gizmo.onFinishMove = function() {
 			var newShape = switch(shapes[selectedShapeIdx]) {
 				case Box(center, rotation, sizeX, sizeY, sizeZ):
-					Box(center + lclOffsetPosition, rotation + lclOffsetRotation, sizeX + lclOffsetScale.x - 1, sizeY + lclOffsetScale.y - 1, sizeZ + lclOffsetScale.z - 1);
+					Box(center + lclOffsetPosition, rotation + lclOffsetRotation, sizeX * lclScaleFactor.x, sizeY * lclScaleFactor.y, sizeZ * lclScaleFactor.z);
 				case Sphere(center, radius):
-					var offsetRadius = lclOffsetScale.x != 1 ? lclOffsetScale.x : lclOffsetScale.y != 1 ? lclOffsetScale.y : lclOffsetScale.z;
-					offsetRadius -= 1;
-					Sphere(center + lclOffsetPosition, radius + offsetRadius);
+					var radiusScale = lclScaleFactor.x != 1 ? lclScaleFactor.x : lclScaleFactor.y != 1 ? lclScaleFactor.y : lclScaleFactor.z;
+					Sphere(center + lclOffsetPosition, radius * radiusScale);
 				case Capsule(center, rotation, radius, height):
-					if (lclOffsetScale.x == lclOffsetScale.y && lclOffsetScale.x == lclOffsetScale.z) {
-						var radiusOffset = lclOffsetScale.x == 1 ? lclOffsetScale.y : lclOffsetScale.x;
-						radiusOffset -= 1;
-						Capsule(center + lclOffsetPosition, rotation + lclOffsetRotation, radius + radiusOffset, height + lclOffsetScale.z - 1);
+					if (lclScaleFactor.x == lclScaleFactor.y && lclScaleFactor.x == lclScaleFactor.z) {
+						var radiusScale = lclScaleFactor.x == 1 ? lclScaleFactor.y : lclScaleFactor.x;
+						Capsule(center + lclOffsetPosition, rotation + lclOffsetRotation, radius * radiusScale, height * lclScaleFactor.z);
 					}
 					else {
 						Capsule(center, rotation, radius, height);
 					}
 				case Cylinder(center, rotation, radius, height):
-					var radiusOffset = lclOffsetScale.x == 1 ? lclOffsetScale.y : lclOffsetScale.x;
-					radiusOffset -= 1;
-					Cylinder(center + lclOffsetPosition, rotation + lclOffsetRotation, radius + radiusOffset, height + lclOffsetScale.z - 1);
+					var radiusScale = lclScaleFactor.x == 1 ? lclScaleFactor.y : lclScaleFactor.x;
+					Cylinder(center + lclOffsetPosition, rotation + lclOffsetRotation, radius * radiusScale, height * lclScaleFactor.z);
 			}
 
 			shapes[selectedShapeIdx] = newShape;
