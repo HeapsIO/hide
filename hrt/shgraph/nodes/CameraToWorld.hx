@@ -15,13 +15,13 @@ class CameraToWorld extends ShaderNodeHxsl {
 
 		@sgconst var translate : Int;
 
-		@global var camera : { var inverseView : Mat4; };
+		@global var camera : { var invView : Mat4; };
 
 		function fragment() {
 			if (translate == 1)
-				output = input * camera.inverseView.mat3x4();
+				output = input * camera.invView.mat3x4();
 			else
-				output = input * camera.inverseView.mat3();
+				output = input * camera.invView.mat3();
 		}
 	};
 
