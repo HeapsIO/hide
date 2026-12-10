@@ -133,8 +133,6 @@ class EmitterHelper {
 	//   a budget of moves and a merge sort past it, an arbitrary threshold, and both sorts paid in the worst case.
 	// Here the worst case is a merge sort of single particles plus the pass, with nothing to tune.
 	public static function depthSort( parts : PartArray, list : Int ) : Int {
-		// bins[i] : NONE or the merge of 2^i runs, the earlier runs in the higher bins
-		static var bins = [for( i in 0...32 ) NONE];
 		var top = 0;
 		while( list != NONE ) {
 			// cut the run starting at `list`
@@ -166,6 +164,8 @@ class EmitterHelper {
 	}
 
 	static inline var NONE = ParticleInstance.NONE;
+	// bins[i] : NONE or the merge of 2^i runs, the earlier runs in the higher bins
+	static var bins = [for( i in 0...32 ) NONE];
 
 	static inline function inOrder( parts : PartArray, a : Int, b : Int ) {
 		return parts[a].distToCam >= parts[b].distToCam;

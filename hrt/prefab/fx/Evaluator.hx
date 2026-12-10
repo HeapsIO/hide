@@ -73,6 +73,7 @@ class Evaluator {
 	public static inline var RAND_SIZE = 4096;
 	public static inline var RAND_STEP = 0x9E3779B1;
 	public static var RAND : haxe.ds.Vector<Float> = makeRand();
+	static var tmpColor = new h3d.Vector4();
 
 	static function makeRand() {
 		var r = new hxd.Rand(0x5EED);
@@ -189,7 +190,6 @@ class Evaluator {
 			case VVector(x, y, z):
 				vec.set(getFast(pidx, x, time), getFast(pidx, y, time), getFast(pidx, z, time));
 			case VGradient(g):
-				static var tmpColor = new h3d.Vector4();
 				g.eval(time, tmpColor);
 				vec.set(tmpColor.r, tmpColor.g, tmpColor.b);
 			case VZero:

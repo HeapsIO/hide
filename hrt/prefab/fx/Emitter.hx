@@ -199,8 +199,8 @@ class ParticleInstance {
 	function updateAbsPos(emitter: EmitterObject, out: SMatrix3x4) {
 		var prefab = emitter.prefab;
 		var v = new h3d.Vector4();
-		static var absPos = new h3d.Matrix();
-		static var localMat = new h3d.Matrix();
+		static var absPos = h3d.Matrix.I();
+		static var localMat = h3d.Matrix.I();
 
 		switch( prefab.alignMode ) {
 			case Screen|Axis:
@@ -252,7 +252,7 @@ class ParticleInstance {
 			o.x *= sx;
 			o.y *= sy;
 			o.z *= sz;
-			static var rot = new h3d.Matrix();
+			static var rot = h3d.Matrix.I();
 			inline qRot.toQuat().toMatrix(rot);
 			o.transform3x3(rot);
 			pos.x += o.x;
@@ -402,7 +402,7 @@ class ParticleInstance {
 			var factorOverTime = emitter.curOrbitSpeedMultiplier;
 			v.scale3(factorOverTime * (Math.PI / 180.0));
 
-			static var rot = new h3d.Matrix();
+			static var rot = h3d.Matrix.I();
 			rot.initRotation(v.x * dt, v.y * dt, v.z * dt);
 
 			// Rotate in emitter space and convert back to particle space
@@ -637,7 +637,7 @@ class EmitterObject extends h3d.scene.Object {
 				meshPrimitive = Std.downcast(mesh.primitive, h3d.prim.MeshPrimitive);
 				meshMaterial = mesh.material;
 				var absPos = mesh.getAbsPos();
-				static var invEmitMat = new h3d.Matrix();
+				static var invEmitMat = h3d.Matrix.I();
 				invEmitMat.initInverse(baseEmitMat);
 				meshTransform.multiply(absPos, invEmitMat);
 				if (prefab.applyMeshTransform)
@@ -1021,8 +1021,8 @@ class EmitterObject extends h3d.scene.Object {
 			}
 
 			static var emitterQuat = new h3d.Quat();
-			static var mat = new h3d.Matrix();
-			static var invParent = new h3d.Matrix();
+			static var mat = h3d.Matrix.I();
+			static var invParent = h3d.Matrix.I();
 			switch( prefab.simulationSpace ) {
 				case Local:
 					var parentPos = parentNonEmitter.getAbsPos();
@@ -1336,11 +1336,11 @@ class EmitterObject extends h3d.scene.Object {
 			var cam = scene?.camera;
 			if (cam == null)
 				return;
-			static var invCam = new h3d.Matrix();
+			static var invCam = h3d.Matrix.I();
 			invCam.initInverse(cam.mcam);
 
 			if(prefab.simulationSpace == Local) {  // Compensate parent rotation
-				static var invParent = new h3d.Matrix();
+				static var invParent = h3d.Matrix.I();
 				invParent.load(parentNonEmitter.getAbsPos());
 				var s = invParent.getScale();
 				invParent.prependScale(1.0 / s.x, 1.0 / s.y, 1.0 / s.z);
@@ -1418,7 +1418,7 @@ class EmitterObject extends h3d.scene.Object {
 		if(batch == null) return;
 		batch.begin(hxd.Math.nextPOT(prefab.maxCount));
 
-		static var worldMat = new h3d.Matrix();
+		static var worldMat = h3d.Matrix.I();
 		inline function emit(i: Int) {
 			var p = particles[i];
 			if (p.life > p.lifeTime)
