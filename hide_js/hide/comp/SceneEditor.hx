@@ -1027,14 +1027,13 @@ class SceneEditor {
 
 	public var showOverlays : Bool = true;
 	public var gridStep : Float = 0.;
-	public var gridSize : Int;
 	public var showGrid = false;
 
 	var outlineRfx : hrt.prefab.rfx.Outline;
 	var viewportAxis : hrt.tools.ViewportAxis = null;
 	var guide2d : h2d.Object = null;
 	var grid2d : h2d.Graphics = null;
-	var grid : h3d.scene.Graphics;
+	var grid : hrt.tools.Grid;
 	var rootDebugCollider : h3d.scene.Object = null;
 
 	var currentRenderProps: hrt.prefab.RenderProps;
@@ -1307,42 +1306,28 @@ class SceneEditor {
 		if(!showGrid || !showOverlays || camera2D)
 			return;
 
-		grid = new h3d.scene.Graphics(scene.s3d);
-		grid.scale(1);
-		grid.material.mainPass.setPassName("overlay");
-
-		  if (snapToggle) {
-	 		gridStep = snapMoveStep;
-		  }
-		  else {
-				gridStep = ide.currentConfig.get("sceneeditor.gridStep");
-		  }
-		gridSize = ide.currentConfig.get("sceneeditor.gridSize");
+		if (snapToggle) {
+			gridStep = snapMoveStep;
+		}
+		else {
+			gridStep = ide.currentConfig.get("sceneeditor.gridStep");
+		}
 
 		var col = h3d.Vector.fromColor(scene?.engine?.backgroundColor ?? 0);
 		var hsl = col.toColorHSL();
-
-		  var mov = 0.1;
-
-		  if (snapToggle) {
-				mov = 0.2;
-				hsl.y += (1.0-hsl.y) * 0.2;
-		  }
-		if(hsl.z > 0.5) hsl.z -= mov;
+		var mov = 0.1;
+		if (snapToggle) {
+			mov = 0.2;
+			hsl.y += (1.0-hsl.y) * 0.2;
+		}
+		if (hsl.z > 0.5) hsl.z -= mov;
 		else hsl.z += mov;
 
 		col.makeColor(hsl.x, hsl.y, hsl.z);
 
-		grid.lineStyle(1.0, col.toColor(), 1.0);
-		for(i in 0...(hxd.Math.floor(gridSize / gridStep) + 1)) {
-			grid.moveTo(i * gridStep, 0, 0);
-			grid.lineTo(i * gridStep, gridSize, 0);
-
-			grid.moveTo(0, i * gridStep, 0);
-			grid.lineTo(gridSize, i * gridStep, 0);
-		}
-		grid.lineStyle(0);
-		grid.setPosition(-1 * gridSize / 2, -1 * gridSize / 2, 0);
+		grid = new hrt.tools.Grid(scene.s3d);
+		grid.lineSpacing = gridStep;
+		grid.color = col.toColor();
 	}
 
 	public function createGrid(origin : Vector, normal : h3d.Vector, gridSize : Float, gridStep : Float, color : Vector) : h3d.scene.Object {
@@ -3591,8 +3576,9 @@ class SceneEditor {
 	public function setWireframe(val = true) {
 		var engine = scene.engine;
 		if( engine.driver.hasFeature(Wireframe) ) {
+			var gridMaterial = grid != null ? @:privateAccess grid.plane.material : null;
 			for( m in scene.s3d.getMaterials() ) {
-				if ( m.name == "$collider" )
+				if ( m.name == "$collider" || m == gridMaterial )
 					continue;
 				m.mainPass.wireframe = val;
 			}
