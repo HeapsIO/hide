@@ -96,8 +96,16 @@ class Html {
 	#end
 
 	/**
+		List of hide tags that are accepted by the build macro without having a matching component (used for tags that are just used for styling without custom js needs)
+	**/
+	static final tagWhitelist : Map<String, Bool> = [
+		"hide-contents" => true,
+		"hide-panel" => true,
+	];
+
+	/**
 		Creates a tree of elements from markup and appends it to `parent`. Nodes with an `id` are declared as typed locals.
-		`hide-*` tags create the web component `hide.html.comp.*`, other tags use `document.createElement`.
+		`hide-*` tags create the web component `hide.html.comp.*` if one exists, otherwise it errors if the tag is not registered inside tagWhitelist. These tags and non `hide-*` tags use `document.createElement`.
 		Attributes with a code value are set as properties when they start with `on` (event handlers), others with `setAttribute`, the value being converted to a string as in JS, or `toggleAttribute` for a `Bool`.
 		`$ident` / `${expr}` in a text appends the value, a `String` or a `js.html.Node`.
 	**/
@@ -153,12 +161,15 @@ class Html {
 				error("Arguments are not supported", m.pmin, m.pmax);
 			var type : ComplexType;
 			var create : Expr;
-			if (StringTools.startsWith(tag, "hide-")) {
-				var path = "hide.html.comp." + domkit.CssParser.cssToHaxe(tag.substr(5), false);
-				var t = try Context.getType(path) catch (_) error('Unknown web component $path', m.pmin, m.pmax);
-				type = Context.toComplexType(t);
+			var isHide = StringTools.startsWith(tag, "hide-");
+			var path = "hide.html.comp." + domkit.CssParser.cssToHaxe(tag.substr(5), false);
+			var component = isHide ? (try Context.getType(path) catch (_) null) : null;
+			if (component != null) {
+				type = Context.toComplexType(component);
 				create = macro @:pos(p) $p{path.split(".")}.create();
 			} else {
+				if (isHide && !tagWhitelist.exists(tag))
+					error('Unknown web component $path', m.pmin, m.pmax);
 				type = nativeType(tag);
 				create = macro @:pos(p) (cast js.Browser.document.createElement($v{tag}) : $type);
 			}

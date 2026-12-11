@@ -2,6 +2,7 @@
 	display: grid;	position: relative;
 	overflow: hidden;
 	gap: 2px;
+	flex-grow: 1;
 
 	/* gap: var(--splitter-size, 4px); */
 }
@@ -34,7 +35,7 @@ slot {
 		content: "";
 		position: absolute;
 		inset: 0 var(--inner);
-		background: var(--theme-crust);
+		/* background: var(--theme-crust); */
 	}
 
 	&:hover::before {

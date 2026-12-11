@@ -1,3 +1,4 @@
+
 :root {
 	interpolate-size: allow-keywords;
 }
@@ -9,7 +10,7 @@
 	--theme-surface-0: oklch(20.904% 0 0);
 	--theme-mantle: oklch(0.216 0 0);
 	--theme-base: oklch(0.243 0 0);
-	--theme-surface-0: oklch(0.300 0 0);
+	--theme-surface-0: oklch(0.27 0 0);
 	--theme-surface-1: oklch(0.333 0 0);
 	--theme-surface-2: oklch(0.400 0 0);
 
@@ -38,7 +39,15 @@
 	@function --hover(--c <color>) returns <color> {
 		result: color-mix(in oklch, var(--c), var(--theme-foreground) 6%);
 	}
+
+
 }
+
+/** Generate a background color based on --depth, plus an optional --o offset**/
+@function --depth-background(--o <integer> : 0) returns <color> {
+	--_c: calc((var(--depth, 0) + var(--o)) * 10 + 20);
+	result: rgba(var(--_c), var(--_c), var(--_c), 1.0);
+};
 
 @font-face {
 	font-family: 'FontAwesome';
@@ -6704,6 +6713,20 @@ blend-space-2d-root {
 
 		border-radius: var(--basic-border-radius);
 	}
+
+	.gym-html-demo {
+		height: 500px;
+		background-color: var(--theme-crust);
+
+		> hide-split-container {
+			height: 100%;
+		}
+	}
+
+	.html-gym-scene {
+		flex-grow: 1;
+		background-color: #1273BC;
+	}
 }
 
 
@@ -6732,20 +6755,81 @@ blend-space-2d-root {
 	display: none;
 }
 
+/** A basic container that pass its layout to the parent container **/
+hide-contents {
+	display: contents;
+}
+
 file-browser {
 	display: flex;
-	flex-direction: row;
-
-	&.vertical {
-		flex-direction: column;
-	}
-
-	&.single > .left {
-		flex: 1 1;
-	}
+	flex-direction: column;
 
 	height: 100%;
 	width: 100%;
+
+	background-color: #000;
+
+	.panels {
+		flex: 1 1;
+		min-height: 0;
+	}
+
+
+
+	hide-toolbar {
+		border-radius: var(--theme-border-radius);
+		background-color: #FF00FF;
+	}
+
+	.breadcrumbs {
+		flex: 1 1 auto;
+	}
+
+	/* Right aligned, alone or after the breadcrumbs */
+	.search-content fancy-search {
+		flex: 0 1 20em;
+		min-width: 10em;
+		max-width: none;
+		margin-inline-start: auto;
+	}
+
+	#panelContainer > div {
+		gap: 1px;
+	}
+
+	.breadcrumbs {
+		min-width: 0;
+		overflow: clip;
+
+		ol {
+			display: flex;
+			align-items: center;
+			margin: 0;
+			padding: 0;
+			list-style: none;
+		}
+
+		li {
+			display: flex;
+			align-items: center;
+			color: var(--fancy-quiet-text-color);
+
+		}
+
+		/* The empty alt text hides the divider from screen readers */
+		li + li::before {
+			content: "/" / "";
+			color: var(--fancy-quiet-text-color);
+		}
+
+		[aria-current="page"] {
+			color: var(--fancy-main-text-color);
+		}
+	}
+
+	hide-content[hidden], hide-toolbar[hidden], .left[hidden], .right[hidden] {
+		display: none;
+	}
 
 	fancy-scroll {
 		display: block;
@@ -6766,8 +6850,9 @@ file-browser {
 	}
 
 	.left {
-		width: 300px;
-		min-width: 100px;
+		--min-panel-size: 100px;
+		min-width: 0;
+		min-height: 0;
 		/* background-color: #222222; */
 		display: flex;
 		flex-direction: column;
@@ -6801,9 +6886,35 @@ file-browser {
 	}
 
 	.right {
-		flex: 1 1;
+		--min-panel-size: 100px;
+		position: relative;
+		min-width: 0;
+		min-height: 0;
 		display: flex;
 		flex-direction: column;
+
+		/* Over the gallery, so a right click on an empty folder still reaches it */
+		.no-results {
+			position: absolute;
+			inset: 0;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			gap: 8px;
+			pointer-events: none;
+			color: var(--fancy-quiet-text-color);
+
+			&[hidden], &:not(.for-search) .search-message, &.for-search .empty-message {
+				display: none;
+			}
+
+			.buttons {
+				display: flex;
+				gap: 8px;
+				pointer-events: auto;
+			}
+		}
 
 		.footer {
 			height: 12px;
@@ -6844,11 +6955,35 @@ fancy-icon {
 	&.fi-search 			{ mask-image: url("res/icons/svg/search.svg"); }
 }
 
+hide-panel {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	flex-grow: 1;
+	border-radius: var(--theme-border-radius);
+
+	--depth: 0;
+
+	background-color: var(--theme-surface-0);/**--depth-background(0);**/
+}
+
+hide-panel:has(hide-panel) {
+	background-color: #191919;
+}
+
+hide-panel:has(hide-panel hide-panel) {
+	background-color: #111;
+}
+
+
+
+hide-tab-container:not(.no-tab) > hide-panel:first-child {
+	border-start-start-radius: 0;
+}
 
 fancy-search {
 	position: relative;
 	flex: 1 1;
-	padding: 2px;
 	max-width: 400px;
 
 	&, * {
@@ -7176,12 +7311,6 @@ fancy-image {
 	background-repeat: no-repeat;
 	background-size: cover;
 	transform: scale(0.75,0.75);
-}
-
-fancy-breadcrumbs {
-	fancy-breadcrumbs-separator {
-		padding: 0.5em;
-	}
 }
 
 fancy-closable {

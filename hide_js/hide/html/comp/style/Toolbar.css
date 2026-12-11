@@ -4,5 +4,13 @@
 	align-items: center;
 	gap: 0.5em;
 
+	background-color: var(--theme-surface-0);
+	/* border-start-start-radius: var(--theme-border-radius); */
+	/* border-start-end-radius: var(--theme-border-radius); */
+
+
+	/* box-shadow: 2px 2px 2px rgba(0,0,0,0.5); */
+	border-bottom: 1px solid #252525;
+
 	padding: 2px 0.25em;
 }

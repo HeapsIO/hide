@@ -3,6 +3,7 @@
 	flex-direction: column;
 	overflow: hidden;
 	position: relative;
+	flex-grow: 1;
 
 	--hover-feedback-border: var(--theme-accent);
 	--hover-transient-background: color-mix(in oklch, var(--theme-accent), var(--theme-base) 30%);
@@ -38,7 +39,7 @@
 	display: flex;
 	flex-shrink: 0;
 	height: 28px;
-	background: var(--theme-crust);
+	/* background: var(--theme-crust); */
 }
 
 .tabs {
@@ -91,11 +92,34 @@
 	}
 
 	&.selected {
-		/* border-top: 2px solid var(--theme-accent); */
+		/* border-bottom: 1px solid #555; */
 
 		background: var(--tab-background);
 ;
 		color: #fff;
+	}
+}
+
+:host(.no-tab) {
+	.tab.selected {
+		background: transparent;
+		color: #999;
+		align-items: end;
+		padding-bottom: 2px;
+		font-style: italic;
+	}
+
+	.close {
+		display: none;
+	}
+}
+
+:host(.no-close) {
+	.tab {
+		padding-right: 6px;
+	}
+	.close {
+		display: none;
 	}
 }
 
@@ -115,10 +139,10 @@
 	}
 }
 
-slot {
+/* slot {
 	display: block;
 	flex: 1;
 	min-height: 0;
 	overflow: auto;
 	background-color: var(--tab-background);
-}
+} */

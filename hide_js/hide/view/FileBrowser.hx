@@ -28,7 +28,7 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 	var fileIcons: Element;
 
 	var root : FileEntry;
-	var breadcrumbs : Element;
+	var breadcrumbs : js.html.OListElement;
 
 	var layout(default, set): Layout;
 
@@ -40,16 +40,34 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 		state.savedLayout = layout;
 		saveState();
 
-		element.find("file-browser").toggleClass("vertical", layout == Vertical);
-		element.find("file-browser").toggleClass("single", layout == SingleTree);
+		browser.setAttribute("layout", cast layout);
 
-		element.find(".left").width(layout == Horizontal ? "300px" : "auto");  // reset splitter width
-		element.find(".left").height(layout == Vertical ? "300px" : "");  // reset splitter height
-		element.find(".left").toggle(layout != SingleMiniature);
-		element.find(".right").toggle(layout != SingleTree);
-		element.find(".splitter").toggle(layout != SingleTree && layout != SingleMiniature);
-		resize.layoutDirection = layout == Horizontal ? Horizontal : Vertical;
+		layoutButton.icon = switch (layout) {
+			case SingleTree: HideRes.icon.split_tree.entry.path;
+			case SingleMiniature: HideRes.icon.split_gallery.entry.path;
+			case Horizontal: HideRes.icon.split_horizontal.entry.path;
+			case Vertical: HideRes.icon.split_vertical.entry.path;
+		}
 
+		panels.setAttribute("direction", layout == Vertical ? "vertical" : "horizontal");
+
+		leftPanel.setAttribute("size", "300"); // reset splitter size
+		leftPanel.hidden = layout == SingleMiniature;
+		// alone, the tree fills the view
+		if (layout == SingleTree)
+			leftPanel.removeAttribute("anchor");
+		else
+			leftPanel.setAttribute("anchor", "previous");
+		rightPanel.hidden = layout == SingleTree;
+
+		navContent.hidden = layout == SingleTree;
+		galleryToolbar.hidden = layout != Vertical;
+		if (layout == Vertical)
+			galleryToolbar.moveBefore(navContent, null);
+		else
+			topToolbar.moveBefore(navContent, topToolbar.firstChild);
+
+		applySearch();
 		fullRefresh();
 
 		return newLayout;
@@ -69,32 +87,7 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 		menu.push({isSeparator: true});
 		menu.push({
 			label: "Display",
-			menu: [
-				{
-					label: "File Tree",
-					radio: () -> layout == SingleTree,
-					click: () -> layout = SingleTree,
-					stayOpen: true,
-				},
-				{
-					label: "Gallery",
-					radio: () -> layout == SingleMiniature,
-					click: () -> layout = SingleMiniature,
-					stayOpen: true,
-				},
-						{
-					label: "Horizontal",
-					radio: () -> layout == Horizontal,
-					click: () -> layout = Horizontal,
-					stayOpen: true,
-				},
-				{
-					label: "Vertical",
-					radio: () -> layout == Vertical,
-					click: () -> layout = Vertical,
-					stayOpen: true,
-				},
-			]
+			menu: layoutMenu(),
 		});
 
 		menu.push({
@@ -125,6 +118,35 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 		return menu;
 	}
 
+	function layoutMenu() : Array<hrt.ui.HuiMenu.MenuItem> {
+		return [
+			{
+				label: "File Tree",
+				radio: () -> layout == SingleTree,
+				click: () -> layout = SingleTree,
+				stayOpen: true,
+			},
+			{
+				label: "Gallery",
+				radio: () -> layout == SingleMiniature,
+				click: () -> layout = SingleMiniature,
+				stayOpen: true,
+			},
+			{
+				label: "Horizontal",
+				radio: () -> layout == Horizontal,
+				click: () -> layout = Horizontal,
+				stayOpen: true,
+			},
+			{
+				label: "Vertical",
+				radio: () -> layout == Vertical,
+				click: () -> layout = Vertical,
+				stayOpen: true,
+			},
+		];
+	}
+
 
 	var currentFolder : FileEntry;
 	var currentSearch : Array<FileEntry> = [];
@@ -132,19 +154,21 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 	var searchString: String = "";
 	var fancyGallery : hide.comp.FancyGallery<FileEntry>;
 	var fancyTree: hide.comp.FancyTree<FileEntry>;
-	var collapseSubfolders : Bool;
-	var collapseSubfoldersButton : js.html.Element;
 
-	var gallerySearchFullPath : Bool = false;
-	var gallerySearchFullPathButton : js.html.Element;
+	var search : hide.comp.FancySearch;
+	var noResults : js.html.Element;
 
-	var buttonBack : js.html.Element;
-	var buttonForward : js.html.Element;
+	var browser : js.html.Element;
+	var panels : hide.html.comp.SplitContainer;
+	var leftPanel : js.html.DivElement;
+	var rightPanel : js.html.DivElement;
+	var topToolbar : js.html.Element;
+	var galleryToolbar : js.html.Element;
+	var navContent : js.html.Element;
+	var layoutButton : hide.html.comp.Button;
+	var buttonBack : hide.html.comp.Button;
+	var buttonForward : hide.html.comp.Button;
 
-	var filterButton : js.html.Element;
-	var filterEnabled(default, set) : Bool;
-	var filters : Map<String, {exts: Array<String>, icon: String}> = [];
-	var filterState : Map<String, Bool> = [];
 	var delaySelectGallery: String = null;
 	var delaySelectFileTree: String = null;
 	var delayedSelectItem : FileEntry = null;
@@ -154,39 +178,6 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 
 	var favorites : Array<String>;
 	var favoritesTree : hide.comp.FancyTree<FavoriteEntry>;
-
-	function set_filterEnabled(v : Bool) {
-		var anySet = false;
-		for (key => value in filterState) {
-			if (value == true) {
-				anySet = true;
-				break;
-			}
-		}
-
-		filterEnabled = anySet && v;
-
-		filterButton.classList.toggle("selected", filterEnabled);
-		globalState.set("filterEnabled", filterEnabled);
-		queueGalleryRefresh();
-		return v;
-	}
-
-	function saveFilterState() {
-		globalState.set("filterState", [for(k in filterState.keys()) k]);
-	}
-
-	function syncCollapseSubfolders() {
-		collapseSubfoldersButton.classList.toggle("selected", collapseSubfolders);
-		globalState.set("collapseSubfolders", collapseSubfolders);
-		queueGalleryRefresh();
-	}
-
-	function syncGallerySearchFullPath() {
-		gallerySearchFullPathButton.classList.toggle("selected", gallerySearchFullPath);
-		globalState.set("gallerySearchFullPath", gallerySearchFullPath);
-		queueGalleryRefresh();
-	}
 
 	var galleryRefreshQueued = false;
 	function queueGalleryRefresh() {
@@ -218,29 +209,18 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 			fancyTree.selectItem(currentFolder);
 		}
 
-		if (searchString.length == 0 && !collapseSubfolders && !filterEnabled) {
+		// In SingleTree layout, the search filters the tree instead
+		var gallerySearch = layout == SingleTree ? "" : searchString;
+		if (gallerySearch.length == 0) {
 			currentSearch = currentFolder.children;
 			currentSearch = currentSearch.filter(filterFiles);
 			statFileFiltered = currentSearch.length;
 		} else {
-			var exts = [];
-			if (filterEnabled) {
-				for (name => active in filterState) {
-					if (active) {
-						for (ext in filters.get(name).exts) {
-							exts.push(ext);
-						}
-					}
-				}
-			}
-
-			var base = currentFolder.getRelPath();
-
-			var query = hide.comp.FancySearch.createSearchQuery(searchString);
+			var query = hide.comp.FancySearch.createSearchQuery(gallerySearch);
 
 			function rec(files: Array<FileEntry>) {
 				for (file in files) {
-					if (file.kind == Dir && (collapseSubfolders || searchString.length > 0)) {
+					if (file.kind == Dir) {
 						if (file.children == null) {
 							throw "null children";
 						}
@@ -251,40 +231,19 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 							continue;
 
 						statFileFiltered ++;
-						if (filterEnabled && file.kind == File) {
-							var ext = file.name.split(".").pop().toLowerCase();
 
-							if (!exts.contains(ext)) {
-								continue;
-							}
+						var ranges = hide.comp.FancySearch.computeSearchRanges(file.name, query);
+						if (ranges == null) {
+							continue;
 						}
-
-						if (searchString.length > 0) {
-							var name = if (gallerySearchFullPath) {
-								file.getRelPath().substr(base.length);
-							} else {
-								file.name;
-							}
-
-							var ranges = hide.comp.FancySearch.computeSearchRanges(name, query);
-							if (ranges == null) {
-								continue;
-							}
-
-							if (gallerySearchFullPath == true) {
-								for (i in 0...ranges.length) {
-									ranges[i] = hxd.Math.imax(ranges[i] - (name.length - file.name.length), 0);
-								}
-							}
-							currentSearchRanges.set(file, ranges);
-						}
+						currentSearchRanges.set(file, ranges);
 
 						currentSearch.push(file);
 					}
 				}
 			}
 
-			rec(currentFolder.children);
+			rec(root.children);
 		}
 
 		currentSearch.sort(FileEntry.compareFile);
@@ -292,6 +251,9 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 		statFileCount = currentSearch.length;
 		statFileFiltered -= statFileCount;
 		refreshStats();
+
+		noResults.hidden = currentSearch.length > 0;
+		noResults.classList.toggle("for-search", gallerySearch.length > 0);
 
 		for (i => _ in currentSearch) {
 			var child = currentSearch[currentSearch.length - i - 1];
@@ -339,7 +301,16 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 		queueGalleryRefresh();
 	}
 
-	var resize : hide.comp.ResizablePanel;
+	/**
+		The single search bar filters the tree in SingleTree layout, the gallery otherwise
+	**/
+	function applySearch() {
+		var treeSearch = layout == SingleTree ? searchString : "";
+		fancyTree.setSearch(treeSearch);
+		if (favorites.length > 0)
+			favoritesTree.element.parent().toggle(treeSearch.length == 0);
+		queueGalleryRefresh();
+	}
 
 	function filterFiles(entry: FileEntry) {
 		return !entry.ignored;
@@ -390,88 +361,72 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 
 		root = FileManager.inst.fileRoot;
 
-		var browserLayout = new Element('
-			<file-browser>
-				<div class="left">
-					<fancy-scroll>
-						<div class="top"></div>
-						<div class="bot"></div>
-					</fancy-scroll>
-				</div>
-				<div class="right" tabindex="-1">
-					<fancy-toolbar class="fancy-small shadow">
-						<fancy-button class="btn-back quiet" title="Go to parent folder">
-							<fancy-image style="background-image:url(\'res/icons/svg/back.svg\')"></fancy-image>
-						</fancy-button>
-						<fancy-button class="btn-forward quiet" title="Go to parent folder">
-							<fancy-image style="background-image:url(\'res/icons/svg/forward.svg\')"></fancy-image>
-						</fancy-button>
-						<fancy-button class="btn-parent quiet" title="Go to parent folder">
-							<fancy-image style="background-image:url(\'res/icons/svg/file_parent.svg\')"></fancy-image>
-						</fancy-button>
-						<fancy-breadcrumbs></fancy-breadcrumbs>
-						<fancy-flex-fill></fancy-flex-fill>
-
-
-						<fancy-button class="btn-collapse-folders">
-							<span class="ico ico-folder-open-o" title="Display all files in subfolders"></span>
-						</fancy-button>
-						<fancy-separator></fancy-separator>
-
-						<fancy-button class="btn-filter" title="Filter file by type">
-							<span class="ico ico-filter"></span>
-						</fancy-button>
-
-						<fancy-button class="compact bnt-filter-dropdown" title="Choose filters"></fancy-button>
-
-						<fancy-separator></fancy-separator>
-
-						<fancy-search class="fb-search"></fancy-search>
-						<fancy-button class="btn-seach-full-path" title="Search in files path in addition of the files name">
-							<fancy-icon class="med" style="mask-image:url(\'res/icons/svg/search_folder.svg\')"></fancy-icon>
-						</fancy-button>
-					</fancy-toolbar>
-					<fancy-gallery></fancy-gallery>
-					<fancy-toolbar class="footer">
-					<fancy-flex-fill></fancy-flex-fill>
-					<span class="stats"></span>
-					<fancy-toolbar>
-				</div>
+		hide.html.Html.build(element.get(0),
+			<file-browser id="browserElement">
+				<hide-toolbar id="topBar" role="toolbar" aria-label="File browser">
+					<hide-contents id="navContentElement" class="nav-content">
+						<hide-group>
+							<hide-button id="backButton" class="quiet medium-square" title="Back" aria-label="Back" icon={HideRes.icon.back} onclick={previousDir}/>
+							<hide-button id="forwardButton" class="quiet medium-square" title="Forward" aria-label="Forward" icon={HideRes.icon.forward} onclick={forwardDir}/>
+							<hide-button class="quiet medium-square" title="Go to parent folder" aria-label="Go to parent folder" icon={HideRes.icon.back_one_level} onclick={() -> if (currentFolder.parent != null) openDir(currentFolder.parent, true)}/>
+						</hide-group>
+						<nav class="breadcrumbs" aria-label="Breadcrumbs">
+							<ol id="breadcrumbList"></ol>
+						</nav>
+					</hide-contents>
+					<hide-contents id="searchBar" class="search-content">
+						<fancy-search id="searchElement"></fancy-search>
+						<hide-button id="layoutMenuButton" class="quiet medium-square dropdown" title="Layout" aria-label="Layout" onclick={() -> hide.comp.ContextMenu.createDropdown(layoutMenuButton, layoutMenu())}/>
+					</hide-contents>
+				</hide-toolbar>
+				<hide-split-container id="panelContainer" class="panels">
+					<div id="left" class="left" anchor="previous" size="300">
+						<fancy-scroll id="treeScroll">
+							<div id="favoritesContainer" class="top"></div>
+							<div id="treeContainer" class="bot"></div>
+						</fancy-scroll>
+					</div>
+					<div id="right" class="right" tabindex="-1">
+						<hide-toolbar id="galleryBar" role="toolbar" aria-label="Navigation"></hide-toolbar>
+						<fancy-gallery id="galleryElement"></fancy-gallery>
+						<div id="noResultsElement" class="no-results">
+							<span class="search-message">No results found</span>
+							<div class="search-message buttons">
+								<fancy-button onclick={() -> search.setValue("")}><span class="label">Clear search</span></fancy-button>
+							</div>
+							<span class="empty-message">Empty folder</span>
+						</div>
+						<fancy-toolbar class="footer">
+							<fancy-flex-fill></fancy-flex-fill>
+							<span id="statsElement" class="stats"></span>
+						</fancy-toolbar>
+					</div>
+				</hide-split-container>
 			</file-browser>
-		').appendTo(element);
+		);
+		browser = browserElement;
+		panels = panelContainer;
+		leftPanel = left;
+		rightPanel = right;
+		topToolbar = topBar;
+		galleryToolbar = galleryBar;
+		navContent = navContentElement;
+		layoutButton = layoutMenuButton;
+		buttonBack = backButton;
+		buttonForward = forwardButton;
+		breadcrumbs = breadcrumbList;
+		stats = statsElement;
+		noResults = noResultsElement;
 
-		stats = browserLayout.find(".stats").get(0);
-
-		buttonBack = browserLayout.find(".btn-back").get(0);
-		buttonBack.onclick = (e) -> {
-			previousDir();
-		}
-
-		buttonForward = browserLayout.find(".btn-forward").get(0);
-		buttonForward.onclick = (e) -> {
-			forwardDir();
-		}
-
-		resize = new hide.comp.ResizablePanel(Horizontal, element.find(".left"), After);
-
-		breadcrumbs = browserLayout.find("fancy-breadcrumbs");
-
-		var search = new hide.comp.FancySearch(null, browserLayout.find(".fb-search"));
+		search = new hide.comp.FancySearch(null, new Element(searchElement));
 		search.onSearch = (string, _) -> {
 			searchString = string.toLowerCase();
-			queueGalleryRefresh();
+			applySearch();
 		};
-
-		var btnParent = browserLayout.find(".btn-parent");
-		btnParent.get(0).onclick = (e: js.html.MouseEvent) -> {
-			if (currentFolder.parent != null) {
-				openDir(currentFolder.parent, true);
-			}
-		}
 
 		// Favorites tree
 
-		favoritesTree = new hide.comp.FancyTree<FavoriteEntry>(browserLayout.find(".left").find(".top"), {} );
+		favoritesTree = new hide.comp.FancyTree<FavoriteEntry>(new Element(favoritesContainer), {} );
 		favoritesTree.displayState.setParent(projectState, "favoritesTree");
 		favoritesTree.getChildren = (file: FavoriteEntry) -> {
 			function rec(parent : FavoriteEntry) {
@@ -719,7 +674,7 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 			this.favoritesTree.element.parent().hide();
 
 		// Ressources tree
-		fancyTree = new hide.comp.FancyTree<FileEntry>(browserLayout.find(".left").find(".bot"), { search: true, customScroll: element.find("fancy-scroll").get(0) } );
+		fancyTree = new hide.comp.FancyTree<FileEntry>(new Element(treeContainer), { search: true, customScroll: treeScroll } );
 		fancyTree.displayState.setParent(projectState, "tree");
 		fancyTree.getChildren = (file: FileEntry) -> {
 			if (file == null)
@@ -757,15 +712,6 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 		};
 
 		fancyTree.onNameChange = renameHandler;
-
-		fancyTree.onSearch = () -> {
-			favoritesTree.element.parent().hide();
-		}
-
-		fancyTree.onSearchEnd = () -> {
-			if (this.favorites.length > 0)
-				favoritesTree.element.parent().show();
-		}
 
 		fancyTree.dragAndDropInterface =
 		{
@@ -838,21 +784,20 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 			favoritesTree.queueRefresh();
 			fancyTree.queueRefresh();
 		});
-		resizeObserver.observe(browserLayout.find(".left").get(0));
+		resizeObserver.observe(leftPanel);
 
-		var right = browserLayout.find(".right");
-		right.get(0).onkeydown = (e: js.html.KeyboardEvent) -> {
+		// Captured before the trees, which would open their own search bar
+		browser.addEventListener("keydown", (e: js.html.KeyboardEvent) -> {
 			if (hide.ui.Keys.matchJsEvent("search", e, ide.currentConfig)) {
 				e.stopPropagation();
 				e.preventDefault();
 
 				search.focus();
-				return;
 			}
-		}
+		}, true);
 
 		fancyGallery?.remove();
-		fancyGallery = new hide.comp.FancyGallery<FileEntry>(null, browserLayout.find(".right fancy-gallery"));
+		fancyGallery = new hide.comp.FancyGallery<FileEntry>(null, new Element(galleryElement));
 		fancyGallery.getItems = () -> {
 			return currentSearch;
 		}
@@ -890,10 +835,10 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 		fancyGallery.onContextMenu = contextMenu.bind(true);
 
 		if (Ide.inst.currentConfig.get("hide.filebrowserDebugShowMenu")) {
-			browserLayout.find(".btn-collapse-folders").after(new Element('<fancy-button class="btn-debug"><span class="ico ico-bug"></span></fancy-button>'));
-			var button = browserLayout.find(".btn-debug").get(0);
-			button.onclick = (e) -> {
-				hide.comp.ContextMenu.createDropdown(button, [
+			hide.html.Html.build(searchBar, <hide-button id="debugButton" class="quiet" title="Debug" label="Debug"/>);
+			searchBar.prepend(debugButton);
+			debugButton.onclick = (e) -> {
+				hide.comp.ContextMenu.createDropdown(debugButton, [
 					{
 						label: "Kill render thread",
 						click: () -> {
@@ -931,64 +876,6 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 				}
 			}
 		}
-
-		generateFilters();
-
-		var savedFilters : Array<Dynamic> = globalState.get("filterState") ?? [];
-		for (filter in savedFilters) {
-			if (filters.get(filter) != null) {
-				filterState.set(filter, true);
-			}
-		}
-
-		filterButton = browserLayout.find(".btn-filter").get(0);
-		filterButton.onclick = (e: js.html.MouseEvent) -> {
-			filterEnabled = !filterEnabled;
-		}
-		filterEnabled = globalState.get("filterEnabled") ?? false;
-
-
-		var filterMoreButton = browserLayout.find(".bnt-filter-dropdown").get(0);
-		filterMoreButton.onclick = (e: js.html.MouseEvent) -> {
-			var options : Array<hrt.ui.HuiMenu.MenuItem> = [];
-
-			for (name => info in filters) {
-				options.push({
-					label: name,
-					checked: filterState.get(name) == true,
-					click: () -> {
-						if (filterState.get(name) == true) {
-							filterState.remove(name);
-						} else {
-							filterState.set(name, true);
-						}
-
-						filterEnabled = true;
-						saveFilterState();
-						queueGalleryRefresh();
-					},
-					stayOpen: true,
-				});
-			}
-			hide.comp.ContextMenu.createDropdown(filterMoreButton, options);
-		}
-
-
-		collapseSubfolders = globalState.get("collapseSubfolders") ?? false;
-		collapseSubfoldersButton = browserLayout.find(".btn-collapse-folders").get(0);
-		collapseSubfoldersButton.onclick = (e: js.html.MouseEvent) -> {
-			collapseSubfolders = !collapseSubfolders;
-			syncCollapseSubfolders();
-		}
-		syncCollapseSubfolders();
-
-		gallerySearchFullPath = globalState.get("gallerySearchFullPath") ?? false;
-		gallerySearchFullPathButton = browserLayout.find(".btn-seach-full-path").get(0);
-		gallerySearchFullPathButton.onclick = (e: js.html.MouseEvent) -> {
-			gallerySearchFullPath = !gallerySearchFullPath;
-			syncGallerySearchFullPath();
-		}
-		syncGallerySearchFullPath();
 
 		// onDisplay runs again on rebuild : don't register twice
 		FileManager.inst.onFileChangeHandlers.remove(onFileChange);
@@ -1418,18 +1305,8 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 		});
 	}
 
-	function generateFilters() {
-		for (ext => desc in Extension.EXTENSIONS) {
-			var name = desc?.options.name;
-			if (name == null)
-				name = "unknown";
-			var arr = hrt.tools.MapUtils.getOrPut(filters, name, {exts: [], icon: desc.options.icon});
-			arr.exts.push(ext);
-		}
-	}
-
 	function refreshBreadcrumbs() {
-		breadcrumbs.empty();
+		breadcrumbs.replaceChildren();
 		var path = [];
 		var current = currentFolder;
 		while (current != null) {
@@ -1439,23 +1316,19 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 
 		for (i => _ in path) {
 			var current = path[path.length-i-1];
-			var button = new Element('<fancy-button class="quiet">${current.name}</fancy-button>');
-			breadcrumbs.append(new Element(button));
-
-			button.get(0).onclick = (e: js.html.MouseEvent) -> {
-				openDir(current, true);
-			}
-
-			if (i < path.length - 1) {
-				breadcrumbs.append(new Element('<fancy-breadcrumbs-separator>/</fancy-breadcrumbs-separator>'));
-			}
-
+			hide.html.Html.build(breadcrumbs,
+				<li>
+					<hide-button id="crumb" class="quiet medium-square quiet transparent" label={current.name} onclick={() -> openDir(current, true)}/>
+				</li>
+			);
+			if (i == path.length - 1)
+				crumb.setAttribute("aria-current", "page");
 		}
 	}
 
 	function refreshHistoryArrows() {
-		buttonBack.classList.toggle("disabled", historyPos <= 0 );
-		buttonForward.classList.toggle("disabled", historyPos >= history.length-1 );
+		buttonBack.toggleAttribute("disabled", historyPos <= 0);
+		buttonForward.toggleAttribute("disabled", historyPos >= history.length - 1);
 	}
 
 	function previousDir() {

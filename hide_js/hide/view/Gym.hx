@@ -402,28 +402,106 @@ class Gym extends hide.ui.View<{}> {
 		{
 			var toolbar = section(element, "Html");
 			hide.html.Html.build(toolbar.get(0),
-				<hide-split-container style="height: 500px">
-					<hide-tab-container anchor="previous" size="250">
-						<div label="Scene">Scene tree</div>
-						<div label="Files">Files</div>
-					</hide-tab-container>
-					<hide-split-container direction="vertical">
-						<hide-tab-container>
-							<div label="Viewport">
-								<button onclick={() -> logs.append(js.Browser.document.createDivElement())}>Add log tab</button>
-							</div>
+				<div class="gym-html-demo">
+					<hide-split-container>
+						<hide-tab-container anchor="previous" size="250">
+							<hide-panel label="Scene">Scene tree</hide-panel>
+							<hide-panel label="Files">Files</hide-panel>
 						</hide-tab-container>
-						<hide-tab-container id="logs" anchor="next" size="150">
-							for (i in 0...3)
-								<div label={'Log $i'}>Log content</div>
+						<hide-split-container direction="vertical">
+							<hide-tab-container>
+								<hide-panel label="Viewport">
+									<hide-toolbar>
+										<hide-group>
+											<hide-button icon={HideRes.icon.edit}/>
+											<hide-button icon={HideRes.icon.clear}/>
+											<hide-button checked icon={HideRes.icon.stroke}/>
+										</hide-group>
+										<hide-button icon={HideRes.icon.settings}/>
+										<hide-button label="Options"/>
+									</hide-toolbar>
+									<hide-split-container>
+										<hide-panel>
+											<div class="html-gym-scene"></div>
+										</hide-panel>
+										<hide-tab-container class="no-close">
+											<hide-panel label="Tree">
+											</hide-panel>
+											<hide-panel label="Props">
+											</hide-panel>
+											<hide-panel label="Tab 3">
+											</hide-panel>
+										</hide-tab-container>
+										<hide-tab-container class="no-tab">
+											<hide-panel label="Properties">
+												<hide-toolbar>
+													<hide-group>
+														<hide-button icon={HideRes.icon.edit}/>
+														<hide-button icon={HideRes.icon.clear}/>
+														<hide-button checked icon={HideRes.icon.stroke}/>
+													</hide-group>
+													<hide-button icon={HideRes.icon.settings}/>
+													<hide-button label="Options"/>
+												</hide-toolbar>
+											</hide-panel>
+										</hide-tab-container>
+									</hide-split-container>
+								</hide-panel>
+
+								////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+								<hide-panel label="Viewport 2">
+									<hide-toolbar>
+										<hide-group>
+											<hide-button icon={HideRes.icon.edit}/>
+											<hide-button icon={HideRes.icon.clear}/>
+											<hide-button checked icon={HideRes.icon.stroke}/>
+										</hide-group>
+										<hide-button icon={HideRes.icon.settings}/>
+										<hide-button label="Options"/>
+									</hide-toolbar>
+									<hide-split-container>
+										<hide-panel>
+											<div class="html-gym-scene"></div>
+										</hide-panel>
+										<hide-tab-container class="no-close">
+											<hide-panel label="Tree">
+											</hide-panel>
+											<hide-panel label="Props">
+											</hide-panel>
+											<hide-panel label="Tab 3">
+											</hide-panel>
+										</hide-tab-container>
+										<hide-panel label="Properties">
+											<hide-toolbar>
+												<hide-group>
+													<hide-button icon={HideRes.icon.edit}/>
+													<hide-button icon={HideRes.icon.clear}/>
+													<hide-button checked icon={HideRes.icon.stroke}/>
+												</hide-group>
+												<hide-button icon={HideRes.icon.settings}/>
+												<hide-button label="Options"/>
+											</hide-toolbar>
+										</hide-panel>
+									</hide-split-container>
+								</hide-panel>
+
+
+							</hide-tab-container>
+							<hide-tab-container id="logs" anchor="next" size="150">
+								for (i in 0...3)
+									<hide-panel label={'Log $i'}>Log content</hide-panel>
+							</hide-tab-container>
+						</hide-split-container>
+						<hide-tab-container anchor="next" size="300">
+							<hide-panel label="Properties">Properties</hide-panel>
 						</hide-tab-container>
 					</hide-split-container>
-					<hide-tab-container anchor="next" size="300">
-						<div label="Properties">Properties</div>
-					</hide-tab-container>
-				</hide-split-container>
+				</div>
 			);
 		}
+
+		//<hide-button onclick={() -> logs.append(js.Browser.document.createElement("hide-panel"))}>Add log tab</hide-button>
 
 		{
 			function buttons(parent : js.html.Element) {

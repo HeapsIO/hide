@@ -504,6 +504,14 @@ class FancyTree<TreeItem> extends hide.comp.Component {
 		edit.element.focus();
 	}
 
+	/**
+		Filter the tree with a search bar owned by the caller
+	**/
+	public function setSearch(search: String) {
+		currentSearch = search.toLowerCase();
+		queueRefresh(Search);
+	}
+
 	function onSearchClose() {
 		element.get(0).focus();
 		currentSearch = "";

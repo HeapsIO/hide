@@ -66,6 +66,7 @@ hide-icon, ::slotted(hide-icon) {
 
 :host(.quiet) {
 	outline: none;
+	box-shadow: none;
 }
 
 :host(.transparent) {
