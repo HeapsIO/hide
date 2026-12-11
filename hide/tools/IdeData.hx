@@ -504,7 +504,11 @@ class IdeData {
 
 	public function parsePrefab( file : String, content : String ) : hrt.prefab.Prefab {
 		try {
-			var p = hrt.prefab.Prefab.createFromDynamic(parseJSON(content));
+			var data = parseJSON(content);
+			#if fx_migration
+			hrt.prefab.Resource.upgradeData(data, file);
+			#end
+			var p = hrt.prefab.Prefab.createFromDynamic(data);
 			p.shared.currentPath = file;
 			return p;
 		} catch( e : Dynamic ) {

@@ -15,6 +15,7 @@ using hide.tools.Extensions;
 
 class GradientBox extends Component {
 	public var value(get, set) : GradientData;
+	public var isEditingSettings = true;
 	var innerValue : GradientData;
 	var gradientView : GradientView;
 
@@ -54,7 +55,7 @@ class GradientBox extends Component {
 
 		element.click(function(e) {
 			if (gradientEditor == null) {
-				gradientEditor = new GradientEditor(element);
+				gradientEditor = new GradientEditor(element, isEditingSettings);
 				gradientEditor.value = value;
 				gradientEditor.onChange = function(isDragging : Bool) {
 					value = gradientEditor.value;

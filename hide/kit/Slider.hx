@@ -61,7 +61,7 @@ class Slider<T:Float> extends Widget<T> {
 	var slider : Dynamic = null;
 	#end
 
-	var showRange: Bool = false;
+	public var showRange: Bool = false;
 
 	function parseScaleParam(param: Dynamic, def: Float) : Null<Float>  {
 		if (param is Bool) {

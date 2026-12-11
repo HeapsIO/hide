@@ -1,10 +1,10 @@
 package hrt.prefab.fx;
-import hrt.prefab.fx.BaseFX.AdditionalProperies;
-import hrt.prefab.Curve;
+import hrt.prefab.fx.BaseFX.AdditionalProperties;
 import hrt.prefab.Prefab as PrefabElement;
-import hrt.prefab.fx.BaseFX.ObjectAnimation;
+import hrt.prefab.fx.BaseFX.ObjectAnimData;
 import hrt.prefab.fx.BaseFX.ShaderAnimation;
 import hrt.prefab.fx.BaseFX.BaseFXTools;
+import hrt.prefab.fx.BaseFX.AnimData;
 import hrt.prefab.fx.Event;
 
 /**
@@ -76,16 +76,20 @@ class FXAnimation extends h3d.scene.Object {
 	public var cullingRadius : Float;
 	public var cullingDistance : Float;
 
-	public var objAnims: Array<ObjectAnimation>;
+	var animData : AnimData;
+	var objs : Array<h3d.scene.Object>;
+	public var objAnims(get, never) : Array<ObjectAnimData>;
+	inline function get_objAnims() return animData?.objects;
 	public var events: Array<hrt.prefab.fx.Event.EventInstance>;
 	public var emitters : Array<hrt.prefab.fx.Emitter.EmitterObject>;
 	public var trails : Array<hrt.prefab.l3d.Trails.TrailObj>;
-	public var customAnims : Array<BaseFX.CustomAnimation> = [];
+	public var paramAnims : Array<BaseFX.ParamAnimation> = [];
 	public var constraints : Array<hrt.prefab.l3d.Constraint>;
 	public var effects : Array<hrt.prefab.rfx.RendererFX>;
 	public var shaderTargets : Array<hrt.prefab.fx.ShaderTarget.ShaderTargetObj>;
 
 	public var subFXs : Array<FXAnimation> = [];
+	var subFXParams : Array<BaseFX.SubFXAnimation>;
 
 	public dynamic function onPlayStateChange(newPlayState: FXPlayState) : Void {
 
@@ -120,12 +124,12 @@ class FXAnimation extends h3d.scene.Object {
 		}
 
 		initSubFXs(root);
-		initObjAnimations(root);
+		animData = @:privateAccess def.getAnimData(root);
+		bindAnims();
 		initEmitters(root);
-		updateCustomAnims(root);
 
 		events = initEvents(root, events);
-		var root = hrt.prefab.fx.BaseFX.BaseFXTools.getFXRoot(def);
+		var root = BaseFXTools.getFXRoot(def);
 		initConstraints(root != null ? root : def);
 
 		trails = findAll((p) -> Std.downcast(p, hrt.prefab.l3d.Trails.TrailObj));
@@ -204,8 +208,8 @@ class FXAnimation extends h3d.scene.Object {
 			}
 		}
 
-		if (customAnims != null) {
-			for (anim in customAnims) {
+		if (paramAnims != null) {
+			for (anim in paramAnims) {
 				anim.startedPlaying = false;
 			}
 		}
@@ -218,25 +222,31 @@ class FXAnimation extends h3d.scene.Object {
 		playState = Start;
 	}
 
-	public function updateCustomAnims(root : Prefab) {
-		if (customAnims == null)
-			customAnims = [];
-		hrt.prefab.fx.BaseFX.BaseFXTools.getCustomAnimations(root, customAnims, null);
-		if(customAnims.length == 0)
-			customAnims = null;
-		else {
-			for (a in customAnims) {
-				a.parameters = evaluator.parameters;
-			}
-		}
+	public function rebuildAnims(root : Prefab) {
+		animData = new AnimData(root);
+		bindAnims();
 	}
 
-	public function setParameter(name: String, value: Dynamic) {
-		evaluator.parameters[name] = value;
+	function bindAnims() {
+		objs = animData.bindObjects();
+		paramAnims = animData.bindParams(evaluator);
+		subFXParams = animData.bindSubFXs();
 	}
 
-	public function getParameter(name: String) {
-		return evaluator.parameters[name];
+	public function setParameter(name: String, value: Float) {
+		evaluator.parameters.set(name, value);
+	}
+
+	public function getParameter(name: String) : Float {
+		return evaluator.parameters.get(name);
+	}
+
+	public function getParameterIndex(name: String) {
+		return evaluator.parameters.indexOf(name);
+	}
+	
+	public inline function setParameterAt(index: Int, value: Float) {
+		evaluator.parameters.setAt(index, value);
 	}
 
 	public function getParameters() {
@@ -244,12 +254,7 @@ class FXAnimation extends h3d.scene.Object {
 	}
 
 	public function setParameters(params: Array<Parameter>) {
-		evaluator.parameters.clear();
-		if (params == null)
-			return;
-		for (p in params) {
-			evaluator.parameters[p.name] = p.def;
-		}
+		evaluator.setAllParameters(params);
 	}
 
 	public function setRandSeed(seed: Int) {
@@ -482,6 +487,13 @@ class FXAnimation extends h3d.scene.Object {
 			}
 		}
 
+		// before the sub FX update: their emitters read their parameters, culled or not
+		if (subFXParams != null) {
+			for (s in subFXParams)
+				for (p in s.data.params)
+					s.anim.evaluator.parameters.set(p.name, evaluator.getFloat(p.value, localTime));
+		}
+
 		for (subFX in subFXs) {
 			subFX.setTimeInternal(localTime, dt, isSeek, fullSync);
 		}
@@ -491,9 +503,9 @@ class FXAnimation extends h3d.scene.Object {
 		}
 
 
-		if(customAnims != null) {
-			for(anim in customAnims) {
-				if (fullSync || (anim.startedPlaying && anim.finishSync)) {
+		if(paramAnims != null) {
+			for(anim in paramAnims) {
+				if (fullSync || (anim.startedPlaying && anim.syncCulled)) {
 					anim.setTime(localTime);
 					anim.startedPlaying = true;
 				}
@@ -578,67 +590,50 @@ class FXAnimation extends h3d.scene.Object {
 	}
 
 	static var tempMat = new h3d.Matrix();
-	static var tempTransform = new h3d.Matrix();
 	static var tempVec = new h3d.Vector4();
 
-	function syncAnims(newTime: Float, dt: Float) {
+	function syncAnims(t: Float, dt: Float) {
 		if(objAnims != null) {
-			for(anim in objAnims) {
-				if(anim.obj != null && (anim.scale != null || anim.rotation != null || anim.position != null)) {
+			for(i in 0...objAnims.length) {
+				var anim = objAnims[i];
+				var obj = objs[i];
+				if(obj == null)
+					continue;
+				if(anim.scale != null || anim.rotation != null || anim.position != null) {
+					var e = anim.elt;
+					inline function eval(v: Value, base: Float) return v == null ? base : evaluator.getFloat(v, t);
 					var m = tempMat;
 					if(anim.scale != null) {
-						var scale = evaluator.getVector(anim.scale, newTime, tempVec);
-						m.initScale(scale.x, scale.y, scale.z);
+						var s = anim.scale;
+						if(s.x != null && s.x == s.y && s.x == s.z) {
+							var sc = evaluator.getFloat(s.x, t);  // Optim: get curve only once for uniform scales
+							m.initScale(sc, sc, sc);
+						} else {
+							var sx = eval(s.x, e.scaleX);
+							var sy = eval(s.y, e.scaleY);
+							var sz = eval(s.z, e.scaleZ);
+							m.initScale(sx, sy, sz);
+						}
 					}
 					else
-						m.identity();
+						m.initScale(e.scaleX, e.scaleY, e.scaleZ);
 
-					if(anim.rotation != null) {
-						var rotation = evaluator.getVector(anim.rotation, newTime, tempVec);
-						rotation.scale3(Math.PI / 180.0);
-						m.rotate(rotation.x, rotation.y, rotation.z);
-					}
+					inline function radians(deg: Float) return hxd.Math.degToRad(deg);
+					var rot = anim.rotation;
+					if(rot != null)
+						m.rotate(
+							radians(eval(rot.x, e.rotationX)),
+							radians(eval(rot.y, e.rotationY)),
+							radians(eval(rot.z, e.rotationZ)));
+					else if(e.rotationX != 0 || e.rotationY != 0 || e.rotationZ != 0)
+						m.rotate(radians(e.rotationX), radians(e.rotationY), radians(e.rotationZ));
 
-					var baseMat = anim.elt.getTransform(tempTransform);
-					var offset = baseMat.getPosition();
-					baseMat.tx = baseMat.ty = baseMat.tz = 0.0;  // Ignore
-					m.multiply(baseMat, m);
-					m.translate(offset.x, offset.y, offset.z);
-
-					if(anim.position != null) {
-						var pos = evaluator.getVector(anim.position, newTime, tempVec);
-						m.translate(pos.x, pos.y, pos.z);
-					}
-
-					anim.obj.setTransform(m);
-				}
-
-				// Animations that are only applied on local transforms of leafs objects
-				if (anim.localRotation != null || anim.localPosition != null) {
-					var leafObjects = anim.elt.findAll(Object3D, o -> o.children == null || o.children.length == 0);
-
-					for (o in leafObjects) {
-						if (o.local3d == null)
-							continue;
-						var baseMat = o.getTransform();
-
-						tempMat.identity();
-						var m = tempMat;
-
-						if(anim.localRotation != null) {
-							var localRotation = evaluator.getVector(anim.localRotation, newTime, tempVec);
-							localRotation.scale3(Math.PI / 180.0);
-							m.rotate(localRotation.x, localRotation.y, localRotation.z);
-						}
-
-						if(anim.localPosition != null) {
-							var localPosition = evaluator.getVector(anim.localPosition, newTime, tempVec);
-							m.translate(localPosition.x, localPosition.y, localPosition.z);
-						}
-
-						m.multiply(m, baseMat);
-						o.local3d.setTransform(m);
-					}
+					var pos = anim.position;
+					if(pos != null)
+						m.translate(eval(pos.x, e.x), eval(pos.y, e.y), eval(pos.z, e.z));
+					else
+						m.translate(e.x, e.y, e.z);
+					obj.setTransform(m);
 				}
 
 				if(anim.visibility != null) {
@@ -647,54 +642,54 @@ class FXAnimation extends h3d.scene.Object {
 					var editor = anim.elt.shared.editor;
 					visible = visible && (editor?.isVisible(anim.elt) ?? true);
 					#end
-					anim.obj.visible = visible && evaluator.getFloat(anim.visibility, newTime) > 0.5;
+					obj.visible = visible && evaluator.getFloat(anim.visibility, t) > 0.5;
 				}
 
 				if(anim.color != null) {
 					switch(anim.color) {
-						case VCurve(a):
-							for(mat in anim.obj.getMaterials())
-								mat.color.a = evaluator.getFloat(anim.color, newTime);
+						case VCurve(_) | VParamCurve(_):
+							for(mat in obj.getMaterials())
+								mat.color.a = evaluator.getFloat(anim.color, t);
 						default:
-							for(mat in anim.obj.getMaterials())
-								mat.color.load(evaluator.getVector(anim.color, newTime, tempVec));
+							for(mat in obj.getMaterials())
+								mat.color.load(evaluator.getVector(anim.color, t, tempVec));
 					}
 				}
 
-				if( anim.additionalProperies != null ) {
-					switch(anim.additionalProperies) {
+				if( anim.additionalProperties != null ) {
+					switch(anim.additionalProperties) {
 						case None :
 						case PointLight( color, power, size, range ) :
-							var l = Std.downcast(anim.obj, h3d.scene.pbr.PointLight);
+							var l = Std.downcast(obj, h3d.scene.pbr.PointLight);
 							if( l != null ) {
 								if( color != null ) {
-									var v = evaluator.getVector(color, newTime, tempVec);
+									var v = evaluator.getVector(color, t, tempVec);
 									l.color.set(v.x, v.y, v.z);
 								}
-								if( power != null ) l.power = evaluator.getFloat(power, newTime);
-								if( size != null ) l.size = evaluator.getFloat(size, newTime);
-								if( range != null ) l.range = evaluator.getFloat(range, newTime);
+								if( power != null ) l.power = evaluator.getFloat(power, t);
+								if( size != null ) l.size = evaluator.getFloat(size, t);
+								if( range != null ) l.range = evaluator.getFloat(range, t);
 							}
 						case DirLight(color, power):
-							var l = Std.downcast(anim.obj, h3d.scene.pbr.DirLight);
+							var l = Std.downcast(obj, h3d.scene.pbr.DirLight);
 							if( l != null ) {
 								if( color != null ) {
-									var v = evaluator.getVector(color, newTime, tempVec);
+									var v = evaluator.getVector(color, t, tempVec);
 									l.color.set(v.x, v.y, v.z);
 								}
-								if( power != null ) l.power = evaluator.getFloat(power, newTime);
+								if( power != null ) l.power = evaluator.getFloat(power, t);
 							}
 						case SpotLight(color, power, range, angle, fallOff):
-							var l = Std.downcast(anim.obj, h3d.scene.pbr.SpotLight);
+							var l = Std.downcast(obj, h3d.scene.pbr.SpotLight);
 							if( l != null ) {
 								if( color != null ) {
-									var v = evaluator.getVector(color, newTime, tempVec);
+									var v = evaluator.getVector(color, t, tempVec);
 									l.color.set(v.x, v.y, v.z);
 								}
-								if( power != null ) l.power = evaluator.getFloat(power, newTime);
-								if( range != null ) l.range = evaluator.getFloat(range, newTime);
-								if( angle != null ) l.angle = evaluator.getFloat(angle, newTime);
-								if( fallOff != null ) l.fallOff = evaluator.getFloat(fallOff, newTime);
+								if( power != null ) l.power = evaluator.getFloat(power, t);
+								if( range != null ) l.range = evaluator.getFloat(range, t);
+								if( angle != null ) l.angle = evaluator.getFloat(angle, t);
+								if( fallOff != null ) l.fallOff = evaluator.getFloat(fallOff, t);
 							}
 					}
 				}
@@ -738,96 +733,6 @@ class FXAnimation extends h3d.scene.Object {
 			out = initEvents(child, out);
 		}
 		return out;
-	}
-
-	function initObjAnimations(elt: PrefabElement) {
-		if(@:privateAccess !elt.shouldBeInstanciated()) return;
-		if(Std.downcast(elt, hrt.prefab.fx.Emitter) == null) {
-			// Don't extract animations for children of Emitters
-			for(c in BaseFXTools.getAnimatedChildren(elt)) {
-				initObjAnimations(c);
-			}
-		}
-
-		var obj3d = elt.to(hrt.prefab.Object3D);
-		if(obj3d == null)
-			return;
-
-		var hasCurve = false;
-		for(c in elt.children) {
-			if(c.enabled && Std.isOfType(c, Curve)) {
-				hasCurve = true;
-				break;
-			}
-		}
-		if(!hasCurve)
-			return;
-
-		var anyFound = false;
-
-		function makeVal(name, def) : Value {
-			var c = Curve.getCurve(elt, name);
-			if(c != null)
-				anyFound = true;
-
-			if (c == null)
-				return def;
-			return c.makeVal();
-		}
-
-		function makeVector(name: String, defVal: Float, uniform: Bool=true, scale: Float=1.0) : Value {
-			var curves = Curve.getCurves(elt, name);
-			if(curves == null || curves.length == 0)
-				return null;
-
-			anyFound = true;
-
-			if(uniform && curves.length == 1 && curves[0].name == name) {
-				return scale != 1.0 ? Evaluator.vMult(curves[0].makeVal(), VConst(scale)) : curves[0].makeVal();
-			}
-
-			return Curve.getVectorValue(curves, defVal, scale);
-		}
-
-		function makeColor(name: String) {
-			var curves = Curve.getCurves(elt, name);
-			if(curves == null || curves.length == 0)
-				return null;
-
-			anyFound = true;
-			return Curve.getColorValue(curves);
-		}
-
-		var ap : AdditionalProperies = null;
-		var local3d = Object3D.getLocal3d(elt);
-
-		if( Std.isOfType(local3d, h3d.scene.pbr.PointLight)) {
-			ap = PointLight(makeColor("color"), makeVal("power", null), makeVal("size", null), makeVal("range", null) );
-		}
-		else if( Std.isOfType(local3d, h3d.scene.pbr.SpotLight)) {
-			ap = SpotLight(makeColor("color"), makeVal("power", null), makeVal("range", null), makeVal("angle", null), makeVal("fallOff", null) );
-		}
-		else if( Std.isOfType(local3d, h3d.scene.pbr.DirLight)) {
-			ap = DirLight(makeColor("color"), makeVal("power", null));
-		}
-
-		var anim : ObjectAnimation = {
-			elt: obj3d,
-			obj: local3d,
-			position: makeVector("position", 0.0),
-			localPosition: makeVector("localPosition", 0.0),
-			scale: makeVector("scale", 1.0, true),
-			rotation: makeVector("rotation", 0.0, 360.0),
-			localRotation: makeVector("localRotation", 0.0, 360.0),
-			color: makeColor("color"),
-			visibility: makeVal("visibility", null),
-			additionalProperies: ap,
-		};
-
-		if(anyFound) {
-			if(objAnims == null) objAnims = [];
-			objAnims.push(anim);
-		}
 	}
 
 	function initEmitters(elt: PrefabElement) {
@@ -909,6 +814,17 @@ class FXAnimation extends h3d.scene.Object {
 
 		super.onRemove();
 	}
+
+	public static function getParent(obj: h3d.scene.Object) : FXAnimation {
+		var p = obj.parent;
+		while(p != null) {
+			var anim = Std.downcast(p, FXAnimation);
+			if(anim != null)
+				return anim;
+			p = p.parent;
+		}
+		return null;
+	}
 }
 
 enum abstract ParameterType(String) {
@@ -933,6 +849,8 @@ class FX extends Object3D implements BaseFX {
 
 	@:s public var parameters : Array<Parameter> = [];
 
+	@:persist var animData : AnimData;
+
 	#if editor
 	static var identRegex = ~/^[A-Za-z_][A-Za-z0-9_]*$/;
 	#end
@@ -941,14 +859,62 @@ class FX extends Object3D implements BaseFX {
 		super(parent, contextShared);
 		duration = 5.0;
 		cullingRadius = 3.0;
+		version = VERSION;
+	}
+
+	/**
+		Version of the data of an FX, saved on its root (and on an emitter out of any FX), 0 when missing.
+		Older data is upgraded when its file is read (`upgradeFile`) with `-D fx-migration`. Without it, the data must be
+		current (`checkVersion`).
+	**/
+	public static inline var VERSION = 2;
+
+	/** The version of the loaded data (0 when missing in the data), `VERSION` for an FX created in code **/
+	@:s public var version : Int = 0;
+
+	/** Whether `p` is in FX data: under an FX, or under an emitter out of any FX (the root of its FX data) **/
+	public static function inFXData( p : Prefab ) {
+		return p.findParent(Prefab, c -> c is BaseFX || c is Emitter || c is Emitter2D) != null;
+	}
+
+	#if fx_migration
+	/**
+		Upgrades in place `data`, the data of the file `path` as it is stored, when it is read (`hrt.prefab.Resource`):
+		its FX data and the overrides of its references (`readRaw` reads the files they override, as they are stored).
+		Prefabs are only loaded from current data: read from a file this way, or serialized from loaded prefabs (copy / paste, undo...).
+	**/
+	public static function upgradeFile( data : Dynamic, path : String, readRaw : String -> Dynamic ) {
+		hide.tools.migrate.Migrate.upgradeOnRead(data, path, readRaw);
+	}
+	#end
+
+	/**
+		Without `-D fx-migration` the files are not upgraded when they are read: the FX data of a project not migrated
+		is a mistake, caught when the FX is made.
+	**/
+	public static function checkVersion( p : Prefab, version : Int ) {
+		if( version != VERSION )
+			throw '${p.shared.currentPath} ${p.getAbsPath()}: FX data of version $version, this build reads version $VERSION. '
+				+ 'Migrate the project with the hide migration tool (hide/migrate.hxml), or upgrade it on load with -D fx-migration';
+	}
+
+	public static function inFX( p : Prefab ) {
+		return p.findParent(Prefab, c -> c is BaseFX, true) != null;
+	}
+
+	override function copy( obj : Prefab ) {
+		super.copy(obj);
 	}
 
 	override function make( ?sh:hrt.prefab.Prefab.ContextMake) : Prefab  {
+		#if !fx_migration
+		checkVersion(this, version);
+		#end
 		var prevClone = shared.cloneShaders;
 		shared.cloneShaders = true;
 		var fromRef = shared.parentPrefab != null;
 		var useFXRoot = #if editor fromRef #else true #end;
-		var root = hrt.prefab.fx.BaseFX.BaseFXTools.getFXRoot(this);
+		var root = BaseFXTools.getFXRoot(this);
 		var r = null;
 		if(useFXRoot && root != null){
 			var childrenBackup = _children;
@@ -999,7 +965,7 @@ class FX extends Object3D implements BaseFX {
 	}
 
 	public override function postMakeInstance() {
-		var root = hrt.prefab.fx.BaseFX.BaseFXTools.getFXRoot(this);
+		var root = BaseFXTools.getFXRoot(this);
 		var fxAnim = Std.downcast(local3d, FXAnimation);
 		if (fxAnim == null)
 			return;
@@ -1016,6 +982,14 @@ class FX extends Object3D implements BaseFX {
 		return new FXAnimation(parent);
 	}
 
+	function getAnimData(root: PrefabElement) : AnimData {
+		#if !(editor || editor_hl)
+		if(animData != null)
+			return animData;
+		#end
+		return animData = new AnimData(root);
+	}
+
 	#if (editor || editor_hl)
 
 	override function onEditorTreeChanged(child: Prefab) : hrt.prefab.Prefab.TreeChangedResult {
@@ -1027,9 +1001,7 @@ class FX extends Object3D implements BaseFX {
 	#if editor
 
 	public function refreshObjectAnims() : Void {
-		var fxanim = Std.downcast(local3d, FXAnimation);
-		fxanim.objAnims = null;
-		fxanim.initObjAnimations(this);
+		Std.downcast(local3d, FXAnimation).rebuildAnims(this);
 	}
 
 	override function edit( ctx : hide.prefab.EditContext ) {
@@ -1095,11 +1067,11 @@ class FX extends Object3D implements BaseFX {
 							var to = isUndo ? old : v;
 							p.name = to;
 
-							// rename all curves that used this param as a blendParam
+							// rename all curves driven by this param
 							var curves = flatten(Curve);
 							for (c in curves) {
-								if (c.blendMode == Blend && c.blendParam == from) {
-									c.blendParam = to;
+								if (c.param == from) {
+									c.param = to;
 								}
 							}
 

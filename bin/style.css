@@ -1776,33 +1776,6 @@ input[type=checkbox] {
 		/* background-color: rgba(0, 0, 0, 0.219); */
 		outline: none;
 	}
-	.keyPopup {
-		padding: 4px;
-		padding-bottom: 2px;
-		.line {
-			display: flex;
-			align-items: baseline;
-			margin-bottom: 2px;
-		}
-		label{
-			text-align: right;
-			padding-right: 0.5em;
-			width: 40px;
-			display: inline-block;
-		}
-		input, select {
-			box-sizing: border-box;
-			height: 22px !important;
-			width: 100px  !important;
-			margin: 0;
-			padding: 2px;
-		}
-		input::-webkit-outer-spin-button,
-		input::-webkit-inner-spin-button {
-		-webkit-appearance: none;
-		margin: 0;
-		}
-	}
 	svg {
 		--selectCol: rgb(255, 255, 255);
 		--previewCol: rgb(192, 111, 6);
@@ -1883,6 +1856,34 @@ input[type=checkbox] {
 			stroke: #000;
 			opacity: 50%;
 		}
+	}
+}
+
+.keyPopup {
+	padding: 4px;
+	padding-bottom: 2px;
+	.line {
+		display: flex;
+		align-items: baseline;
+		margin-bottom: 2px;
+	}
+	label{
+		text-align: right;
+		padding-right: 0.5em;
+		width: 40px;
+		display: inline-block;
+	}
+	input, select {
+		box-sizing: border-box;
+		height: 22px !important;
+		width: 100px  !important;
+		margin: 0;
+		padding: 2px;
+	}
+	input::-webkit-outer-spin-button,
+	input::-webkit-inner-spin-button {
+	-webkit-appearance: none;
+	margin: 0;
 	}
 }
 
@@ -7560,11 +7561,8 @@ fancy-gallery-item {
 }
 
 .hide-view.timeline {
-	--track-height: 30px;
-	--ruler-height: 20px;
-	--marker-top: 16px;
-	--label-gap: 6px;
-	--label-row-height: 20px;
+	--row-height: 30px;
+	--ruler-height: 24px;
 
 	.timeline-root {
 		display: flex;
@@ -7577,16 +7575,89 @@ fancy-gallery-item {
 		min-height: 0;
 	}
 
+	.timeline-root > hide-toolbar {
+		label {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+		}
+
+		hide-select {
+			--select-height: 28px;
+			width: 200px;
+			font-size: 12px;
+		}
+	}
+
 	.left-panel {
 		display: flex;
 		flex-direction: column;
-		overflow: hidden;
+		overflow-x: hidden;
+		overflow-y: auto;
+		box-sizing: border-box;
 
-		.track {
+		.filter {
+			position: sticky;
+			top: 0;
+			z-index: 1;
 			display: flex;
+			flex-shrink: 0;
 			align-items: center;
-			height: var(--track-height);
-			margin: 25px 0 0 20px;
+			gap: 8px;
+			height: var(--ruler-height);
+			padding: 0 8px;
+			box-sizing: border-box;
+			background: var(--theme-mantle);
+			color: oklch(0.7 0 0);
+
+			input {
+				flex: 1;
+				min-width: 0;
+				height: 18px;
+				padding: 0 6px;
+				background: var(--theme-crust);
+				border: 1px solid oklch(0.35 0 0);
+				border-radius: var(--theme-border-radius);
+				color: var(--theme-foreground);
+				outline: none;
+
+				&:focus {
+					border-color: var(--theme-accent);
+				}
+
+				&::placeholder {
+					color: oklch(0.5 0 0);
+				}
+			}
+		}
+
+		&:not(.has-filter) .filter > * {
+			visibility: hidden;
+		}
+
+		.marker-rows {
+			position: sticky;
+			top: var(--ruler-height);
+			z-index: 1;
+			display: flex;
+			flex-direction: column;
+			flex-shrink: 0;
+			background: var(--theme-mantle);
+			border-bottom: 2px solid var(--theme-surface-2);
+			box-shadow: 0 4px 8px oklch(0 0 0 / 0.45);
+		}
+
+		.row-group, .row-group-rows {
+			display: flex;
+			flex-direction: column;
+		}
+
+		.row {
+			display: flex;
+			flex-shrink: 0;
+			align-items: center;
+			height: var(--row-height);
+			margin: 5px 0 0 20px;
 			padding: 5px;
 			box-sizing: border-box;
 			background: #2b2b2b;
@@ -7623,6 +7694,178 @@ fancy-gallery-item {
 					background: color-mix(in srgb, #333333, white 15%);
 				}
 			}
+
+			&:has(> .fx-track) {
+				height: 24px;
+				margin: 0;
+				padding: 0;
+				border-radius: 0;
+				background: none;
+			}
+		}
+
+		.fx-track {
+			--depth: 0;
+			background: color-mix(in srgb, var(--theme-base), white 4%);
+			gap: 8px;
+			height: 100%;
+			padding: 0 10px 0 calc(var(--depth) * 14px + 8px);
+			box-sizing: border-box;
+			cursor: default;
+
+			> span {
+				margin-right: 0;
+			}
+
+			.name {
+				flex-shrink: 1;
+				min-width: 0;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				color: oklch(0.85 0 0);
+
+				&.tagged {
+					padding: 0 4px;
+					border-radius: var(--theme-border-radius);
+				}
+			}
+
+			.type {
+				flex-shrink: 1;
+				min-width: 0;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				color: oklch(0.6 0 0);
+			}
+
+			.buttons {
+				display: flex;
+				gap: 4px;
+				margin-left: auto;
+			}
+
+			hide-icon {
+				--icon-size: 14px;
+				flex-shrink: 0;
+				color: oklch(0.7 0 0);
+
+				cursor: pointer;
+
+				&:hover {
+					color: var(--theme-foreground);
+				}
+
+				&.fold {
+					--icon-size: 12px;
+					transition: rotate 0.1s;
+
+					&.open {
+						rotate: 90deg;
+					}
+				}
+			}
+
+			.buttons hide-icon {
+				visibility: hidden;
+			}
+
+			&:hover .buttons hide-icon {
+				visibility: visible;
+			}
+
+			.check {
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				flex-shrink: 0;
+				width: 14px;
+				height: 14px;
+				box-sizing: border-box;
+				border: 1.5px solid oklch(0.6 0 0);
+				border-radius: 3px;
+				cursor: pointer;
+
+				&:hover {
+					border-color: oklch(0.85 0 0);
+				}
+
+				&.checked {
+					background: var(--check-color);
+					border-color: var(--check-color);
+
+					&::after {
+						content: "";
+						width: 3px;
+						height: 7px;
+						margin-top: -2px;
+						border: solid oklch(0.15 0 0);
+						border-width: 0 2px 2px 0;
+						rotate: 45deg;
+					}
+				}
+			}
+
+			&.section {
+				background: var(--theme-mantle);
+				border-top: 1px solid var(--theme-surface-1);
+
+				&:hover {
+					background: color-mix(in srgb, var(--theme-mantle), white 4%);
+				}
+
+				.name {
+					font-weight: bold;
+					color: var(--theme-foreground);
+				}
+			}
+
+			&.category {
+				background: var(--theme-crust);
+				border-top: none;
+
+				&:hover {
+					background: color-mix(in srgb, var(--theme-crust), white 4%);
+				}
+
+				.name {
+					font-size: 11px;
+					letter-spacing: 0.06em;
+					text-transform: uppercase;
+					color: oklch(0.8 0 0);
+				}
+			}
+
+			&:hover {
+				background: color-mix(in srgb, var(--theme-base), white 8%);
+			}
+
+			&.selected {
+				background: color-mix(in srgb, var(--theme-accent) 40%, var(--theme-mantle));
+
+				.name {
+					color: var(--theme-foreground);
+				}
+			}
+		}
+	}
+
+	.key-popup {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+
+		label {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+
+			span {
+				width: 40px;
+			}
+
+			input {
+				width: 80px;
+			}
 		}
 	}
 
@@ -7630,6 +7873,11 @@ fancy-gallery-item {
 		--grid-color: var(--theme-surface-2);
 		--grid-origin-color: oklch(0.55 0 0);
 		--ruler-background: var(--theme-mantle);
+		--outside-color: oklch(0 0 0 / 0.3);
+		--key-size: 5px;
+		--handle-size: 3px;
+		--min-horizontal-label-spacing: 100px;
+		--min-vertical-label-spacing: 45px;
 
 		position: relative;
 		overflow: hidden;
@@ -7642,86 +7890,183 @@ fancy-gallery-item {
 			height: 100%;
 		}
 
-		.content {
+		svg.curves {
 			position: absolute;
-			inset: var(--ruler-height) 0 0 0;
+			top: calc(var(--ruler-height) + var(--markers-height, 0px));
+			left: 0;
+			width: 100%;
+			height: calc(100% - var(--ruler-height) - var(--markers-height, 0px));
+			overflow: hidden;
+			pointer-events: none;
+
+			.curve {
+				fill: none;
+				stroke-width: 1.5px;
+
+				&.dashed {
+					stroke-dasharray: 8 4;
+				}
+
+				&.faded {
+					opacity: 0.5;
+				}
+			}
+
+			.key {
+				stroke: oklch(0 0 0);
+				stroke-width: 1px;
+
+				&.selected {
+					fill: var(--theme-foreground);
+					stroke: var(--theme-accent);
+					stroke-width: 2px;
+				}
+			}
+
+			.tangent {
+				stroke: oklch(0.75 0 0);
+				stroke-width: 1px;
+			}
+
+			.handle {
+				fill: oklch(0.85 0 0);
+				stroke: oklch(0 0 0);
+				stroke-width: 1px;
+			}
+
+			.selection-box {
+				fill: color-mix(in srgb, var(--theme-accent), transparent 85%);
+				stroke: var(--theme-accent);
+				stroke-width: 1px;
+			}
 		}
 
-		.clip {
+		.markers-band {
 			position: absolute;
-			height: var(--track-height);
-			box-sizing: border-box;
-			padding: 0 10px;
-			line-height: var(--marker-top);
+			top: var(--ruler-height);
+			left: 0;
+			right: 0;
+			height: var(--markers-height, 0px);
 			overflow: hidden;
-			white-space: nowrap;
-			text-overflow: ellipsis;
-			color: oklch(0.65 0 0);
-			background: color-mix(in oklch, var(--theme-surface-2), transparent 50%);
-			border-radius: var(--theme-border-radius);
+			background: oklch(0 0 0 / 0.18);
+			border-bottom: 2px solid var(--theme-surface-2);
+			box-shadow: 0 4px 8px oklch(0 0 0 / 0.45);
+			box-sizing: border-box;
+		}
+
+		.gradient-lane {
+			position: absolute;
+			left: 0;
+			right: 0;
 			pointer-events: none;
+
+			> div {
+				position: absolute;
+				top: 0;
+				bottom: 0;
+				background-color: oklch(0.35 0 0);
+				background-image: var(--gradient), linear-gradient(45deg, oklch(0.5 0 0) 25%, transparent 25%, transparent 75%, oklch(0.5 0 0) 75%), linear-gradient(45deg, oklch(0.5 0 0) 25%, transparent 25%, transparent 75%, oklch(0.5 0 0) 75%);
+				background-size: 100% 100%, 8px 8px, 8px 8px;
+				background-position: 0 0, 0 0, 4px 4px;
+			}
+
+			.gradient-stop {
+				position: absolute;
+				top: 50%;
+				width: 10px;
+				height: 10px;
+				margin: -5px 0 0 -5px;
+				box-sizing: border-box;
+				transform: rotate(45deg);
+				background: var(--stop-color);
+				border: 1.5px solid oklch(0.15 0 0);
+				box-shadow: 0 0 0 1px oklch(0.8 0 0 / 0.6);
+				pointer-events: auto;
+				cursor: ew-resize;
+
+				&:hover {
+					box-shadow: 0 0 0 1px white;
+				}
+
+				&.selected {
+					border-color: white;
+					box-shadow: 0 0 0 1px var(--theme-accent, #08f);
+				}
+			}
 		}
 
 		.marker {
-			--icon-size: 12px;
-			--label-top: calc(var(--track-height) + var(--label-gap) + var(--label-row, 0) * var(--label-row-height));
+			--half-width: 8px;
 
 			position: absolute;
-			width: 0;
-			color: oklch(0.75 0 0);
-			cursor: ew-resize;
 
-			hide-icon {
+			.marker-label {
 				position: absolute;
-				top: var(--marker-top);
-				translate: -50% 0;
-			}
-
-			&::before {
-				content: "";
-				position: absolute;
-				top: calc(var(--marker-top) + var(--icon-size));
-				height: calc(var(--label-top) - var(--marker-top) - var(--icon-size));
-				width: 1px;
-				translate: -50% 0;
-				background: currentColor;
-			}
-
-			.label, input {
-				position: absolute;
-				top: var(--label-top);
-				left: -1px;
-				height: calc(var(--label-row-height) - 2px);
+				top: 50%;
+				right: calc(100% + var(--half-width) + 4px);
+				height: 20px;
+				translate: 0 -50%;
+				display: flex;
+				align-items: center;
+				gap: 5px;
+				padding: 0 6px;
 				box-sizing: border-box;
-				padding: 0 7px 0 6px;
-				border-left: 2px solid currentColor;
-				border-radius: 0 var(--theme-border-radius) var(--theme-border-radius) 0;
-				line-height: calc(var(--label-row-height) - 2px);
-				background: var(--theme-surface-2);
-				box-shadow: 0 1px 3px oklch(0 0 0 / 0.4);
-				color: var(--theme-foreground);
-				font-size: 0.95em;
 				white-space: nowrap;
+				border: 1px solid color-mix(in srgb, var(--marker-color) 55%, transparent);
+				border-radius: var(--theme-border-radius);
+				background: color-mix(in srgb, var(--marker-color) 25%, var(--theme-base));
+				color: var(--theme-foreground);
+				cursor: grab;
+
+				hide-icon {
+					--icon-size: 10px;
+				}
 			}
 
-			input {
-				width: 100px;
+			.marker-range {
+				position: absolute;
+				inset: 3px 0;
+				box-sizing: border-box;
+				border-top: 1px solid var(--marker-color);
+				border-bottom: 1px solid var(--marker-color);
+				background: color-mix(in srgb, var(--marker-color) 30%, transparent);
+				cursor: grab;
 			}
 
-			&:hover {
-				color: oklch(0.9 0 0);
+			.marker-half {
+				position: absolute;
+				top: 3px;
+				bottom: 3px;
+				width: var(--half-width);
+				background: color-mix(in srgb, var(--marker-color), white 45%);
+				cursor: ew-resize;
 
-				.label {
-					background: oklch(0.47 0 0);
+				&.start {
+					right: calc(100% + 1px);
+					clip-path: polygon(100% 0, 0 50%, 100% 100%);
+				}
+
+				&.end {
+					left: calc(100% + 1px);
+					clip-path: polygon(0 0, 100% 50%, 0 100%);
+				}
+
+				&:hover {
+					background: white;
 				}
 			}
 
 			&.selected {
-				color: var(--theme-accent);
+				.marker-label {
+					border-color: var(--theme-accent);
+				}
 
-				.label {
-					background: var(--theme-accent);
-					color: var(--theme-foreground);
+				.marker-range {
+					border-color: white;
+				}
+
+				.marker-half {
+					background: white;
 				}
 			}
 		}

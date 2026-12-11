@@ -15,8 +15,19 @@ class BaseEmitter extends hxsl.Shader {
 		@param var meshTransform : Mat4;
 		@param var meshTransformInverse : Mat4;
 
-		@const @param var billboardMode : Bool;
+		@const var randomMode : hrt.prefab.fx.Emitter.ParticleColorMode;
+		@param var randomColor1 : Vec4;
+		@param var randomColor2 : Vec4;
+		@param var randomGradient : Sampler2D;
 
+		@const var fadeMode : hrt.prefab.fx.Emitter.ParticleColorMode;
+		@param var fadeColor1 : Vec4;
+		@param var fadeColor2 : Vec4;
+		@param var fadeGradient : Sampler2D;
+
+		@const var alphaFade : Bool;
+		@param var fadeIn : Float;
+		@param var fadeOut : Float;
 
 		// Each particle as a random value asigned on spawn
 		var particleRandom : Float;
@@ -35,25 +46,27 @@ class BaseEmitter extends hxsl.Shader {
 			modelToMesh = meshTransformInverse;
 		}
 
-		function vertex() {
-			if (billboardMode) {
-				var newModelView = mat4(
-					vec4(camera.view[0].x, camera.view[1].x, camera.view[2].x, global.modelView[0].w),
-					vec4(camera.view[0].y, camera.view[1].y, camera.view[2].y, global.modelView[1].w),
-					vec4(camera.view[0].z, camera.view[1].z, camera.view[2].z, global.modelView[2].w),
-					vec4(0, 0, 0, 1)
-				);
+		function gradientUV( t : Float, width : Float ) : Vec2 {
+			return vec2((t * (width - 1.0) + 0.5) / width, 0.5);
+		}
 
-                // scale
-				newModelView = mat4(
-					vec4(length(global.modelView[0].xyz), 0.0, 0.0, 0.0),
-					vec4(0.0, length(global.modelView[1].xyz), 0.0, 0.0),
-					vec4(0.0, 0.0, length(global.modelView[2].xyz), 0.0),
-					vec4(0.0, 0.0, 0.0, 1.0)
-				) * newModelView;
+		function fragment() {
+			if( randomMode == Colors )
+				pixelColor *= mix(randomColor1, randomColor2, particleRandom);
+			else if( randomMode == Gradient )
+				pixelColor *= randomGradient.get(gradientUV(particleRandom, randomGradient.size().x));
 
-				transformedPosition = relativePosition * newModelView.mat3x4();
-				transformedNormal = (input.normal * newModelView.mat3()).normalize();
+			var t = saturate(particleLife / particleLifeTime);
+			if( fadeMode == Colors )
+				pixelColor *= mix(fadeColor1, fadeColor2, t);
+			else if( fadeMode == Gradient )
+				pixelColor *= fadeGradient.get(gradientUV(t, fadeGradient.size().x));
+
+			if( alphaFade ) {
+				var a = 1.0;
+				if( fadeIn > 0. ) a = min(a, t / fadeIn);
+				if( fadeOut > 0. ) a = min(a, (1.0 - t) / fadeOut);
+				pixelColor.a *= saturate(a);
 			}
 		}
 	};
