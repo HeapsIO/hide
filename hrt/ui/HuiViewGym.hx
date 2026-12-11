@@ -15,7 +15,6 @@ class HuiViewGym extends HuiView<{}> {
 				<gym-widgets display-name="Widgets"/>
 				<gym-icons display-name="Icons"/>
 				<gym-layouts display-name="Layouts"/>
-				<gym-search display-name="Search"/>
 				<gym-hui-background display-name="HuiBackground"/>
 				<gym-hui-sdf display-name="HuiSdf"/>
 				<gym-hui-drag-and-drop display-name="DragAndDrop"/>
@@ -727,128 +726,6 @@ class GymLayouts extends HuiElement {
 			</hui-element>
 
 		</gym-layouts>
-}
-
-class GymSearch extends HuiElement {
-	static var SRC = <gym-search>
-		<hui-input-box id="search-box" class="search"/>
-		<hui-virtual-list id="results"/>
-		<hui-text id="time"/>
-	</gym-search>
-
-	var allFiles : Array<String> = [];
-	var allFilesLowercase : Array<String> = [];
-	var currentSearch : Int = 0;
-
-	public function new(?parent) {
-		super(parent);
-		initComponent();
-
-		searchBox.onChange = (tmp) -> searchFiles();
-
-		results.generateItem = (i:Dynamic) -> {
-			var e : HuiElement;
-
-			if (i is String) {
-				e = new HuiText(i);
-			} else {
-				var str = allFiles[i.pos];
-				var lastCharPos: Int = i.lastCharPos;
-				var split = str.substr(0, lastCharPos-searchBox.text.length+1) + "<h>" + str.substr(lastCharPos-searchBox.text.length+1, searchBox.text.length) + "</h>" + str.substr(lastCharPos+1);
-				e = new HuiText('$split (${i.distance})');
-			}
-
-			return e;
-		}
-
-		searchFiles();
-	}
-
-	public function searchFiles() {
-		currentSearch ++;
-		var thisSearch = currentSearch;
-		var needle = searchBox.text.toLowerCase();
-
-		var items : Array<String> = [];
-
-		if (needle.length == 0) {
-			items = allFiles;
-
-			results.setItems(cast items);
-
-			time.text = "";
-			return;
-		}
-
-
-		hide.Search.batchFuzzySearchAsync(allFilesLowercase, needle, 0.01, 3, (results: Array<hide.Search.BatchFuzzySearchAsyncResult>, progress: Int) -> {
-			if (thisSearch != currentSearch)
-				return false;
-
-			if (items.length == 0 && progress == allFiles.length) {
-				items.push("no matches");
-			}
-
-			time.text = 'Searching $progress / ${allFiles.length} ( ${Std.int(progress / allFiles.length * 100)}% ) - ${results.length} results';
-
-			this.results.setItems(cast results);
-
-			return true;
-		});
-
-		// var start = haxe.Timer.stamp();
-
-		// var search: Array<{path: String, distance: Int}> = [];
-		// for (file in allFiles) {
-		// 	var r = hide.Search.searchWithErrors(file.toLowerCase(), needle);
-		// 	if (r.distance > 4)
-		// 		continue;
-		// 	search.push({path: file, distance: r.distance});
-		// }
-
-		// search.sort((a, b) -> Reflect.compare(a.distance, b.distance));
-
-		// for (file in search) {
-		// 	items.push('${file.path} (${file.distance})');
-		// }
-
-		// if (search.length == 0) {
-		// 	items.push("no matches");
-		// }
-
-		// results.setItems(cast items);
-
-		// time.text = 'Searching ${allFiles.length} took ${(haxe.Timer.stamp() - start) * 1000.0}ms';
-	}
-
-	override function sync(ctx:h2d.RenderContext) {
-		super.sync(ctx);
-
-		var current : h2d.Object = this;
-		while(current != null) {
-			if (!current.visible)
-				return;
-			current = current.parent;
-		}
-
-		if (allFiles.length == 0) {
-			// init filesystem
-			function rec(path: String) {
-				var files = sys.FileSystem.readDirectory(path);
-				for (file in files) {
-					var childPath = path + "/" + file;
-					if (sys.FileSystem.isDirectory(childPath)) {
-						rec(childPath);
-					} else {
-						allFiles.push(childPath);
-						allFilesLowercase.push(childPath.toLowerCase());
-					}
-				}
-			}
-
-			rec(hide.Ide.inst.resourceDir);
-		}
-	}
 }
 
 class GymHuiBackground extends HuiElement {

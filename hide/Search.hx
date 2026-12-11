@@ -5,9 +5,6 @@ typedef SearchRanges = Array<Int>;
 
 typedef SearchQuery = Array<String>;
 
-typedef FuzzySearchResult = {lastCharPos: Int, distance: Int};
-typedef BatchFuzzySearchAsyncResult = {pos: Int, lastCharPos: Int, distance: Int};
-
 enum abstract MatchRank(Int) to Int {
 	var Exact;
 	var Prefix;
@@ -175,7 +172,7 @@ class Search {
 	}
 
 	/**
-		Highlights `needle` in the text of `element` with `cssHighlight`, using the same case insensitive match as `fuzzyScore` :
+		Highlights `needle` in the text of `element` with `cssHighlight`, using the same case insensitive match as `hxd.Search.fuzzyScore` :
 		the plain substring if any, else the first subsequence. Returns false if nothing matched.
 	**/
 	public static function fuzzyHighlight(element: js.html.Element, needle: String) : Bool {
@@ -219,164 +216,4 @@ class Search {
 		cssHighlightRanges.delete(element);
 	}
 	#end
-
-	static var tmpColumn0: Array<Int> = [];
-	static var tmpColumn1: Array<Int> = [];
-	static var tmpColumn2: Array<Int> = [];
-
-	// based on https://ccc.inaoep.mx/~villasen/bib/Navarro_Review_on_Approximate_Matching_p31-navarro.pdf
-	public static function fuzzySearch(text: String, needle: String) : FuzzySearchResult {
-		for (i in 0...needle.length+1) {
-			tmpColumn2[i] = i;
-			tmpColumn0[i] = i;
-		}
-
-		var colMinus2 = tmpColumn2;
-		var colMinus1 = tmpColumn0;
-		var currentColumn = tmpColumn1;
-
-
-		var minPos = -1;
-		var minDist = needle.length + 1;
-
-		var prevChartext = -1;
-
-		for (j in 1...text.length+1) {
-			currentColumn[0] = 0;
-
-			var chartext = text.fastCodeAt(j-1);
-
-			var prevCharNeedle = -1;
-			for (i in 1...needle.length+1) {
-				var charNeedle = needle.fastCodeAt(i-1);
-				if (chartext == charNeedle) {
-					currentColumn[i] = colMinus1[i-1];
-				}
-				// substitution rule
-				else if (i > 1 && j > 1 && prevCharNeedle == chartext && charNeedle == prevChartext) {
-					currentColumn[i] = colMinus2[i-2] + 1;
-				}
-				else {
-					currentColumn[i] = min3(currentColumn[i-1], colMinus1[i], colMinus1[i-1]) + 1;
-				}
-
-				prevCharNeedle = charNeedle;
-			}
-
-			prevChartext = chartext;
-
-			if (currentColumn[needle.length] < minDist) {
-				minPos = j-1;
-				minDist = currentColumn[needle.length];
-			}
-
-			// rotate the three columns
-			var tmp = currentColumn;
-			currentColumn = colMinus2;
-			colMinus2 = colMinus1;
-			colMinus1 = tmp;
-		}
-
-		return {lastCharPos: minPos, distance: minDist};
-	}
-
-	/**
-		Case insensitive subsequence match of `needle` in `text`. Higher is better, -1 if a needle char is missing.
-		Rewards consecutive chars, word starts and plain substrings, penalizes gaps.
-	**/
-	public static function fuzzyScore(text: String, needle: String) : Int {
-		function isWordStart(i: Int) {
-			if (i == 0)
-				return true;
-			var p = text.fastCodeAt(i - 1);
-			var c = text.fastCodeAt(i);
-			return p == " ".code || p == "_".code || p == "-".code || p == ".".code || (p >= "a".code && p <= "z".code && c >= "A".code && c <= "Z".code);
-		}
-
-		var t = text.toLowerCase();
-		var n = needle.toLowerCase();
-
-		var score = 0;
-		var ni = 0;
-		var prev = -1;
-		for (ti in 0...t.length) {
-			if (ni >= n.length)
-				break;
-			if (t.fastCodeAt(ti) != n.fastCodeAt(ni))
-				continue;
-
-			score += 1;
-			if (prev >= 0 && ti == prev + 1)
-				score += 5;
-			if (isWordStart(ti))
-				score += 8;
-			if (prev >= 0)
-				score -= ti - prev - 1;
-
-			prev = ti;
-			ni++;
-		}
-
-		if (ni < n.length)
-			return -1;
-
-		var sub = t.indexOf(n);
-		if (sub >= 0)
-			score += sub == 0 ? 30 : 20;
-
-		return score < 0 ? 0 : score;
-	}
-
-	/**
-		Timeslice many fuzzySearch operations by taking around maxTimePerFrame and calling onProgress with the partial results each time.
-		Progress correspond to the last `texts` index processed, if equals texts.length, the process is finished. return false to cancel the search
-	**/
-	public static function batchFuzzySearchAsync(texts: Array<String>, needle: String, maxTimePerFrame: Float, maxDistance: Int,  onProgress: (results: Array<BatchFuzzySearchAsyncResult>, progress: Int) -> Bool) {
-		var pos = 0;
-		var texts = texts.copy();
-		var results : Array<BatchFuzzySearchAsyncResult> = [];
-
-		var schedule = () -> return;
-
-		function process() {
-			var startTime = haxe.Timer.stamp();
-			while(pos < texts.length) {
-				var elapsed = haxe.Timer.stamp() - startTime;
-
-				if (elapsed > maxTimePerFrame) {
-					schedule();
-					return;
-				}
-
-				var res = fuzzySearch(texts[pos], needle);
-				if (res.distance < maxDistance) {
-					results.push({pos: pos, distance: res.distance, lastCharPos: res.lastCharPos});
-				}
-
-				pos += 1;
-			}
-
-			results.sort((a, b) -> Reflect.compare(a.distance, b.distance));
-			onProgress(results, pos);
-		}
-
-		schedule = () -> {
-			results.sort((a, b) -> Reflect.compare(a.distance, b.distance));
-			if (onProgress(results, pos))
-				haxe.Timer.delay(process, 0);
-		}
-
-		schedule();
-	}
-
-	inline static function min3(a,b,c) {
-		return if (a <= b && a <= c) {
-			a;
-		} else if (b <= a && b <= c) {
-			b;
-		} else c;
-	}
-
-
-
 }

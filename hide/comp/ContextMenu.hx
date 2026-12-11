@@ -402,10 +402,10 @@ class ContextMenu {
 
                     var score = parentScore;
                     if (item.label != null)
-                        score = hxd.Math.imax(score, hide.Search.fuzzyScore(item.label, filterLower));
+                        score = hxd.Math.imax(score, hxd.Search.fuzzyScore(item.label, filterLower));
                     if (item.searchAlias != null) {
                         for (alias in item.searchAlias)
-                            score = hxd.Math.imax(score, hide.Search.fuzzyScore(alias, filterLower));
+                            score = hxd.Math.imax(score, hxd.Search.fuzzyScore(alias, filterLower));
                     }
 
                     if (item.menu != null) {

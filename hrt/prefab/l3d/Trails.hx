@@ -136,7 +136,7 @@ class TrailObj extends h3d.scene.Mesh {
 	}
 
 	function calcMaxVertexes() : Int {
-		var pointsPerTrail = calcMaxTrailPoints();
+		var pointsPerTrail = calcMaxTrailPoints() + 1;
 		var vertsPerTrail = pointsPerTrail << 1;
 		var num = vertsPerTrail * numTrails;
 		if (num > 65534)
@@ -146,7 +146,7 @@ class TrailObj extends h3d.scene.Mesh {
 
 	function calcMaxIndexes() : Int {
 		var pointsPerTrail = calcMaxTrailPoints();
-		var indicesPerTrail = (pointsPerTrail - 1) * 6;
+		var indicesPerTrail = pointsPerTrail * 6;
 		return indicesPerTrail * numTrails;
 	}
 
