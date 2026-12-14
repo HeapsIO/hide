@@ -5340,7 +5340,7 @@ div.popup.context-menu2 {
 			pointer-events: none;
 		}
 
-		&:not(:has(:hover, .highlight)) .open {
+		&:not(:hover, :has(.highlight)) .open {
 			background-color: #555555;
 		}
 
