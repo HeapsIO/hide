@@ -9,6 +9,7 @@ class GridShader extends hxsl.Shader {
 		@param var color : Vec3;
 		@param var lineWidth : Float;
 		@param var lineSpacing : Float;
+		@param var fadeDistance : Float;
 
 		var transformedPosition : Vec3;
 		var pixelColor : Vec4;
@@ -43,20 +44,23 @@ class GridShader extends hxsl.Shader {
 					idx));
 			}
 
+			var toCamera = camera.position - transformedPosition;
+			var distanceFade = 1.0 - smoothstep(fadeDistance * 0.3, fadeDistance, length(toCamera));
+			var angleFade = saturate(abs(normalize(toCamera).z) * 4.0);
+			pixelColor.a *= distanceFade * angleFade;
 		}
 	}
 }
 
 class Grid extends h3d.scene.Object {
+	static final FADE_DISTANCE_PER_HEIGHT = 40.;
+
 	public var color(default, set) : Int = 0x4C4C4C;
 	public var lineWidth(default, set) : Float = 0.01;
 	public var lineSpacing(default, set) : Float = 1;
 
 	var plane : h3d.scene.Mesh = null;
 	var shader : GridShader;
-
-	var cam : h3d.Camera;
-	var prevDistance : Float;
 
 	public function new(?parent : h3d.scene.Object) {
 		super(parent);
@@ -71,13 +75,20 @@ class Grid extends h3d.scene.Object {
 		plane.material.mainPass.culling = None;
 		plane.material.mainPass.setPassName("afterTonemapping");
 
-		cam = parent.getScene().camera;
 		refresh();
 	}
 
 	override function sync(ctx : h3d.scene.RenderContext) {
 		super.sync(ctx);
-		refresh();
+
+		var cam = ctx.camera;
+		var height = hxd.Math.max(hxd.Math.abs(cam.pos.z), lineSpacing);
+		var fadeDistance = hxd.Math.min(height * FADE_DISTANCE_PER_HEIGHT, cam.zFar * 0.9);
+		shader.fadeDistance = fadeDistance;
+		plane.x = cam.pos.x;
+		plane.y = cam.pos.y;
+		plane.scaleX = fadeDistance * 2;
+		plane.scaleY = fadeDistance * 2;
 	}
 
 	public function set_color(v) {
@@ -102,12 +113,6 @@ class Grid extends h3d.scene.Object {
 		shader.color = h3d.Vector.fromColor(color);
 		shader.lineWidth = lineWidth;
 		shader.lineSpacing = lineSpacing;
-
-		var d = hxd.Math.abs(cam.pos.length());
-		if (d == prevDistance)
-			return;
-		prevDistance = d;
-		plane.setScale(d * 10);
 	}
 
 	function createPlanePrimitive(subdivision : Int) : h3d.prim.Primitive {
