@@ -158,7 +158,7 @@ class Timeline extends hide.ui.View<{}> {
 			<div class="timeline-root">
 				<hide-toolbar id="toolbar">
 					<hide-group>
-						<hide-button id="start-button" title="Go to start (Home)" icon={HideRes.icon.fast_rewind} onclick={() -> setTime(0.)}/>
+						<hide-button id="start-button" title="Go to start (Ctrl + Space)" icon={HideRes.icon.fast_rewind} onclick={() -> setTime(0.)}/>
 						<hide-button id="previous-button" title="Previous frame" icon={HideRes.icon.skip_previous} onclick={() -> setTime(Math.max(getTime() - frameToTime(1), 0.))}/>
 						<hide-button id="play-button" title="Play / Pause" icon={HideRes.icon.play} onclick={() -> setPaused(!isPaused())}/>
 						<hide-button id="next-button" title="Next frame" icon={HideRes.icon.skip_next} onclick={() -> setTime(Math.min(getTime() + frameToTime(1), duration))}/>
@@ -554,7 +554,7 @@ class Timeline extends hide.ui.View<{}> {
 		var items : Array<hrt.ui.HuiMenu.MenuItem> = [
 			{ label: "Play / Pause", keys: "Space" },
 			{ label: "Seek", keys: "Click on the ruler" },
-			{ label: "Go to start", keys: "Home" },
+			{ label: "Go to start", keys: "Ctrl + Space" },
 			{ label: "Go to end", keys: "End" },
 			{ label: "Pan", keys: "Middle / right drag" },
 			{ label: "Zoom", keys: "Wheel (Shift: values only, Ctrl: time only)" },
