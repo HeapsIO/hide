@@ -2,6 +2,7 @@
 	display: inline-flex;
 	flex-direction: row;
 	align-items: center;
+	gap: 1px;
 }
 
 ::slotted(:not(:last-child)) {
@@ -12,5 +13,4 @@
 ::slotted(:not(:first-child)) {
 	border-start-start-radius: 0;
 	border-end-start-radius: 0;
-	margin-left: -1px;
 }

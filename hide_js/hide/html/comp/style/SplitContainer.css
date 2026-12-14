@@ -23,7 +23,7 @@ slot {
 	--inner: calc((var(--hitbox) - var(--size)) / 2);
 
 	position: absolute;
-	z-index: 1;
+	z-index: 10;
 	top: 0;
 	bottom: 0;
 	left: var(--offset);

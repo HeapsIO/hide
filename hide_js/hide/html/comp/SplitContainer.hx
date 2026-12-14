@@ -59,6 +59,21 @@ class SplitContainer extends WebComponent {
 		build();
 	}
 
+	override public function adoptedCallback() {
+		super.adoptedCallback();
+		registerProperties(ownerDocument.defaultView);
+	}
+
+	/** Property registrations are per document: `--min-panel-size` would read "" (NaN) in another window **/
+	static function registerProperties(win : Window) {
+		if (registeredWindows.has(win))
+			return;
+		registeredWindows.add(win);
+		var css : Dynamic = js.Syntax.code("{0}.CSS", win);
+		css.registerProperty({name: "--min-panel-size", syntax: "<length>", inherits: false, initialValue: '${MIN_SIZE}px'});
+		css.registerProperty({name: "--split-override-size", syntax: "<length> | none", inherits: false, initialValue: "none"});
+	}
+
 	function isVertical() {
 		return getAttribute("direction") == "vertical";
 	}
@@ -193,9 +208,10 @@ class SplitContainer extends WebComponent {
 		return el;
 	}
 
+	static var registeredWindows = new js.lib.WeakSet();
+
 	static var _ = {
-		CSS.registerProperty({name: "--min-panel-size", syntax: "<length>", inherits: false, initialValue: '${MIN_SIZE}px'});
-		CSS.registerProperty({name: "--split-override-size", syntax: "<length> | none", inherits: false, initialValue: "none"});
+		registerProperties(window);
 		register(SplitContainer, "hide-split-container");
 	}
 }

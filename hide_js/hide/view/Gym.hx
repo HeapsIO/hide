@@ -401,7 +401,9 @@ class Gym extends hide.ui.View<{}> {
 
 		{
 			var toolbar = section(element, "Html");
-			hide.html.Html.build(toolbar.get(0),
+
+			function buildDemo(parent : js.html.Element) {
+				hide.html.Html.build(parent,
 				<div class="gym-html-demo">
 					<hide-split-container>
 						<hide-tab-container anchor="previous" size="250">
@@ -451,18 +453,19 @@ class Gym extends hide.ui.View<{}> {
 								////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 								<hide-panel label="Viewport 2">
-									<hide-toolbar>
-										<hide-group>
-											<hide-button icon={HideRes.icon.edit}/>
-											<hide-button icon={HideRes.icon.clear}/>
-											<hide-button checked icon={HideRes.icon.stroke}/>
-										</hide-group>
-										<hide-button icon={HideRes.icon.settings}/>
-										<hide-button label="Options"/>
-									</hide-toolbar>
 									<hide-split-container>
 										<hide-panel>
-											<div class="html-gym-scene"></div>
+											<div class="html-gym-scene">
+												<hide-toolbar class="floating">
+													<hide-group>
+														<hide-button icon={HideRes.icon.edit}/>
+														<hide-button icon={HideRes.icon.clear}/>
+														<hide-button checked icon={HideRes.icon.stroke}/>
+													</hide-group>
+													<hide-button icon={HideRes.icon.settings}/>
+													<hide-button label="Options"/>
+												</hide-toolbar>
+											</div>
 										</hide-panel>
 										<hide-tab-container class="no-close">
 											<hide-panel label="Tree">
@@ -472,17 +475,19 @@ class Gym extends hide.ui.View<{}> {
 											<hide-panel label="Tab 3">
 											</hide-panel>
 										</hide-tab-container>
-										<hide-panel label="Properties">
-											<hide-toolbar>
-												<hide-group>
-													<hide-button icon={HideRes.icon.edit}/>
-													<hide-button icon={HideRes.icon.clear}/>
-													<hide-button checked icon={HideRes.icon.stroke}/>
-												</hide-group>
-												<hide-button icon={HideRes.icon.settings}/>
-												<hide-button label="Options"/>
-											</hide-toolbar>
-										</hide-panel>
+										<hide-tab-container class="no-close">
+											<hide-panel label="Properties">
+												// <hide-toolbar>
+												// 	<hide-group>
+												// 		<hide-button icon={HideRes.icon.edit}/>
+												// 		<hide-button icon={HideRes.icon.clear}/>
+												// 		<hide-button checked icon={HideRes.icon.stroke}/>
+												// 	</hide-group>
+												// 	<hide-button icon={HideRes.icon.settings}/>
+												// 	<hide-button label="Options"/>
+												// </hide-toolbar>
+											</hide-panel>
+										</hide-tab-container>
 									</hide-split-container>
 								</hide-panel>
 
@@ -490,7 +495,17 @@ class Gym extends hide.ui.View<{}> {
 							</hide-tab-container>
 							<hide-tab-container id="logs" anchor="next" size="150">
 								for (i in 0...3)
-									<hide-panel label={'Log $i'}>Log content</hide-panel>
+									<hide-panel label={'Log $i'}>
+										<hide-toolbar>
+											<hide-group>
+												<hide-button icon={HideRes.icon.edit}/>
+												<hide-button icon={HideRes.icon.clear}/>
+												<hide-button checked icon={HideRes.icon.stroke}/>
+											</hide-group>
+											<hide-button icon={HideRes.icon.settings}/>
+											<hide-button label="Options"/>
+										</hide-toolbar>
+									</hide-panel>
 							</hide-tab-container>
 						</hide-split-container>
 						<hide-tab-container anchor="next" size="300">
@@ -498,7 +513,26 @@ class Gym extends hide.ui.View<{}> {
 						</hide-tab-container>
 					</hide-split-container>
 				</div>
+				);
+			}
+
+			hide.html.Html.build(toolbar.get(0),
+				<hide-toolbar>
+					<hide-button id="openWindowButton" label="Open in window"/>
+				</hide-toolbar>
 			);
+
+			openWindowButton.onclick = (_) -> {
+				var sub = new hide.comp.SubWindow(1280, 720);
+				sub.title = "Html demo";
+				sub.anchor = toolbar.get(0);
+				var content = js.Browser.document.createDivElement();
+				content.classList.add("hide-gym");
+				buildDemo(content);
+				sub.setContent(content);
+			};
+
+			buildDemo(toolbar.get(0));
 		}
 
 		//<hide-button onclick={() -> logs.append(js.Browser.document.createElement("hide-panel"))}>Add log tab</hide-button>

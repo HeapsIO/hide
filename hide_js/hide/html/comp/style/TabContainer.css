@@ -8,7 +8,8 @@
 	--hover-feedback-border: var(--theme-accent);
 	--hover-transient-background: color-mix(in oklch, var(--theme-accent), var(--theme-base) 30%);
 
-	--tab-background: var(--theme-surface-0);
+	/* --tab-background: var(--theme-surface-0); */
+	--tab-background: #333;
 	--border-radius: 5px;
 
 	border-radius: 0 0 var(--border-radius) var(--border-radius);
@@ -39,6 +40,7 @@
 	display: flex;
 	flex-shrink: 0;
 	height: 28px;
+	position: relative; z-index: 0;
 	/* background: var(--theme-crust); */
 }
 
@@ -46,7 +48,8 @@
 	display: flex;
 	flex: 1;
 	min-width: 0;
-	overflow: hidden;
+	overflow-x: clip;
+	overflow-y: visible;
 	gap: 1px;
 	padding-top: 2px;
 }
@@ -78,6 +81,9 @@
 	cursor: pointer;
 	white-space: nowrap;
 	color: #aaa;
+
+	margin-bottom: calc(var(--theme-border-radius) * -1);
+	padding-bottom: var(--theme-border-radius); /* keeps the label vertically where it is */
 	/* background: var(--theme-surface-0); */
 	/* border-top: 2px solid transparent; */
 
@@ -101,12 +107,16 @@
 }
 
 :host(.no-tab) {
-	.tab.selected {
+	/* .tab.selected {
 		background: transparent;
 		color: #999;
 		align-items: end;
 		padding-bottom: 2px;
 		font-style: italic;
+	} */
+
+	.tab {
+		padding-right: 6px;
 	}
 
 	.close {
@@ -138,6 +148,9 @@
 		border-radius: 10px;
 	}
 }
+
+::slotted(*) { position: relative; z-index: 1; }
+
 
 /* slot {
 	display: block;
