@@ -3,6 +3,9 @@ package hide.comp;
 import hrt.ui.HuiMenu.MenuItem;
 
 #if js
+import hide.comp.Popup.Anchor;
+import hide.comp.Popup.AnchorObject;
+import hide.comp.Popup.AnchorDirection;
 
 // for retrocompat with the old menu system
 @:deprecated("Use MenuItem instead")
@@ -41,16 +44,6 @@ typedef MenuOptions = {
     ?noIcons: Bool,
 
     /**
-        If this set, it will be used to place the element if it goes offscreen like so
-
-               | - placementWidth - |
-        | --- your context menu --- |  <--
-    **/
-    ?placementWidth: Int,
-
-    ?placementHeight: Int,
-
-    /**
         If true, the sub-menus will be inlined (like they are when the search is active)
     **/
     ?flat: Bool,
@@ -62,7 +55,7 @@ typedef MenuOptions = {
 
 }
 
-class ContextMenu {
+class ContextMenu extends Popup {
     var rootElement : js.html.Element;
     var menu : js.html.MenuElement;
     var searchInput : js.html.InputElement;
@@ -76,14 +69,10 @@ class ContextMenu {
     var currentSubmenuItemId: Int = -1;
     var parentMenu: ContextMenu = null;
 
-    var originalPos: {x: Float, y:Float};
-
     var filter = "";
     var filteredItems : Array<MenuItem>;
     var flatItems : Array<{menuItem: MenuItem, elem: js.html.Element, index: Int}> = [];
     var selected = 0;
-
-    var autoCleanupTimer: haxe.Timer;
 
     var popupTimer: haxe.Timer;
     var radioRefresh: Array<() -> Void> = [];
@@ -93,14 +82,18 @@ class ContextMenu {
         Create a context menu from a js event. If you have a jQuery event, just `cast` it
     **/
     public static function createFromEvent(e: js.html.MouseEvent, items: Array<MenuItem>, options: MenuOptions = null) {
-        return new ContextMenu(items, cast e.target, null, {x: e.clientX, y: e.clientY}, options ?? {});
+        return new ContextMenu(items, cast e.target, null, pointAnchor(e.clientX, e.clientY), options ?? {});
     }
 
     /**
         Create a context menu at the given x, y position in browser coordinates
     **/
     public static function createFromPoint(x: Float, y: Float, items: Array<MenuItem>, options: MenuOptions = null) {
-        return new ContextMenu(items, null, null, {x:x, y:y}, options ?? {});
+        return new ContextMenu(items, null, null, pointAnchor(x, y), options ?? {});
+    }
+
+    static function pointAnchor(x: Float, y: Float) : Anchor {
+        return {object: AnchorObject.Point(x, y), directionX: StartInside, directionY: StartInside};
     }
 
     /**
@@ -108,13 +101,10 @@ class ContextMenu {
     **/
     public static function createDropdown(element: js.html.Element, items: Array<MenuItem>, options: MenuOptions = null) {
         options = options ?? {};
-        var rect = element.getBoundingClientRect();
         if (options.autoWidth) {
-            options.widthOverride = Std.int(rect.width);
+            options.widthOverride = Std.int(element.getBoundingClientRect().width);
         }
-        options.placementWidth = options.placementWidth ?? Std.int(rect.width);
-        options.placementHeight = options.placementHeight ?? -Std.int(rect.height);
-        return new ContextMenu(items, element, null, {x: rect.left, y:rect.bottom}, options);
+        return new ContextMenu(items, element, null, {object: AnchorObject.Element(element), directionX: StartInside, directionY: EndOutside}, options);
     }
 
 
@@ -122,24 +112,7 @@ class ContextMenu {
         The constructor is public for backward compatibility reasons. Prefer using the static "createXXX" functions to create a
         context menu
     **/
-    public function new(items: Array<MenuItem>, parentElement: js.html.Element = null, parentMenu: ContextMenu = null, absPos: {x: Float, y: Float} = null, options: MenuOptions = null) {
-        this.items = items;
-        this.parentMenu = parentMenu;
-        if (absPos == null) {
-            originalPos = {
-                x: Ide.inst.mouseX,
-                y: Ide.inst.mouseY,
-            }
-        } else {
-            originalPos = absPos;
-        }
-
-        // Default options values
-        options = options ?? {};
-        options.search = options.search ?? Hidden;
-
-        this.options = options;
-
+    public function new(items: Array<MenuItem>, parentElement: js.html.Element = null, parentMenu: ContextMenu = null, anchor: Anchor = null, options: MenuOptions = null) {
         var nearest : js.html.Element = if (parentMenu != null) {
                 parentElement;
             } else if (parentElement != null) {
@@ -148,17 +121,24 @@ class ContextMenu {
                 js.Browser.document.body;
             };
 
-        rootElement = js.Browser.document.createDivElement();
-        rootElement.setAttribute("tabindex", "0");
-        nearest.appendChild(rootElement);
+        // submenus let the mouse reach their parent menu, which keeps the focus
+        var isRoot = parentMenu == null;
+        super(new Element(nearest), false, {mouseBlocker: isRoot, focus: isRoot, autoDetach: false});
 
+        this.items = items;
+        this.parentMenu = parentMenu;
+        this.anchor = anchor ?? pointAnchor(Ide.inst.mouseX, Ide.inst.mouseY);
+
+        // Default options values
+        options = options ?? {};
+        options.search = options.search ?? Hidden;
+
+        this.options = options;
+
+        rootElement = element[0];
         rootElement.classList.add("context-menu2");
         if (options.widthOverride != null)
             rootElement.style.width = '${options.widthOverride}px';
-        untyped rootElement.popover = "manual";
-        rootElement.style.left = '${0}px';
-        rootElement.style.top = '${0}px';
-        untyped rootElement.showPopover();
 
         menu = js.Browser.document.createMenuElement();
 
@@ -194,19 +174,11 @@ class ContextMenu {
         }
         rootElement.appendChild(menu);
 
-        rootElement.ontoggle = (e) -> {
-            if (e.newState == "closed") {
-                cleanup();
-            }
-        }
-
         refreshMenu();
-        refreshPos();
 
         if (parentMenu == null) {
-            rootElement.addEventListener("keydown", onGlobalKeyDown);
-            rootElement.ownerDocument.addEventListener("pointerdown", onDocumentPointerDown, true);
-            rootElement.ownerDocument.defaultView.addEventListener("blur", onWindowBlur);
+            // capture : before the ESC handling of Popup, so that ESC only closes the opened submenu
+            rootElement.addEventListener("keydown", onGlobalKeyDown, true);
 
             if (options.search == Visible) {
                 searchInput.focus();
@@ -215,15 +187,6 @@ class ContextMenu {
             else {
                 rootElement.focus();
             }
-        }
-
-        if (parentMenu == null && parentElement != null) {
-            autoCleanupTimer = new haxe.Timer(10);
-            autoCleanupTimer.run = () -> {
-                if (!parentElement.isConnected) {
-                    close();
-                }
-            };
         }
     }
 
@@ -234,60 +197,6 @@ class ContextMenu {
             searchBar.style.display = "block";
             searchInput.focus();
         }
-    }
-
-    function onDocumentPointerDown(e:js.html.PointerEvent) {
-        // submenus are children of rootElement
-        if (!rootElement.contains(cast e.target)) {
-            close();
-        }
-    }
-
-    function onWindowBlur(e:js.html.Event) {
-        close();
-    }
-
-    function refreshPos() {
-        // Make sure the menu never goes out of bounds
-        var rect = rootElement.getBoundingClientRect();
-
-        var window = rootElement.ownerDocument.defaultView;
-        var y = originalPos.y + Std.parseInt(window.getComputedStyle(rootElement).getPropertyValue("--offset-y"));
-        var x = originalPos.x + Std.parseInt(window.getComputedStyle(rootElement).getPropertyValue("--offset-x"));
-
-
-        if (y + rect.height > window.innerHeight) {
-            if (parentMenu != null) {
-                y = window.innerHeight - rect.height;
-            } else {
-                y = originalPos.y - rect.height;
-                if (options.placementHeight != null) {
-                    y += options.placementHeight;
-                }
-            }
-
-        }
-        if (y < 0) {
-            y = 0;
-        }
-
-        if (x + rect.width > window.innerWidth) {
-            if (parentMenu != null) {
-                x = parentMenu.rootElement.getBoundingClientRect().left - rect.width;
-            } else {
-                // put the menu to the left of the cursor if there is no parent menu
-                x = originalPos.x - rect.width;
-                if (options.placementWidth != null) {
-                    x += options.placementWidth;
-                }
-            }
-        }
-        if (x < 0) {
-            x = 0;
-        }
-
-        rootElement.style.left = '${x}px';
-        rootElement.style.top = '${y}px';
     }
 
     function handleMovementKeys(e: js.html.KeyboardEvent) : Bool {
@@ -337,10 +246,6 @@ class ContextMenu {
             }
         }
         return false;
-    }
-
-    public dynamic function onClose() {
-
     }
 
     function refreshMenu() {
@@ -507,12 +412,6 @@ class ContextMenu {
                 lastSeparator.remove();
             }
         }
-
-        refreshPos();
-    }
-
-    public function close() {
-        cleanup();
     }
 
     function closeAll() {
@@ -668,14 +567,16 @@ class ContextMenu {
         }
     }
 
+    override function onToggle(e: Dynamic) {
+        if (e.newState == "closed" && isOpen) {
+            cleanup();
+        }
+        super.onToggle(e);
+    }
+
     function cleanup() {
-        rootElement.remove();
         if (currentSubmenu != null) {
             currentSubmenu.close();
-        }
-        if (autoCleanupTimer != null) {
-            autoCleanupTimer.stop();
-            autoCleanupTimer = null;
         }
         if (popupTimer != null) {
             popupTimer.stop();
@@ -686,14 +587,6 @@ class ContextMenu {
                 throw "parentMenu.currentSubmenu != this";
             parentMenu.currentSubmenu = null;
         }
-
-        if (parentMenu == null) {
-            rootElement.removeEventListener("keydown", onGlobalKeyDown);
-            rootElement.ownerDocument.removeEventListener("pointerdown", onDocumentPointerDown, true);
-            rootElement.ownerDocument.defaultView.removeEventListener("blur", onWindowBlur);
-        }
-
-        onClose();
     }
 
     function closeSubmenu() {
@@ -715,8 +608,7 @@ class ContextMenu {
         if (currentSubmenuItemId >= 0) {
             var element = menu.children[currentSubmenuItemId];
             element.classList.add("open");
-            var rect = element.getBoundingClientRect();
-            currentSubmenu = new ContextMenu(items[currentSubmenuItemId].menu, rootElement, this, {x: rect.right, y: rect.top}, {search: None, noIcons: options.noIcons});
+            currentSubmenu = new ContextMenu(items[currentSubmenuItemId].menu, rootElement, this, {object: AnchorObject.Element(element), directionX: EndOutside, directionY: StartInside}, {search: None, noIcons: options.noIcons});
         }
     }
 }

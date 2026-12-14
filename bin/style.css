@@ -4051,14 +4051,10 @@ div.gradient-box {
 	height: 18px;
 	min-width: 150px;
 
-	font-family: Verdana, serif;
-    font-size: 9pt;
-
 	border: 1px solid #444;
 	&:hover {
 		border-color: var(--highlight);
 	}
-
 
 	cursor: pointer;
 }
@@ -5277,9 +5273,10 @@ hide-popover {
 	}
 }
 
-.context-menu2 {
-	--offset-x: 4;
-	--offset-y: 0;
+/* above div.popup */
+div.popup.context-menu2 {
+	--anchor-gap-x: 4px;
+	padding: 4px;
 	background-color: #222222;
 	border-radius: 5px;
 
