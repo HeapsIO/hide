@@ -41,8 +41,7 @@ class Scene extends hide.comp.Component implements h3d.IDrawable {
 	public var errorMessageBox : js.html.DivElement;
 	var unFocusedTime = 0.;
 	#if dx12
-	var output : h3d.mat.Texture;
-	var depth : h3d.mat.Texture;
+	var target : dx.SceneTarget;
 	#end
 
 	public static var cache : h3d.prim.ModelCache = new h3d.prim.ModelCache();
@@ -118,12 +117,10 @@ class Scene extends hide.comp.Component implements h3d.IDrawable {
 		#if dx12
 		if( canvas != null )
 			dx.Display.release(canvas);
-		if( output != null ) {
+		if( target != null ) {
 			window.removeResizeEvent(onWindowResize);
-			output.dispose();
-			depth.dispose();
-			output = null;
-			depth = null;
+			target.dispose();
+			target = null;
 		}
 		#end
 		if (engine != null && engine.driver != null) {
@@ -202,10 +199,7 @@ class Scene extends hide.comp.Component implements h3d.IDrawable {
 			// resized with the canvas instead of the driver
 			engine.autoResize = false;
 			window.addResizeEvent(onWindowResize);
-			output = new h3d.mat.Texture(engine.width, engine.height, [Target]);
-			output.depthBuffer = h3d.mat.Texture.getDefaultDepth();
-			depth = new h3d.mat.Texture(engine.width, engine.height, output.depthBuffer.format);
-			depth.alloc();
+			target = new dx.SceneTarget(engine.width, engine.height);
 			#end
 			hxd.Key.initialize();
 			s2d = new h2d.Scene();
@@ -231,9 +225,7 @@ class Scene extends hide.comp.Component implements h3d.IDrawable {
 		if( w != engine.width || h != engine.height ) {
 			@:privateAccess engine.width = w;
 			@:privateAccess engine.height = h;
-			output.resize(w, h);
-			depth.resize(w, h);
-			depth.alloc();
+			target.resize(w, h);
 		}
 		engine.onResized();
 	}
@@ -350,6 +342,10 @@ class Scene extends hide.comp.Component implements h3d.IDrawable {
 	public function setCurrent() {
 		engine.setCurrent();
 		window.setCurrent();
+		#if dx12
+		if( target != null )
+			target.bind();
+		#end
 	}
 
 	function checkCurrent() {
@@ -394,35 +390,14 @@ class Scene extends hide.comp.Component implements h3d.IDrawable {
 		onUpdate(dt);
 		#if dx12
 		// the driver is shared by the scenes : rendered into the output texture, displayed in the canvas.
-		// While rendering, the default depth buffer of the driver has the resource and size of this scene.
-		// the driver recreates its default depth on device loss (DX12Driver.reset)
-		output.depthBuffer = h3d.mat.Texture.getDefaultDepth();
-		// disposed by the MemoryManager on context loss
-		depth.alloc();
-		function swapDepth() @:privateAccess {
-			var d = output.depthBuffer;
-			var t = d.t, w = d.width, h = d.height;
-			d.t = depth.t;
-			d.width = depth.width;
-			d.height = depth.height;
-			depth.t = t;
-			depth.width = w;
-			depth.height = h;
-		}
+		target.bind();
 		engine.render({ render : function( e : h3d.Engine ) {
-			swapDepth();
-			try {
-				e.pushTarget(output);
-				e.clear(e.backgroundColor, 1, 0);
-				render(e);
-				e.popTarget();
-			} catch( err : haxe.Exception ) {
-				swapDepth();
-				throw err;
-			}
-			swapDepth();
+			e.pushTarget(target.output);
+			e.clear(e.backgroundColor, 1, 0);
+			render(e);
+			e.popTarget();
 		}});
-		dx.Display.copy(canvas, output);
+		dx.Display.copy(canvas, target.output);
 		engine.driver.present();
 		dx.Display.draw(canvas);
 		@:privateAccess hxd.System.lastPresentTime = @:privateAccess engine.lastTime;
