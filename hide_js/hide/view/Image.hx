@@ -64,58 +64,44 @@ enum ViewMode {
 
 class Image extends FileView {
 
-	var bmp : h2d.Bitmap;
-	var sliderBmp : h2d.Graphics;
-	var scene : hide.comp.Scene;
-	var shader : ImageViewerShader;
-	var viewMode : ViewMode = Compressed;
-	var interactive : h2d.Interactive;
-	var tools : hide.comp.Toolbar;
-	var cam : Dynamic;
-
 	static var defaultFilter = "Box";
 	static var filters = ["Point", "Box"];
 	static var filtersParams = ["POINT", "FANT"];
-	function filterToParam(f : String) {
-		return filtersParams[filters.indexOf(f)];
-	}
-	function paramToFilter(p : String) {
-		return filters[filtersParams.indexOf(p)];
-	}
+	function filterToParam(f : String) { return filtersParams[filters.indexOf(f)]; }
+	function paramToFilter(p : String) { return filters[filtersParams.indexOf(p)]; }
 
-	function buildParams(format: Element, useAlpha: Element, alpha: Element, mips: Element, size: Element, filter: Element, maxSize : Int) {
-		if (format.val() == "none")
-			return { convert : "none", priority: 10000000 };
-
-		var	convertRule = { convert : "dds", format : format.val(), mips : mips.is(':checked'), priority: 10000000 };
-		if (size.val() != maxSize) {
-			Reflect.setField(convertRule, "size", Std.parseInt(size.val()));
-			Reflect.setField(convertRule, "filter", filterToParam(filter.val()));
-		}
-		if (useAlpha.is(':checked'))
-			Reflect.setField(convertRule, "alpha", Std.parseInt(alpha.val()));
-		return convertRule;
-	}
+	var bmp : h2d.Bitmap;
+	var sphere : h3d.scene.Mesh;
+	var scene : hide.comp.Scene;
+	var interactive : h2d.Interactive;
+	var sliderBmp : h2d.Graphics;
+	var shader : ImageViewerShader;
+	var viewMode : ViewMode = Compressed;
+	var tools : hide.comp.Toolbar;
+	var cam : Dynamic;
 
 	override function onDisplay() {
 		cleanUp();
 
-		element.html('
+		var viewEl = element.get(0);
+		viewEl.innerHTML = "";
+
+		hide.html.Html.build(viewEl,
 			<div class="flex vertical">
 				<div class="toolbar"></div>
 				<div class="scene-partition" style="display: flex; flex-direction: row; flex: 1; overflow: hidden;">
-				<div class="heaps-scene"></div>
-				<div class="image-properties">
-					<div class="title">Image compression</div>
-					<div class="compression-infos">
-						<p class="comp-tex-weight">Compressed texture weight : missing info </p>
-						<p class="uncomp-tex-weight">Uncompressed texture weight : missing info</p>
-					</div>
+					<div class="heaps-scene"></div>
+					<div class="image-properties">
+						<div class="title">Image compression</div>
+						<div class="compression-infos">
+							<p class="comp-tex-weight">Compressed texture weight : missing info</p>
+							<p class="uncomp-tex-weight">Uncompressed texture weight : missing info</p>
+						</div>
 						<div class="preview-btns">
 							<input type="button" class="reset-preview" value="Reset preview" title="Reset preview compression."/>
 							<input type="button" class="save-compression" value="Save" title="Save current compression options into a props.json file."/>
 						</div>
-						<input type="button" class="reset-compression" value="Reset compression" title="Remove the current compression\'s rules applied to this texture, from props.json file."/>
+						<input type="button" class="reset-compression" value="Reset compression" title="Remove the current compression rules applied to this texture, from props.json file."/>
 					</div>
 				</div>
 				<div class="identifiers">
@@ -123,7 +109,7 @@ class Image extends FileView {
 					<label>Uncompressed</label>
 				</div>
 			</div>
-		');
+		);
 
 		scene = new hide.comp.Scene(config, null, element.find(".heaps-scene"));
 
@@ -154,7 +140,10 @@ class Image extends FileView {
 		</div>');
 		compressionInfo.append(nativeFormat);
 
-		addField(compressionInfo, "Format :", "Compression format used to compress texture", "select-format", ["none", "BC1", "BC3", "BC4", "BC5", "BC7", "R8", "RG8", "RGBA", "R16F", "RG16F", "RGBA16F", "R32F", "RG32F", "RGBA32F", "R16U", "RG16U", "RGBA16U"] );
+		var formats = [for (f in @:privateAccess hxd.fs.Convert.CompressIMG.TEXCONV_FMT.keys()) f];
+		formats.sort(Reflect.compare);
+		formats.unshift("none");
+		addField(compressionInfo, "Format :", "Compression format used to compress texture", "select-format", formats);
 
 		var alphaField = new Element('<div class="field alpha">
 			<label>Alpha :</label>
@@ -457,6 +446,13 @@ class Image extends FileView {
 		updateSliderVisual();
 	}
 
+	override function save() {
+		if( !canSave() )
+			return;
+
+		super.save();
+	}
+
 	public function onTexturesLoaded(compressedTexture: Null<h3d.mat.Texture>, uncompressedTexture: Null<h3d.mat.Texture>) {
 		uncompressedTexture.filter = Nearest;
 
@@ -472,51 +468,19 @@ class Image extends FileView {
 			}, null, null, State);
 		}
 
-		if( !compressedTexture.flags.has(Cube) ) {
-			bmp = new h2d.Bitmap(h2d.Tile.fromTexture(compressedTexture), scene.s2d);
-			bmp.addShader(shader);
-			if( compressedTexture.layerCount > 1 ) {
-				shader.isArray = true;
-				shader.textureArray = cast(compressedTexture, h3d.mat.TextureArray);
-				tools.addRange("Layer", function(f) shader.layer = f, 0, 0, compressedTexture.layerCount-1, 1);
-			} else
-			shader.compressedTex = compressedTexture;
-			shader.uncompressedTex = uncompressedTexture;
-			shader.comparisonFactor = 0.5;
-			this.cam = new hide.tools.CameraController2D(scene.s2d);
-		} else {
-			var r = new h3d.scene.fwd.Renderer();
+		shader.uncompressedTex = uncompressedTexture;
+		if( compressedTexture.flags.has(Cube) ) {
 			var ls = new h3d.scene.fwd.LightSystem();
 			ls.ambientLight.set(1,1,1);
 			scene.s3d.lightSystem = ls;
-			scene.s3d.renderer = r;
-			var sp = new h3d.prim.Sphere(1,64,64);
-			sp.addNormals();
-			sp.addUVs();
-			shader.textureCube = compressedTexture;
-			shader.isCube = true;
-			var sp = new h3d.scene.Mesh(sp, scene.s3d);
-			sp.material.texture = compressedTexture;
-			sp.material.mainPass.addShader(shader);
-			sp.material.shadows = false;
+			scene.s3d.renderer = new h3d.scene.fwd.Renderer();
 			this.cam = new h3d.scene.CameraController.OrbitCameraController(scene.s3d);
+		} else {
+			this.cam = new hide.tools.CameraController2D(scene.s2d);
 		}
 
-		if( compressedTexture.flags.has(MipMapped) ) {
-			compressedTexture.mipMap = Linear;
-			tools.addRange("MipMap", function(f) shader.mipLod = f, 0, 0, compressedTexture.mipLevels - 1, "mipmap");
-		}
-
-		if( hxd.Pixels.isFloatFormat(compressedTexture.format) ) {
-			tools.addRange("Exposure", function(f) shader.exposure = f, 0, -10, 10);
-		}
-
-		var compTexMemSize = element.find(".comp-tex-weight");
-		compTexMemSize.text('Compressed texture weight : ${@:privateAccess floatToStringPrecision(compressedTexture.mem.memSize(compressedTexture) / (1024 * 1024)) } MB');
-
+		setTexture(compressedTexture);
 		updateImageCompressionInfos();
-		applyShaderConfiguration();
-		onResize();
 	}
 
 	public function applyShaderConfiguration() {
@@ -603,6 +567,7 @@ class Image extends FileView {
 			bmp.tile.dispose();
 
 		bmp = null;
+		sphere = null;
 		interactive = null;
 		shader = null;
 	}
@@ -691,60 +656,8 @@ class Image extends FileView {
 	public function replaceImage(path : String) {
 		var bytes = sys.io.File.getBytes(path);
 		var res = hxd.res.Any.fromBytes(path, bytes);
-		var t = res.toTexture();
 		setFileFormat(res.toImage().getFormat());
-
-		if (bmp != null) {
-			if (!bmp.tile.isDisposed())
-				bmp.tile.dispose();
-
-			bmp.remove();
-			bmp = null;
-		}
-
-		if( !t.flags.has(Cube) ) {
-			bmp = new h2d.Bitmap(h2d.Tile.fromTexture(t), scene.s2d);
-			drawSlider();
-			bmp.addShader(shader);
-			if( t.layerCount > 1 ) {
-				shader.isArray = true;
-				shader.textureArray = cast(t, h3d.mat.TextureArray);
-				tools.addRange("Layer", function(f) shader.layer = f, 0, 0, t.layerCount-1, 1);
-			} else
-			shader.compressedTex = t;
-		} else {
-			var r = new h3d.scene.fwd.Renderer();
-			var ls = new h3d.scene.fwd.LightSystem();
-			ls.ambientLight.set(1,1,1);
-			scene.s3d.lightSystem = ls;
-			scene.s3d.renderer = r;
-			var sp = new h3d.prim.Sphere(1,64,64);
-			sp.addNormals();
-			sp.addUVs();
-			shader.textureCube = t;
-			shader.isCube = true;
-			var sp = new h3d.scene.Mesh(sp, scene.s3d);
-			sp.material.texture = t;
-			sp.material.mainPass.addShader(shader);
-			sp.material.shadows = false;
-		}
-
-		tools.element.find(".hide-range").remove();
-
-		if( t.flags.has(MipMapped) ) {
-			t.mipMap = Linear;
-			tools.addRange("MipMap", function(f) shader.mipLod = f, 0, 0, t.mipLevels - 1, "mipmap");
-		}
-
-		if( hxd.Pixels.isFloatFormat(t.format) ) {
-			tools.addRange("Exposure", function(f) shader.exposure = f, 0, -10, 10);
-		}
-
-		var compTexMemSize = element.find(".comp-tex-weight");
-		compTexMemSize.text('Compressed texture weight : ${@:privateAccess floatToStringPrecision(t.mem.memSize(t) / (1024 * 1024)) } MB');
-
-		applyShaderConfiguration();
-		onResize();
+		setTexture(res.toTexture());
 	}
 
 	public function createPreviewTexture(format: Element, useAlpha: Element, alpha: Element, mips: Element, size: Element, filter: Element) {
@@ -753,7 +666,7 @@ class Image extends FileView {
 		var tmpPath = StringTools.replace(Sys.getEnv("TEMP"), "\\","/") + "/tempTexture.dds";
 
 		if (format.val().toString() != "none") {
-			var comp = new hxd.fs.Convert.CompressIMG("png,tga,jpg,jpeg,dds,envd,envs","dds");
+			var comp = new hxd.fs.Convert.CompressIMG(null, "dds");
 			comp.setSource(Ide.inst.getPath(state.path));
 			comp.dstPath = Ide.inst.getPath(tmpPath);
 			comp.originalFilename = name;
@@ -826,7 +739,7 @@ class Image extends FileView {
 
 		sliderBmp.clear();
 		sliderBmp.beginFill(0xFFFFFF, 1);
-		sliderBmp.drawRect(0,0,2, shader.compressedTex.height);
+		sliderBmp.drawRect(0,0,2, bmp.tile.height);
 		sliderBmp.endFill();
 
 		updateSliderVisual();
@@ -834,6 +747,73 @@ class Image extends FileView {
 
 	public function onError() {
 		Ide.inst.quickError('Can\'t load texture with this compression parameters, original texture is loaded instead!');
+	}
+
+	function setTexture(t : h3d.mat.Texture) {
+		if (bmp != null) {
+			if (!bmp.tile.isDisposed())
+				bmp.tile.dispose();
+			bmp.remove();
+			bmp = null;
+		}
+		if (sphere != null) {
+			sphere.material.texture.dispose();
+			sphere.remove();
+			sphere = null;
+		}
+		tools.element.find(".hide-range").remove();
+
+		if( t.flags.has(Cube) ) {
+			var prim = new h3d.prim.Sphere(1,64,64);
+			prim.addNormals();
+			prim.addUVs();
+			shader.textureCube = t;
+			shader.isCube = true;
+			sphere = new h3d.scene.Mesh(prim, scene.s3d);
+			sphere.material.texture = t;
+			sphere.material.mainPass.addShader(shader);
+			sphere.material.shadows = false;
+		} else {
+			bmp = new h2d.Bitmap(h2d.Tile.fromTexture(t), scene.s2d);
+			bmp.addShader(shader);
+			if( t.layerCount > 1 ) {
+				shader.isArray = true;
+				shader.textureArray = cast(t, h3d.mat.TextureArray);
+				tools.addRange("Layer", function(f) shader.layer = f, 0, 0, t.layerCount-1, 1);
+			} else {
+				shader.compressedTex = t;
+			}
+			drawSlider();
+		}
+
+		if( t.flags.has(MipMapped) ) {
+			t.mipMap = Linear;
+			tools.addRange("MipMap", function(f) shader.mipLod = f, 0, 0, t.mipLevels - 1, "mipmap");
+		}
+
+		if( hxd.Pixels.isFloatFormat(t.format) ) {
+			tools.addRange("Exposure", function(f) shader.exposure = f, 0, -10, 10);
+		}
+
+		var compTexMemSize = element.find(".comp-tex-weight");
+		compTexMemSize.text('Compressed texture weight : ${@:privateAccess floatToStringPrecision(t.mem.memSize(t) / (1024 * 1024)) } MB');
+
+		applyShaderConfiguration();
+		onResize();
+	}
+
+	function buildParams(format: Element, useAlpha: Element, alpha: Element, mips: Element, size: Element, filter: Element, maxSize : Int) {
+		if (format.val() == "none")
+			return { convert : "none", priority: 10000000 };
+
+		var	convertRule = { convert : "dds", format : format.val(), mips : mips.is(':checked'), priority: 10000000 };
+		if (size.val() != maxSize) {
+			Reflect.setField(convertRule, "size", Std.parseInt(size.val()));
+			Reflect.setField(convertRule, "filter", filterToParam(filter.val()));
+		}
+		if (useAlpha.is(':checked'))
+			Reflect.setField(convertRule, "alpha", Std.parseInt(alpha.val()));
+		return convertRule;
 	}
 
 	static var _ = Extension.registerExtension(Image,hide.Ide.IMG_EXTS.concat(["envd","envs"]),{ icon : "picture-o", name: "Image" });
