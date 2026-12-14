@@ -140,7 +140,8 @@
 	position: relative;
 	z-index: 1;
 	flex: 1; 
-	min-height: 0; 
+	min-height: 0;
+	border-radius: var(--theme-border-radius);
 }
 
 

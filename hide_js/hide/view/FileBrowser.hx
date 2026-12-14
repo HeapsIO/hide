@@ -160,8 +160,8 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 
 	var browser : js.html.Element;
 	var panels : hide.html.comp.SplitContainer;
-	var leftPanel : js.html.DivElement;
-	var rightPanel : js.html.DivElement;
+	var leftPanel : js.html.Element;
+	var rightPanel : js.html.Element;
 	var topToolbar : js.html.Element;
 	var galleryToolbar : js.html.Element;
 	var navContent : js.html.Element;
@@ -363,45 +363,47 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 
 		hide.html.Html.build(element.get(0),
 			<file-browser id="browserElement">
-				<hide-toolbar id="topBar" role="toolbar" aria-label="File browser">
-					<hide-contents id="navContentElement" class="nav-content">
-						<hide-group>
-							<hide-button id="backButton" class="quiet medium-square" title="Back" aria-label="Back" icon={HideRes.icon.back} onclick={previousDir}/>
-							<hide-button id="forwardButton" class="quiet medium-square" title="Forward" aria-label="Forward" icon={HideRes.icon.forward} onclick={forwardDir}/>
-							<hide-button class="quiet medium-square" title="Go to parent folder" aria-label="Go to parent folder" icon={HideRes.icon.back_one_level} onclick={() -> if (currentFolder.parent != null) openDir(currentFolder.parent, true)}/>
-						</hide-group>
-						<nav class="breadcrumbs" aria-label="Breadcrumbs">
-							<ol id="breadcrumbList"></ol>
-						</nav>
-					</hide-contents>
-					<hide-contents id="searchBar" class="search-content">
-						<fancy-search id="searchElement"></fancy-search>
-						<hide-button id="layoutMenuButton" class="quiet medium-square dropdown" title="Layout" aria-label="Layout" onclick={() -> hide.comp.ContextMenu.createDropdown(layoutMenuButton, layoutMenu())}/>
-					</hide-contents>
-				</hide-toolbar>
-				<hide-split-container id="panelContainer" class="panels">
-					<div id="left" class="left" anchor="previous" size="300">
-						<fancy-scroll id="treeScroll">
-							<div id="favoritesContainer" class="top"></div>
-							<div id="treeContainer" class="bot"></div>
-						</fancy-scroll>
-					</div>
-					<div id="right" class="right" tabindex="-1">
-						<hide-toolbar id="galleryBar" role="toolbar" aria-label="Navigation"></hide-toolbar>
-						<fancy-gallery id="galleryElement"></fancy-gallery>
-						<div id="noResultsElement" class="no-results">
-							<span class="search-message">No results found</span>
-							<div class="search-message buttons">
-								<fancy-button onclick={() -> search.setValue("")}><span class="label">Clear search</span></fancy-button>
+				<hide-panel-base>
+					<hide-toolbar id="topBar" role="toolbar" aria-label="File browser">
+						<hide-contents id="navContentElement" class="nav-content">
+							<hide-group>
+								<hide-button id="backButton" class="quiet medium-square" title="Back" aria-label="Back" icon={HideRes.icon.back} onclick={previousDir}/>
+								<hide-button id="forwardButton" class="quiet medium-square" title="Forward" aria-label="Forward" icon={HideRes.icon.forward} onclick={forwardDir}/>
+								<hide-button class="quiet medium-square" title="Go to parent folder" aria-label="Go to parent folder" icon={HideRes.icon.back_one_level} onclick={() -> if (currentFolder.parent != null) openDir(currentFolder.parent, true)}/>
+							</hide-group>
+							<nav class="breadcrumbs" aria-label="Breadcrumbs">
+								<ol id="breadcrumbList"></ol>
+							</nav>
+						</hide-contents>
+						<hide-contents id="searchBar" class="search-content">
+							<fancy-search id="searchElement"></fancy-search>
+							<hide-button id="layoutMenuButton" class="quiet medium-square dropdown" title="Layout" aria-label="Layout" onclick={() -> hide.comp.ContextMenu.createDropdown(layoutMenuButton, layoutMenu())}/>
+						</hide-contents>
+					</hide-toolbar>
+					<hide-split-container id="panelContainer" class="panels">
+						<hide-panel id="left" class="left" anchor="previous" size="300">
+							<fancy-scroll id="treeScroll">
+								<div id="favoritesContainer" class="top"></div>
+								<div id="treeContainer" class="bot"></div>
+							</fancy-scroll>
+						</hide-panel>
+						<hide-panel id="right" class="right" tabindex="-1">
+							<hide-toolbar id="galleryBar" role="toolbar" aria-label="Navigation"></hide-toolbar>
+							<fancy-gallery id="galleryElement"></fancy-gallery>
+							<div id="noResultsElement" class="no-results">
+								<span class="search-message">No results found</span>
+								<div class="search-message buttons">
+									<fancy-button onclick={() -> search.setValue("")}><span class="label">Clear search</span></fancy-button>
+								</div>
+								<span class="empty-message">Empty folder</span>
 							</div>
-							<span class="empty-message">Empty folder</span>
-						</div>
-						<fancy-toolbar class="footer">
-							<fancy-flex-fill></fancy-flex-fill>
-							<span id="statsElement" class="stats"></span>
-						</fancy-toolbar>
-					</div>
-				</hide-split-container>
+							<fancy-toolbar class="footer">
+								<fancy-flex-fill></fancy-flex-fill>
+								<span id="statsElement" class="stats"></span>
+							</fancy-toolbar>
+						</hide-panel>
+					</hide-split-container>
+				</hide-panel-base>
 			</file-browser>
 		);
 		browser = browserElement;

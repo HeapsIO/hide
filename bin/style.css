@@ -6840,13 +6840,6 @@ file-browser {
 		min-height: 0;
 	}
 
-
-
-	hide-toolbar {
-		border-radius: var(--theme-border-radius);
-		background-color: #FF00FF;
-	}
-
 	.breadcrumbs {
 		flex: 1 1 auto;
 	}
@@ -7023,7 +7016,7 @@ fancy-icon {
 
 /**
 	The panels give a background to a container.
-	
+
 	hide-panel : layer zero of the panel hierarchy. Most of the interactible UI should reside inside a hide-panel
 	hide-panel-base : Container for hide-panels, hide-split-container and hide-tab-container, grows darker the more in depth it is
 					  If a hide-panel contains on of these, it should probably be a hide-panel-base 
@@ -7035,7 +7028,7 @@ hide-panel, hide-panel-base, hide-panel-sub {
 	flex-direction: column;
 	overflow: hidden;
 	flex-grow: 1;
-	border-radius: var(--theme-border-radius);
+	/* border-radius: var(--theme-border-radius); */
 
 	--depth: 0;
 

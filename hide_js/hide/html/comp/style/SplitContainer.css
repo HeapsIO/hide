@@ -11,6 +11,26 @@ slot {
 	display: contents;
 }
 
+:host(:not([direction=vertical])) ::slotted(:first-child) {
+	border-top-right-radius: var(--theme-border-radius); 
+	border-bottom-right-radius: var(--theme-border-radius); 
+}
+
+:host([direction=vertical]) ::slotted(:first-child) {
+	border-bottom-left-radius: var(--theme-border-radius); 
+	border-bottom-right-radius: var(--theme-border-radius); 
+}
+
+:host(:not([direction=vertical])) ::slotted(:last-child) {
+	border-top-left-radius: var(--theme-border-radius); 
+	border-bottom-left-radius: var(--theme-border-radius); 
+}
+
+:host([direction=vertical]) ::slotted(:last-child) {
+	border-top-left-radius: var(--theme-border-radius); 
+	border-top-right-radius: var(--theme-border-radius); 
+}
+
 ::slotted([hidden]) {
 	display: none;
 }
