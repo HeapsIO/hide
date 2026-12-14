@@ -128,12 +128,6 @@ private class FXSceneEditor extends hide.comp.SceneEditor {
 		return super.createDroppedElement(path, parent, inlinePrefab);
 	}
 
-	override function updateGrid() {
-		super.updateGrid();
-
-		var showGrid = getOrInitConfig("sceneeditor.gridToggle", false);
-	}
-
 	override function setElementSelected( p : PrefabElement, b : Bool ) {
 		if( p.findParent(hrt.prefab.fx.Emitter) != null )
 			return false;
