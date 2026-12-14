@@ -3752,6 +3752,12 @@ div.color-box {
 	initial-value: 0px;
 }
 
+@property --button-size {
+	syntax: "big | medium | small | tiny";
+	inherits: true;
+	initial-value: medium;
+}
+
 div.popup {
 	inset: unset;
 

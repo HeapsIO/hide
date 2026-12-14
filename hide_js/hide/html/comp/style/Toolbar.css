@@ -26,3 +26,15 @@
 	margin: 2px;
 	border-radius: var(--theme-border-radius);
 }
+
+:host(.big) {
+	--button-size: big;
+}
+
+:host(.small) {
+	--button-size: small;
+}
+
+:host(.tiny) {
+	--button-size: tiny;
+}

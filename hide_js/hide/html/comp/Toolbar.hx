@@ -3,7 +3,7 @@ package hide.html.comp;
 import hide.html.WebComponent;
 
 /**
-	Lays out its children (buttons, groups) in a row.
+	Lays out its children (buttons, groups) in a row. Classes `big`, `small`, `tiny` set the size of its buttons.
 **/
 @:keep
 class Toolbar extends WebComponent {

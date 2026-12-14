@@ -3,7 +3,7 @@ package hide.html.comp;
 import hide.html.WebComponent;
 
 /**
-	Button showing its `icon` (path from `res`) and `label` attributes, then its children, in a row. Classes : `small-square`, `medium-square`, `quiet`, `dropdown` (adds an arrow after the children), `small-dropdown` (narrow arrow button next to another one).
+	Button showing its `icon` (path from `res`) and `label` attributes, then its children, in a row. Size from the inherited `--button-size` (`big`, `medium`, `small`, `tiny`), or its own `button-<size>` class. Classes : `dropdown` (adds an arrow after the children), `small-dropdown` (narrow arrow button next to another one).
 	Setting `oncheck(event, checked)` makes it a toggle : a click flips the `checked` attribute.
 **/
 @:keep

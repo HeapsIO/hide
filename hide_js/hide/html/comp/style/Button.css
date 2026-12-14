@@ -1,8 +1,8 @@
 :host {
 	--button-background: var(--theme-surface-2);
 	--button-foreground: var(--theme-foreground);
-	--button-size: 24px;
-	--button-padding: 4px;
+	--button-height: if(style(--button-size: big): 32px; style(--button-size: small): 20px; style(--button-size: tiny): 16px; else: 24px);
+	--button-padding: if(style(--button-size: small): 2px; style(--button-size: tiny): 2px; else: 4px);
 
 	display: inline-flex;
 	flex-direction: row;
@@ -12,8 +12,8 @@
 
 	gap: 2px;
 
-	height: var(--button-size);
-	min-width: var(--button-size);
+	height: var(--button-height);
+	min-width: var(--button-height);
 	overflow-y: clip;
 	padding: 0 var(--button-padding);
 	box-sizing: border-box;
@@ -28,7 +28,7 @@
 	cursor: pointer;
 	user-select: none;
 
-	font-size: 12px;
+	font-size: if(style(--button-size: tiny): 9px; else: 12px);
 }
 
 :host(:hover) {
@@ -48,25 +48,23 @@
 }
 
 hide-icon, ::slotted(hide-icon) {
-	--icon-size: calc(var(--button-size) - var(--button-padding)  * 2);
+	--icon-size: calc(var(--button-height) - var(--button-padding)  * 2);
 }
 
-:host(.small-square) {
-	--button-size: 16px;
-	--button-padding: 0px;
-	font-size: 9px;
-
+:host(.button-big) {
+	--button-size: big;
 }
 
-:host(.medium-square) {
-	--button-size: 20px;
-	--button-padding: 2px;
-	font-size: 12px;
+:host(.button-medium) {
+	--button-size: medium;
 }
 
-:host(.quiet) {
-	outline: none;
-	box-shadow: none;
+:host(.button-small) {
+	--button-size: small;
+}
+
+:host(.button-tiny) {
+	--button-size: tiny;
 }
 
 :host(.transparent) {
