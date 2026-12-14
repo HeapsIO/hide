@@ -18,7 +18,7 @@
 
 }
 
-:host-context(hide-panel) {
+:host-context(hide-panel-base) {
 	--tab-height: 22px;
 }
 

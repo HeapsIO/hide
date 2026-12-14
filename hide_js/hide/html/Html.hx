@@ -101,6 +101,8 @@ class Html {
 	static final tagWhitelist : Map<String, Bool> = [
 		"hide-contents" => true,
 		"hide-panel" => true,
+		"hide-panel-base" => true,
+		"hide-panel-sub" => true,
 	];
 
 	/**

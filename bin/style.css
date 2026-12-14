@@ -6715,11 +6715,58 @@ blend-space-2d-root {
 	}
 
 	.gym-html-demo {
+		position: relative;
 		height: 500px;
 		background-color: var(--theme-crust);
 
 		> hide-split-container {
 			height: 100%;
+		}
+
+		> .gym-debug-overlays {
+			position: absolute;
+			inset: 0;
+			overflow: hidden;
+			pointer-events: none;
+			z-index: 1000;
+		}
+	}
+
+	.gym-debug-overlay {
+		&[data-container="hide-split-container"]	{ --container-color: #c678dd; }
+		&[data-container="hide-tab-container"]		{ --container-color: #e5a24b; }
+		&[data-container="hide-panel-base"]			{ --container-color: #4b9be5; }
+		&[data-container="hide-panel"]				{ --container-color: #5fc463; }
+		&[data-container="hide-panel-sub"]			{ --container-color: #4bd6c8; }
+		&[data-container="hide-toolbar"]			{ --container-color: #e5d14b; }
+
+		> .box {
+			position: absolute;
+			box-sizing: border-box;
+			border: 2px solid var(--container-color);
+		}
+
+		> .label {
+			position: absolute;
+			z-index: 1;
+			pointer-events: auto;
+			white-space: nowrap;
+			padding: 1px 4px;
+			border-radius: 3px;
+			font-size: 11px;
+			color: black;
+			background-color: var(--container-color);
+		}
+
+		&:has(> .label:hover) {
+			position: relative;
+			border-width: 4px;
+			z-index: 100;
+			> .box {
+				border-width: 3px;
+				background-image: repeating-linear-gradient(45deg, var(--container-color) 0px 4px, transparent 4px 16px);
+			}
+			
 		}
 	}
 
@@ -6974,7 +7021,16 @@ fancy-icon {
 	&.fi-search 			{ mask-image: url("res/icons/svg/search.svg"); }
 }
 
-hide-panel {
+/**
+	The panels give a background to a container.
+	
+	hide-panel : layer zero of the panel hierarchy. Most of the interactible UI should reside inside a hide-panel
+	hide-panel-base : Container for hide-panels, hide-split-container and hide-tab-container, grows darker the more in depth it is
+					  If a hide-panel contains on of these, it should probably be a hide-panel-base 
+	hide-panel-sub : Inside hide-panel, grow lighter the mode nested it is. Not sure if really needed for now
+**/
+
+hide-panel, hide-panel-base, hide-panel-sub {
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
@@ -6986,11 +7042,19 @@ hide-panel {
 	background-color: var(--theme-surface-0);/**--depth-background(0);**/
 }
 
-hide-panel:has(hide-panel) {
+hide-panel-sub {
+	background-color: var(--theme-surface-1);
+}
+
+hide-panel-sub hide-panel-sub{
+	background-color: var(--theme-surface-2);
+}
+
+hide-panel-base {
 	background-color: #181818;
 }
 
-hide-panel:has(hide-panel hide-panel) {
+hide-panel-base:has(hide-panel-base) {
 	background-color: #111;
 }
 
