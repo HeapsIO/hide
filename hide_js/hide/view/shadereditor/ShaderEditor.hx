@@ -2097,6 +2097,28 @@ class ShaderEditor extends hide.view.FileView implements GraphInterface.IGraphEd
 	}
 
 	static var I = h3d.Matrix.I();
+
+	static function setMissingGlobals(globals : hxsl.Globals, shader : hxsl.SharedShader) {
+		for (g in shader.globals) {
+			if (globals.fastGet(g.globalId) != null)
+				continue;
+			var v : Dynamic = switch (g.v.type) {
+				case TFloat: 0.;
+				case TInt: 0;
+				case TBool: false;
+				case TVec(4, _): new h3d.Vector4();
+				case TVec(_, _): new h3d.Vector();
+				case TMat3, TMat4, TMat3x4: I;
+				case TSampler(TCube, false): h3d.mat.Texture.defaultCubeTexture();
+				case TSampler(T2D, false): h3d.mat.Texture.fromColor(0);
+				case TChannel(_): { texture : h3d.mat.Texture.fromColor(0), channel : hxsl.Channel.R };
+				default: null;
+			}
+			if (v != null)
+				globals.fastSet(g.globalId, v);
+		}
+	}
+
 	public function onPreviewUpdate() {
 		checkResolveTypes();
 
@@ -2111,15 +2133,6 @@ class ShaderEditor extends hide.view.FileView implements GraphInterface.IGraphEd
 			graphEditor.previewsScene.s2d.ctx.globals.set("global.previousModelView", I);
 			graphEditor.previewsScene.s2d.ctx.globals.set("global.modelView", I);
 			graphEditor.previewsScene.s2d.ctx.globals.set("global.modelViewInverse", I);
-
-			var pbr = Std.downcast(graphEditor.previewsScene.s3d.renderer, h3d.scene.pbr.Renderer);
-			if (pbr != null) {
-				// make sure globals are properly init
-				// reuse the targets of the previous call: s3d is not rendered between updates when unfocused
-				graphEditor.previewsScene.s3d.ctx.textures.begin();
-				pbr.beginPbr();
-				pbr.endPbr();
-			}
 
 			// camera globals are only set by s3d.render, which runs after this on the first frame
 			graphEditor.previewsScene.s3d.ctx.setCamera(graphEditor.previewsScene.s3d.camera);
@@ -2136,6 +2149,8 @@ class ShaderEditor extends hide.view.FileView implements GraphInterface.IGraphEd
 		}
 
 		checkCompileShader();
+		if (compiledShaderPreview != null)
+			setMissingGlobals(@:privateAccess graphEditor.previewsScene.s2d.ctx.globals, compiledShaderPreview.shader);
 
 		// the previews would throw every frame with an invalid shader
 		var valid = compileError == null;
