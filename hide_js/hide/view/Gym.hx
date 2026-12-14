@@ -426,7 +426,7 @@ class Gym extends hide.ui.View<{}> {
 										<hide-panel>
 											<div class="html-gym-scene"></div>
 										</hide-panel>
-										<hide-tab-container class="no-close">
+										<hide-tab-container fixed>
 											<hide-panel label="Tree">
 											</hide-panel>
 											<hide-panel label="Props">
@@ -434,7 +434,7 @@ class Gym extends hide.ui.View<{}> {
 											<hide-panel label="Tab 3">
 											</hide-panel>
 										</hide-tab-container>
-										<hide-tab-container class="no-tab">
+										<hide-tab-container fixed>
 											<hide-panel label="Properties">
 												<hide-toolbar>
 													<hide-group>
@@ -467,7 +467,7 @@ class Gym extends hide.ui.View<{}> {
 												</hide-toolbar>
 											</div>
 										</hide-panel>
-										<hide-tab-container class="no-close">
+										<hide-tab-container fixed>
 											<hide-panel label="Tree">
 											</hide-panel>
 											<hide-panel label="Props">
@@ -475,7 +475,7 @@ class Gym extends hide.ui.View<{}> {
 											<hide-panel label="Tab 3">
 											</hide-panel>
 										</hide-tab-container>
-										<hide-tab-container class="no-close">
+										<hide-tab-container fixed>
 											<hide-panel label="Properties">
 												// <hide-toolbar>
 												// 	<hide-group>
@@ -494,18 +494,66 @@ class Gym extends hide.ui.View<{}> {
 
 							</hide-tab-container>
 							<hide-tab-container id="logs" anchor="next" size="150">
-								for (i in 0...3)
-									<hide-panel label={'Log $i'}>
-										<hide-toolbar>
-											<hide-group>
-												<hide-button icon={HideRes.icon.edit}/>
-												<hide-button icon={HideRes.icon.clear}/>
-												<hide-button checked icon={HideRes.icon.stroke}/>
-											</hide-group>
-											<hide-button icon={HideRes.icon.settings}/>
-											<hide-button label="Options"/>
-										</hide-toolbar>
-									</hide-panel>
+								<hide-panel label={'Filebrowser'}>
+									<hide-toolbar>
+										<hide-group>
+											<hide-button icon={HideRes.icon.edit}/>
+											<hide-button icon={HideRes.icon.clear}/>
+											<hide-button checked icon={HideRes.icon.stroke}/>
+										</hide-group>
+										<hide-button icon={HideRes.icon.settings}/>
+										<hide-button label="Options"/>
+										<hide-group>
+											<hide-button class="transparent" icon={HideRes.icon.edit}/>
+											<hide-button class="transparent" icon={HideRes.icon.lock}/>
+											<hide-button class="transparent" icon={HideRes.icon.ruler}/>
+										</hide-group>
+									</hide-toolbar>
+									<hide-split-container>
+										<hide-panel>
+											<x-gym-example-comp>
+												<p>Scroll test</p>
+												<p>Omnis nesciunt placeat cupiditate. Voluptatem veniam dolore praesentium. Cumque totam fugiat nemo molestiae architecto ut ut laudantium. Ipsam reiciendis vero totam aut qui. Harum at quia ex ut quia.
+												Deleniti necessitatibus praesentium inventore numquam. Quis incidunt commodi odio cumque. Quia aperiam dicta iure in. Quos necessitatibus illum non. Eum illo sequi vero voluptas eaque et dolorem dolorem.
+												Et illo porro eum totam. Provident corrupti voluptatem deserunt. Sunt culpa minima distinctio eius ex. Necessitatibus voluptatem ab officia corrupti vero.
+												Officia vitae repellendus culpa labore aliquid iste molestias. Rem dolorem eos fugiat nobis. At in perspiciatis iste. Ducimus aperiam sint quaerat eius.
+												Et dolores quibusdam voluptate incidunt. Culpa repellendus sit inventore. Vel minima ipsam praesentium magnam aut facilis aut. Ducimus consequatur aspernatur eveniet quaerat et qui. Excepturi iusto deserunt deleniti.
+												Occaecati ullam totam sunt repellendus est aut nemo. Sit nihil repellat omnis ab sapiente rem vero dolorum. Consequatur ut voluptas distinctio illum ea enim libero magnam. Provident voluptatum et est voluptatibus quidem. Consectetur sunt vel deleniti.
+												Quaerat quos qui velit veniam dicta totam enim. Consequatur voluptatibus enim officia. Occaecati quis odio et vel quia est necessitatibus. Autem doloribus vitae ab iusto explicabo magni. Ut qui excepturi optio rerum ipsam.
+												Et tenetur maiores dignissimos velit quis. Iure quidem totam perferendis illo amet voluptatibus. Sunt assumenda minus vero consequuntur perferendis saepe ea. Aut incidunt id consequatur tempore atque repellat praesentium. Possimus placeat quae qui expedita quisquam eligendi. Debitis pariatur non eius eveniet quibusdam laudantium perspiciatis.
+												Ut qui consequatur qui maiores a fuga commodi occaecati. Voluptatem et sunt quia. Qui aut iusto qui delectus. Vel fugit explicabo aspernatur sapiente. Tempore ea sit non consequuntur. Necessitatibus rerum non explicabo dolorem.
+												Aut at sunt ut qui delectus. Quis ullam error voluptas commodi magni voluptatem sit. Nostrum et accusantium tempore voluptatem. Ex quidem inventore ipsam.</p>
+											</x-gym-example-comp>
+											
+											// example of a toolbar at the bottom
+											<hide-toolbar>
+												<hide-group>
+													<hide-button icon={HideRes.icon.edit}/>
+													<hide-button icon={HideRes.icon.clear}/>
+													<hide-button checked icon={HideRes.icon.stroke}/>
+												</hide-group>
+												<hide-button icon={HideRes.icon.settings}/>
+												<hide-button label="Options"/>
+											</hide-toolbar>
+										</hide-panel>
+										<hide-panel>
+											// empty panel for the split
+										</hide-panel>
+									</hide-split-container>
+								</hide-panel>
+							
+							
+								<hide-panel label={'Log'}>
+									<hide-toolbar>
+										<hide-group>
+											<hide-button icon={HideRes.icon.edit}/>
+											<hide-button icon={HideRes.icon.clear}/>
+											<hide-button checked icon={HideRes.icon.stroke}/>
+										</hide-group>
+										<hide-button icon={HideRes.icon.settings}/>
+										<hide-button label="Options"/>
+									</hide-toolbar>
+								</hide-panel>
 							</hide-tab-container>
 						</hide-split-container>
 						<hide-tab-container anchor="next" size="300">

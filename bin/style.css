@@ -6741,6 +6741,11 @@ blend-space-2d-root {
 		display: flex;
 		background-color: #1273BC;
 	}
+
+	x-gym-example-comp {
+		overflow-y: auto;
+		padding: 8px;
+	}
 }
 
 
@@ -6982,7 +6987,7 @@ hide-panel {
 }
 
 hide-panel:has(hide-panel) {
-	background-color: #1B1B1B;
+	background-color: #181818;
 }
 
 hide-panel:has(hide-panel hide-panel) {

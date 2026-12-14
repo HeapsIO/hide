@@ -12,9 +12,14 @@
 	--tab-background: #333;
 	--border-radius: 5px;
 
+	--tab-height: 28px;
 	border-radius: 0 0 var(--border-radius) var(--border-radius);
 
 
+}
+
+:host-context(hide-panel) {
+	--tab-height: 22px;
 }
 
 :host(.transientDrop) {
@@ -39,7 +44,7 @@
 .header {
 	display: flex;
 	flex-shrink: 0;
-	height: 28px;
+	height: var(--tab-height);
 	position: relative; z-index: 0;
 	/* background: var(--theme-crust); */
 }
@@ -106,25 +111,7 @@
 	}
 }
 
-:host(.no-tab) {
-	/* .tab.selected {
-		background: transparent;
-		color: #999;
-		align-items: end;
-		padding-bottom: 2px;
-		font-style: italic;
-	} */
-
-	.tab {
-		padding-right: 6px;
-	}
-
-	.close {
-		display: none;
-	}
-}
-
-:host(.no-close) {
+:host([fixed]) {
 	.tab {
 		padding-right: 6px;
 	}
@@ -149,7 +136,12 @@
 	}
 }
 
-::slotted(*) { position: relative; z-index: 1; }
+::slotted(*) {
+	position: relative;
+	z-index: 1;
+	flex: 1; 
+	min-height: 0; 
+}
 
 
 /* slot {

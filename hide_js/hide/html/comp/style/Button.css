@@ -1,5 +1,5 @@
 :host {
-	--button-background: var(--theme-surface-1);
+	--button-background: var(--theme-surface-2);
 	--button-foreground: var(--theme-foreground);
 	--button-size: 24px;
 	--button-padding: 4px;
