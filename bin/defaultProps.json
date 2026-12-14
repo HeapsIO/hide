@@ -57,6 +57,8 @@
 	// timeline
 
 	"key.timeline.switchUnit" : "U",
+	"key.timeline.goToStart" : "Home",
+	"key.timeline.goToEnd" : "End",
 
 	// view keys
 
