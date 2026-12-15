@@ -64,13 +64,20 @@ enum ViewMode {
 
 class Image extends FileView {
 
+	static var BACKGROUND_SQUARE_SIZE = 128;
+	static var BACKGROUND_DARK_COLOR = 0xFF1E2528;
+	static var BACKGROUND_LIGHT_COLOR = 0xFF2D373C;
+
 	static var defaultFilter = "Box";
 	static var filters = ["Point", "Box"];
 	static var filtersParams = ["POINT", "FANT"];
 	function filterToParam(f : String) { return filtersParams[filters.indexOf(f)]; }
 	function paramToFilter(p : String) { return filters[filtersParams.indexOf(p)]; }
 
+	var root : h2d.Object;
+	var background : h2d.Bitmap;
 	var bmp : h2d.Bitmap;
+
 	var sphere : h3d.scene.Mesh;
 	var scene : hide.comp.Scene;
 	var interactive : h2d.Interactive;
@@ -476,7 +483,9 @@ class Image extends FileView {
 			scene.s3d.renderer = new h3d.scene.fwd.Renderer();
 			this.cam = new h3d.scene.CameraController.OrbitCameraController(scene.s3d);
 		} else {
-			this.cam = new hide.tools.CameraController2D(scene.s2d);
+			createBackground();
+			root = new h2d.Object(scene.s2d);
+			this.cam = new hide.tools.CameraController2D(root);
 		}
 
 		setTexture(compressedTexture);
@@ -568,6 +577,8 @@ class Image extends FileView {
 
 		bmp = null;
 		sphere = null;
+		root = null;
+		background = null;
 		interactive = null;
 		shader = null;
 	}
@@ -735,7 +746,7 @@ class Image extends FileView {
 
 	public function drawSlider() {
 		if (sliderBmp == null)
-			sliderBmp = new h2d.Graphics(scene.s2d);
+			sliderBmp = new h2d.Graphics(root);
 
 		sliderBmp.clear();
 		sliderBmp.beginFill(0xFFFFFF, 1);
@@ -774,7 +785,7 @@ class Image extends FileView {
 			sphere.material.mainPass.addShader(shader);
 			sphere.material.shadows = false;
 		} else {
-			bmp = new h2d.Bitmap(h2d.Tile.fromTexture(t), scene.s2d);
+			bmp = new h2d.Bitmap(h2d.Tile.fromTexture(t), root);
 			bmp.addShader(shader);
 			if( t.layerCount > 1 ) {
 				shader.isArray = true;
@@ -800,6 +811,24 @@ class Image extends FileView {
 
 		applyShaderConfiguration();
 		onResize();
+	}
+
+	function createBackground() {
+		var pixels = hxd.Pixels.alloc(2, 2, RGBA);
+		pixels.setPixel(0, 0, BACKGROUND_DARK_COLOR);
+		pixels.setPixel(1, 1, BACKGROUND_DARK_COLOR);
+		pixels.setPixel(1, 0, BACKGROUND_LIGHT_COLOR);
+		pixels.setPixel(0, 1, BACKGROUND_LIGHT_COLOR);
+		background = new h2d.Bitmap(h2d.Tile.fromPixels(pixels), scene.s2d);
+		background.tileWrap = true;
+		background.smooth = false;
+		background.setScale(BACKGROUND_SQUARE_SIZE);
+		refreshBackground();
+		scene.onResize = refreshBackground;
+	}
+
+	function refreshBackground() {
+		background.tile.setSize(scene.s2d.width / BACKGROUND_SQUARE_SIZE, scene.s2d.height / BACKGROUND_SQUARE_SIZE);
 	}
 
 	function buildParams(format: Element, useAlpha: Element, alpha: Element, mips: Element, size: Element, filter: Element, maxSize : Int) {
