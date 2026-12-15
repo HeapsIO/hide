@@ -1,5 +1,20 @@
 package hide.view;
 
+private typedef CompressionParams = {
+	var format : Null<String>;
+	var filter : String;
+	var mips : Bool;
+	var alpha : Bool;
+	var alphaThreshold : Int;
+	var size : Int;
+}
+
+enum ViewMode {
+	Compressed;
+	Uncompressed;
+	Comparison;
+}
+
 private class ImageViewerShader extends hxsl.Shader {
 
 	static var SRC = {
@@ -56,27 +71,22 @@ private class ImageViewerShader extends hxsl.Shader {
 
 }
 
-enum ViewMode {
-	Compressed;
-	Uncompressed;
-	Comparison;
-}
-
 class Image extends FileView {
 
 	static var BACKGROUND_SQUARE_SIZE = 128;
 	static var BACKGROUND_DARK_COLOR = 0xFF1E2528;
 	static var BACKGROUND_LIGHT_COLOR = 0xFF2D373C;
 
-	static var defaultFilter = "Box";
-	static var filters = ["Point", "Box"];
-	static var filtersParams = ["POINT", "FANT"];
-	function filterToParam(f : String) { return filtersParams[filters.indexOf(f)]; }
-	function paramToFilter(p : String) { return filters[filtersParams.indexOf(p)]; }
+	static var DEFAULT_FILTER = "FANT";
+	static var FILTERS = ["Point", "Box"];
+	static var FILTER_PARAMS = ["POINT", "FANT"];
+	static var DEFAULT_ALPHA_THRESHOLD = 128;
 
 	var root : h2d.Object;
 	var background : h2d.Bitmap;
+
 	var bmp : h2d.Bitmap;
+	var params : CompressionParams;
 
 	var sphere : h3d.scene.Mesh;
 	var scene : hide.comp.Scene;
@@ -86,6 +96,18 @@ class Image extends FileView {
 	var viewMode : ViewMode = Compressed;
 	var tools : hide.comp.Toolbar;
 	var cam : Dynamic;
+
+	var sourceSize : Int;
+
+	// UI Fields
+	var formatSelect : js.html.SelectElement;
+	var alphaField : js.html.Element;
+	var alphaCheckbox : js.html.InputElement;
+	var alphaInput : js.html.InputElement;
+	var mipsField : js.html.Element;
+	var mipsCheckbox : js.html.InputElement;
+	var sizeInput : js.html.InputElement;
+	var filterSelect : js.html.SelectElement;
 
 	override function onDisplay() {
 		cleanUp();
@@ -103,12 +125,41 @@ class Image extends FileView {
 						<div class="compression-infos">
 							<p class="comp-tex-weight">Compressed texture weight : missing info</p>
 							<p class="uncomp-tex-weight">Uncompressed texture weight : missing info</p>
+							<div class="field">
+								<label>Loaded as :</label>
+								<label class="file-format">Unknown</label>
+							</div>
+							<div class="field">
+								<label>Native format :</label>
+								<label class="native-format">Unknown</label>
+							</div>
+							<div class="field">
+								<label>Format :</label>
+								<select id="format" title="Compression format used to compress texture" onchange={() -> onValueChanged()}></select>
+							</div>
+							<div id="alpha-field" class="field alpha">
+								<label>Alpha :</label>
+								<input id="use-alpha" type="checkbox" title="Does the BC1 format use alpha" onchange={() -> onValueChanged()}/>
+								<input id="alpha-threshold" type="number" placeholder="Alpha threshold" title="Alpha threshold value" onchange={() -> onValueChanged()}/>
+							</div>
+							<div id="mips-field" class="field">
+								<label>Mip maps :</label>
+								<input id="mips" type="checkbox" title="Generate mip maps for the texture" onchange={() -> onValueChanged()}/>
+							</div>
+							<div class="field">
+								<label>Size :</label>
+								<input id="size" type="number" onchange={() -> onValueChanged()}/>
+								<label class="max-size">/ 128 px</label>
+							</div>
+							<div class="field">
+								<label>Filter :</label>
+								<select id="filter" title="Image filter used to resize texture" onchange={() -> onValueChanged()}></select>
+							</div>
 						</div>
 						<div class="preview-btns">
-							<input type="button" class="reset-preview" value="Reset preview" title="Reset preview compression."/>
-							<input type="button" class="save-compression" value="Save" title="Save current compression options into a props.json file."/>
+							<input type="button" value="Reset preview" title="Reset preview compression." onclick={() -> resetPreview()}/>
 						</div>
-						<input type="button" class="reset-compression" value="Reset compression" title="Remove the current compression rules applied to this texture, from props.json file."/>
+						<input type="button" class="reset-compression" value="Reset compression" title="Remove the current compression rules applied to this texture, from props.json file." onclick={() -> resetCompression()}/>
 					</div>
 				</div>
 				<div class="identifiers">
@@ -118,117 +169,24 @@ class Image extends FileView {
 			</div>
 		);
 
-		scene = new hide.comp.Scene(config, null, element.find(".heaps-scene"));
-
-		function addField(parent: Element, label:String, title:String, selectClass:String, options:Array<String>) {
-			var field = new Element('<div class="field">
-				<label>${label}</label>
-				<select class="${selectClass}" title="${title}">
-				</select>
-			</div>');
-
-			var select = field.find('.$selectClass');
-			for (opt in options) {
-				select.append(new Element('<option value="${opt}">${opt}</option>'));
-			}
-
-			parent.append(field);
-		}
-
-		var compressionInfo = element.find(".compression-infos");
-		var fileFormat = js.Browser.document.createDivElement();
-		fileFormat.className = "field";
-		fileFormat.innerHTML = '<label>Loaded as :</label><label class="file-format">Unknown</label>';
-		compressionInfo.append(fileFormat);
-
-		var nativeFormat = new Element('<div class="field">
-		<label>Native format :</label>
-		<label class="native-format">Unknown</label>
-		</div>');
-		compressionInfo.append(nativeFormat);
+		this.formatSelect = format;
+		this.alphaField = alphaField;
+		this.alphaCheckbox = useAlpha;
+		this.alphaInput = alphaThreshold;
+		this.mipsField = mipsField;
+		this.mipsCheckbox = mips;
+		this.sizeInput = size;
+		this.filterSelect = filter;
 
 		var formats = [for (f in @:privateAccess hxd.fs.Convert.CompressIMG.TEXCONV_FMT.keys()) f];
 		formats.sort(Reflect.compare);
 		formats.unshift("none");
-		addField(compressionInfo, "Format :", "Compression format used to compress texture", "select-format", formats);
+		for (f in formats)
+			hide.html.Html.build(formatSelect, <option value={f}>$f</option>);
+		for (i => f in FILTERS)
+			hide.html.Html.build(filterSelect, <option value={FILTER_PARAMS[i]}>$f</option>);
 
-		var alphaField = new Element('<div class="field alpha">
-			<label>Alpha :</label>
-			<input type="checkbox" class="use-alpha" title="Does the BC1 format use alpha"></input>
-			<input type="number" class="alpha-threshold" placeholder="Alpha threshold" title="Alpha threshold value"></input>
-		</div>');
-		compressionInfo.append(alphaField);
-
-		var mipsField = new Element('<div class="field">
-		<label>Mip maps :</label>
-		<input type="checkbox" class="mips-checkbox" title="Generate mip maps for the texture"></input>
-		</div>');
-		compressionInfo.append(mipsField);
-
-		var sizeField = new Element('<div class="field">
-		<label>Size :</label>
-		<input type="number" class="size"></input>
-		<label class="max-size">/ 128 px</label>
-		</div>');
-		compressionInfo.append(sizeField);
-		addField(compressionInfo, "Filter :", "Image filter used to resize texture", "select-filter", filters );
-
-		var format = compressionInfo.find(".select-format");
-		var mips = compressionInfo.find(".mips-checkbox");
-		var size = compressionInfo.find(".size");
-		var filter = compressionInfo.find(".select-filter");
-		var useAlpha = compressionInfo.find(".use-alpha");
-		var alpha = compressionInfo.find(".alpha-threshold");
-
-		format.on("change", function(_) {
-			createPreviewTexture(format, useAlpha, alpha, mips, size, filter);
-
-			// Alpha treshold make sense for BC1 format
-			if (format.val() != "BC1")
-				alpha.parent().css({"display":"none"});
-			else
-				alpha.parent().css({"display":"flex"});
-
-			if (format.val() == "none")
-				mips.parent().css({"display":"none"});
-			else
-				mips.parent().css({"display":"flex"});
-		});
-
-		useAlpha.on("change", function(_) {
-			if (useAlpha.is(':checked')) {
-				alpha.removeAttr("disabled");
-
-				if (alpha.val() == null || alpha.val() == "")
-					alpha.val(128);
-			}
-			else {
-				alpha.prop("disabled", true);
-			}
-
-			createPreviewTexture(format, useAlpha, alpha, mips, size, filter);
-		});
-
-		alpha.on("change", function(_) {
-			createPreviewTexture(format, useAlpha, alpha, mips, size, filter);
-		});
-
-		size.on("change", function(_) {
-			createPreviewTexture(format, useAlpha, alpha, mips, size, filter);
-		});
-
-		filter.on("change", function(_){
-			createPreviewTexture(format, useAlpha, alpha, mips, size, filter);
-		});
-
-		mips.on("change", function(_) {
-			createPreviewTexture(format, useAlpha, alpha, mips, size, filter);
-		});
-
-		var fs:hxd.fs.LocalFileSystem = Std.downcast(hxd.res.Loader.currentInstance.fs, hxd.fs.LocalFileSystem);
-		@:privateAccess var textureConvertRule = fs.convert.getConvertRule(state.path);
-
-		var convertRuleEmpty = textureConvertRule == null || textureConvertRule.cmd == null || textureConvertRule.cmd.params == null;
+		scene = new hide.comp.Scene(config, null, element.find(".heaps-scene"));
 
 		this.viewMode = fileState.get("ViewMode");
 		if (this.viewMode == null)
@@ -236,121 +194,6 @@ class Image extends FileView {
 
 		var identifiers = element.find(".identifiers");
 		identifiers.css(this.viewMode.match(ViewMode.Comparison) ? {"visibility":"inherit"} : {"visibility":"hidden"});
-
-		var dirPos = state.path.lastIndexOf("/");
-		var dirPath = dirPos < 0 ? state.path : state.path.substr(0, dirPos + 1);
-		var name = dirPos < 0 ? state.path : state.path.substr(dirPos + 1);
-		var propsFilePath = ide.getPath(dirPath + "props.json");
-
-		var resetPreview = element.find(".reset-preview");
-		resetPreview.on("click", function(_) {
-			var texMaxSize = getTextureMaxSize();
-			format.val(convertRuleEmpty ? "none" : textureConvertRule.cmd.params.format);
-			alpha.val(convertRuleEmpty || Reflect.field(textureConvertRule.cmd.params, "alpha") == null ? null : textureConvertRule.cmd.params.alpha);
-			size.val(convertRuleEmpty || Reflect.field(textureConvertRule.cmd.params, "size") == null ? texMaxSize : textureConvertRule.cmd.params.size);
-			filter.val(convertRuleEmpty || Reflect.field(textureConvertRule.cmd.params, "filter") == null ? defaultFilter : paramToFilter(textureConvertRule.cmd.params.filter));
-
-			if (!convertRuleEmpty && Reflect.field(textureConvertRule.cmd.params, "alpha") != null) {
-				useAlpha.prop("checked", true);
-				alpha.removeAttr("disabled");
-				alpha.val(128);
-			}
-			else {
-				useAlpha.prop("checked", false);
-				alpha.prop("disabled", true);
-				alpha.val(null);
-			}
-
-			if (!convertRuleEmpty && textureConvertRule.cmd.params.mips)
-				mips.prop("checked", true);
-			else
-				mips.removeProp("checked");
-
-			// Alpha treshold make sense for BC1 format
-			if (format.val() != "BC1")
-				alpha.parent().css({"display":"none"});
-			else
-				alpha.parent().css({"display":"flex"});
-
-			if (format.val() == "none")
-				mips.parent().css({"display":"none"});
-			else
-				mips.parent().css({"display":"flex"});
-
-			createPreviewTexture(format, useAlpha, alpha, mips, size, filter);
-		});
-
-		var saveCompression = element.find(".save-compression");
-		saveCompression.on("click", function(_) {
-			var bytes = new haxe.io.BytesOutput();
-			var convertRule = buildParams(format, useAlpha, alpha, mips, size, filter, getTextureMaxSize());
-
-			if (sys.FileSystem.exists(propsFilePath)) {
-				var propsJson = haxe.Json.parse(sys.io.File.getContent(propsFilePath));
-
-				if (Reflect.hasField(propsJson, "fs.convert")) {
-					var fsConvertObj = Reflect.getProperty(propsJson, "fs.convert");
-					Reflect.setField(fsConvertObj, state.path, convertRule);
-				}
-				else {
-					var fsConvertObj = {} ;
-					Reflect.setField(fsConvertObj, state.path, convertRule);
-					Reflect.setProperty(propsJson, "fs.convert", fsConvertObj);
-				}
-
-				var data = hide.Ide.inst.toJSON(propsJson);
-				bytes.writeString(data);
-				hxd.File.saveBytes(propsFilePath, bytes.getBytes());
-			} else {
-				var fsConvertObj = { };
-				var pathObj = { };
-
-				Reflect.setProperty(pathObj, state.path, convertRule);
-				Reflect.setProperty(fsConvertObj, "fs.convert", pathObj);
-				var data = hide.Ide.inst.toJSON(fsConvertObj);
-				bytes.writeString(data);
-				hxd.File.saveBytes(propsFilePath, bytes.getBytes());
-			}
-
-			@:privateAccess fs.convert.configs.clear();
-			@:privateAccess fs.convert.loadConfig(state.path);
-
-			var localEntry = @:privateAccess new hxd.fs.LocalFileSystem.LocalEntry(fs, name, state.path, Ide.inst.getPath(state.path));
-			fs.convert.run(localEntry);
-		});
-
-		var resetCompression = element.find(".reset-compression");
-		resetCompression.on("click", function(_) {
-			if (sys.FileSystem.exists(propsFilePath)) {
-				var rulesObj = haxe.Json.parse(sys.io.File.getContent(propsFilePath));
-
-				var fsConvertObj = Reflect.getProperty(rulesObj, "fs.convert");
-				if (fsConvertObj != null && Reflect.getProperty(fsConvertObj, state.path) != null) {
-					if(!ide.confirm('Do you really want to remove ${state.path} from ${propsFilePath} ?'))
-						return;
-
-					Reflect.deleteField(fsConvertObj, state.path);
-
-					if (Reflect.fields(fsConvertObj).length == 0)
-						Reflect.deleteField(rulesObj, "fs.convert");
-
-					if (Reflect.fields(rulesObj).length == 0) {
-						sys.FileSystem.deleteFile(propsFilePath);
-						updateImageCompressionInfos();
-						replaceImage(ide.getPath(state.path));
-						return;
-					}
-				}
-
-				var bytes = new haxe.io.BytesOutput();
-				var data = hide.Ide.inst.toJSON(rulesObj);
-				bytes.writeString(data);
-				hxd.File.saveBytes(propsFilePath, bytes.getBytes());
-			}
-
-			updateImageCompressionInfos();
-			replaceImage(ide.getPath(state.path));
-		});
 
 		shader = new ImageViewerShader();
 		tools = new hide.comp.Toolbar(null,element.find(".toolbar"));
@@ -411,7 +254,7 @@ class Image extends FileView {
 
 		// We don't want to load old texture from cache because convert rule might
 		// have been changed
-		@:privateAccess fs.fileCache.remove(state.path);
+		@:privateAccess getLocalFileSystem().fileCache.remove(state.path);
 
 		scene.onReady = function() {
 			scene.loadTexture(state.path, state.path, function(compressedTexture) {
@@ -457,40 +300,22 @@ class Image extends FileView {
 		if( !canSave() )
 			return;
 
-		super.save();
+		var propsFilePath = getPropsFilePath();
+		var props : Dynamic = sys.FileSystem.exists(propsFilePath) ? haxe.Json.parse(sys.io.File.getContent(propsFilePath)) : {};
+		var fsConvert = Reflect.field(props, "fs.convert");
+		if (fsConvert == null) {
+			fsConvert = {};
+			Reflect.setField(props, "fs.convert", fsConvert);
+		}
+		Reflect.setField(fsConvert, state.path, paramsToConvertRule(params));
+		sys.io.File.saveContent(propsFilePath, ide.toJSON(props));
+
+		@:privateAccess getLocalFileSystem().fileCache.remove(state.path);
+		getConvertRule();
+		hxd.res.Loader.currentInstance.cleanCache();
+		markSaved();
 	}
 
-	public function onTexturesLoaded(compressedTexture: Null<h3d.mat.Texture>, uncompressedTexture: Null<h3d.mat.Texture>) {
-		uncompressedTexture.filter = Nearest;
-
-		scene.element.on("wheel", function(_) {
-			updateSliderVisual();
-		});
-
-		for( i in 0...4 ) {
-			var name = "RGBA".charAt(i);
-			tools.addToggle("Channel"+name, "", "Channel "+name, name, function(b) {
-				shader.channels &= ~(1 << i);
-				if( b ) shader.channels |= 1 << i;
-			}, null, null, State);
-		}
-
-		shader.uncompressedTex = uncompressedTexture;
-		if( compressedTexture.flags.has(Cube) ) {
-			var ls = new h3d.scene.fwd.LightSystem();
-			ls.ambientLight.set(1,1,1);
-			scene.s3d.lightSystem = ls;
-			scene.s3d.renderer = new h3d.scene.fwd.Renderer();
-			this.cam = new h3d.scene.CameraController.OrbitCameraController(scene.s3d);
-		} else {
-			createBackground();
-			root = new h2d.Object(scene.s2d);
-			this.cam = new hide.tools.CameraController2D(root);
-		}
-
-		setTexture(compressedTexture);
-		updateImageCompressionInfos();
-	}
 
 	public function applyShaderConfiguration() {
 		switch (this.viewMode) {
@@ -584,84 +409,11 @@ class Image extends FileView {
 	}
 
 	public function updateImageCompressionInfos() {
-		var compressionInfo = element.find(".compression-infos");
-
-		// Compression infos fields
-		var format = compressionInfo.find(".select-format");
-		var mips = compressionInfo.find(".mips-checkbox");
-		var size = compressionInfo.find(".size");
-		var filter = compressionInfo.find(".select-filter");
-		var useAlpha = compressionInfo.find(".use-alpha");
-		var alpha = compressionInfo.find(".alpha-threshold");
-		var maxSize = compressionInfo.find(".max-size");
-		var nativeFormat = compressionInfo.find(".native-format");
-
-		var dirPos = state.path.lastIndexOf("/");
-		var name = dirPos < 0 ? state.path : state.path.substr(dirPos + 1);
-
-		// We want to clear file system because we don't want to load texture from older texture's convert rules
-		var fs:hxd.fs.LocalFileSystem = Std.downcast(hxd.res.Loader.currentInstance.fs, hxd.fs.LocalFileSystem);
-		@:privateAccess fs.convert.configs.clear();
-		@:privateAccess fs.convert.loadConfig(state.path);
-
-		var localEntry = @:privateAccess new hxd.fs.LocalFileSystem.LocalEntry(fs, name, state.path, Ide.inst.getPath(state.path));
-
-		try {
-			fs.convert.run(localEntry);
-		}
-		catch (e) onError();
-
-		@:privateAccess var texConvRule = fs.convert.getConvertRule(state.path);
-		var convertRuleEmpty = texConvRule == null || texConvRule.cmd == null || texConvRule.cmd.params == null;
-
-		format.val(convertRuleEmpty ? "none" : texConvRule.cmd.params.format);
-
-		if (!convertRuleEmpty) {
-			if (Reflect.field(texConvRule.cmd.params, "alpha") != null) {
-				useAlpha.prop("checked", true);
-				alpha.removeAttr("disabled");
-				alpha.val(128);
-			}
-			else {
-				useAlpha.removeProp("checked");
-				alpha.prop("disabled", true);
-				alpha.val(null);
-			}
-		}
-
-		alpha.val(convertRuleEmpty || Reflect.field(texConvRule.cmd.params, "alpha") == null ? null : texConvRule.cmd.params.alpha);
-
-		// Alpha treshold make sense for BC1 format
-		if (format.val() != "BC1")
-			alpha.parent().css({"display":"none"});
-		else
-			alpha.parent().css({"display":"flex"});
-
-		if (format.val() == "none")
-			mips.parent().css({"display":"none"});
-		else
-			mips.parent().css({"display":"flex"});
-
-		var strMaxSize = getTextureMaxSize();
-		size.val(convertRuleEmpty || Reflect.field(texConvRule.cmd.params, "size") == null ? strMaxSize : texConvRule.cmd.params.size);
-		filter.val(convertRuleEmpty || Reflect.field(texConvRule.cmd.params, "filter") == null ? defaultFilter : paramToFilter(texConvRule.cmd.params.filter));
-
-		if (!convertRuleEmpty && texConvRule.cmd.params.mips)
-			mips.prop("checked", true);
-		else
-			mips.removeProp("checked");
-
-		var texMaxSize = getTextureMaxSize();
-
-		maxSize.text('/${texMaxSize} px');
-		if(size.val() == null || size.val() == "")
-			size.val(texMaxSize);
-
-		var uncompTWeight = element.find(".uncomp-tex-weight");
-		uncompTWeight.text('Uncompressed texture weight : ${getTextureMemSize(state.path)} MB');
-
-		nativeFormat.text(getTextureNativeFormat(state.path).getName());
-		setFileFormat(new hxd.res.Image(localEntry).getFormat());
+		var root = element.get(0);
+		root.querySelector(".max-size").textContent = '/$sourceSize px';
+		root.querySelector(".uncomp-tex-weight").textContent = 'Uncompressed texture weight : ${getTextureMemSize(state.path)} MB';
+		root.querySelector(".native-format").textContent = getTextureNativeFormat(state.path).getName();
+		setFileFormat(new hxd.res.Image(getLocalEntry()).getFormat());
 	}
 
 	public function replaceImage(path : String) {
@@ -669,30 +421,6 @@ class Image extends FileView {
 		var res = hxd.res.Any.fromBytes(path, bytes);
 		setFileFormat(res.toImage().getFormat());
 		setTexture(res.toTexture());
-	}
-
-	public function createPreviewTexture(format: Element, useAlpha: Element, alpha: Element, mips: Element, size: Element, filter: Element) {
-		var dirPos = state.path.lastIndexOf("/");
-		var name = dirPos < 0 ? state.path : state.path.substr(dirPos + 1);
-		var tmpPath = StringTools.replace(Sys.getEnv("TEMP"), "\\","/") + "/tempTexture.dds";
-
-		if (format.val().toString() != "none") {
-			var comp = new hxd.fs.Convert.CompressIMG(null, "dds");
-			comp.setSource(Ide.inst.getPath(state.path));
-			comp.dstPath = Ide.inst.getPath(tmpPath);
-			comp.originalFilename = name;
-			comp.params = buildParams(format, useAlpha, alpha, mips, size, filter, getTextureMaxSize());
-
-			try {
-				comp.convert();
-			}
-			catch(e) onError();
-		}
-		else {
-			tmpPath = state.path;
-		}
-
-		replaceImage(Ide.inst.getPath(tmpPath));
 	}
 
 	public function getTextureMaxSize(): Int {
@@ -721,10 +449,6 @@ class Image extends FileView {
 		var t = res.toTexture();
 
 		return t.format;
-	}
-
-	function setFileFormat(format: hxd.res.Image.ImageFormat) {
-		element.get(0).querySelector(".file-format").textContent = format.getName();
 	}
 
 	public function floatToStringPrecision(number:Float, ?precision=2) {
@@ -756,8 +480,61 @@ class Image extends FileView {
 		updateSliderVisual();
 	}
 
-	public function onError() {
+
+	function onError() {
 		Ide.inst.quickError('Can\'t load texture with this compression parameters, original texture is loaded instead!');
+	}
+
+	function onValueChanged() {
+		setParams({
+			format: formatSelect.value == "none" ? null : formatSelect.value,
+			filter: filterSelect.value,
+			mips: mipsCheckbox.checked,
+			alpha: alphaCheckbox.checked,
+			alphaThreshold: Std.parseInt(alphaInput.value),
+			size: Std.parseInt(sizeInput.value)
+		});
+	}
+
+	function onTexturesLoaded(compressedTexture: Null<h3d.mat.Texture>, uncompressedTexture: Null<h3d.mat.Texture>) {
+		uncompressedTexture.filter = Nearest;
+
+		scene.element.on("wheel", function(_) {
+			updateSliderVisual();
+		});
+
+		for( i in 0...4 ) {
+			var name = "RGBA".charAt(i);
+			tools.addToggle("Channel"+name, "", "Channel "+name, name, function(b) {
+				shader.channels &= ~(1 << i);
+				if( b ) shader.channels |= 1 << i;
+			}, null, null, State);
+		}
+
+		shader.uncompressedTex = uncompressedTexture;
+		if( compressedTexture.flags.has(Cube) ) {
+			var ls = new h3d.scene.fwd.LightSystem();
+			ls.ambientLight.set(1,1,1);
+			scene.s3d.lightSystem = ls;
+			scene.s3d.renderer = new h3d.scene.fwd.Renderer();
+			this.cam = new h3d.scene.CameraController.OrbitCameraController(scene.s3d);
+		} else {
+			createBackground();
+			root = new h2d.Object(scene.s2d);
+			this.cam = new hide.tools.CameraController2D(root);
+		}
+
+		setTexture(compressedTexture);
+
+		sourceSize = getTextureMaxSize();
+		params = convertRuleToParams(getConvertRule());
+		refreshInspector();
+		updateImageCompressionInfos();
+	}
+
+
+	function setFileFormat(format: hxd.res.Image.ImageFormat) {
+		element.get(0).querySelector(".file-format").textContent = format.getName();
 	}
 
 	function setTexture(t : h3d.mat.Texture) {
@@ -831,17 +608,139 @@ class Image extends FileView {
 		background.tile.setSize(scene.s2d.width / BACKGROUND_SQUARE_SIZE, scene.s2d.height / BACKGROUND_SQUARE_SIZE);
 	}
 
-	function buildParams(format: Element, useAlpha: Element, alpha: Element, mips: Element, size: Element, filter: Element, maxSize : Int) {
-		if (format.val() == "none")
+	function getPropsFilePath() {
+		return ide.getPath(haxe.io.Path.join([haxe.io.Path.directory(state.path), "props.json"]));
+	}
+
+	function setParams(newParams : CompressionParams) {
+		var oldParams = params;
+		undo.change(Custom(function(isUndo) {
+			params = isUndo ? oldParams : newParams;
+			refreshParams();
+		}));
+		params = newParams;
+		refreshParams();
+	}
+
+	function refreshParams() {
+		refreshInspector();
+		refreshTexture();
+	}
+
+	function refreshInspector() {
+		formatSelect.value = params.format ?? "none";
+		filterSelect.value = params.filter;
+		mipsCheckbox.checked = params.mips;
+		alphaCheckbox.checked = params.alpha;
+		alphaInput.disabled = !params.alpha;
+		alphaInput.value = '${params.alphaThreshold}';
+		sizeInput.value = '${params.size}';
+		alphaField.style.display = params.format == "BC1" ? "" : "none";
+		mipsField.style.display = params.format == null ? "none" : "";
+	}
+
+	function refreshTexture() {
+		if (params.format == null) {
+			replaceImage(ide.getPath(state.path));
+			return;
+		}
+
+		var tmpPath = StringTools.replace(Sys.getEnv("TEMP"), "\\", "/") + "/tempTexture.dds";
+		var comp = new hxd.fs.Convert.CompressIMG(null, "dds");
+		comp.setSource(ide.getPath(state.path));
+		comp.dstPath = tmpPath;
+		comp.originalFilename = haxe.io.Path.withoutDirectory(state.path);
+		comp.params = paramsToConvertRule(params);
+		try {
+			comp.convert();
+		} catch (e) {
+			onError();
+			replaceImage(ide.getPath(state.path));
+			return;
+		}
+		replaceImage(tmpPath);
+	}
+
+	function resetPreview() {
+		setParams(convertRuleToParams(getConvertRule()));
+	}
+
+	function resetCompression() {
+		var propsFilePath = getPropsFilePath();
+		if (sys.FileSystem.exists(propsFilePath)) {
+			var props : Dynamic = haxe.Json.parse(sys.io.File.getContent(propsFilePath));
+			var fsConvert = Reflect.field(props, "fs.convert");
+			if (fsConvert != null && Reflect.hasField(fsConvert, state.path)) {
+				if (!ide.confirm('Do you really want to remove ${state.path} from ${propsFilePath} ?'))
+					return;
+
+				Reflect.deleteField(fsConvert, state.path);
+				if (Reflect.fields(fsConvert).length == 0)
+					Reflect.deleteField(props, "fs.convert");
+
+				if (Reflect.fields(props).length == 0)
+					sys.FileSystem.deleteFile(propsFilePath);
+				else
+					sys.io.File.saveContent(propsFilePath, ide.toJSON(props));
+			}
+		}
+
+		params = convertRuleToParams(getConvertRule());
+		refreshParams();
+		markSaved();
+	}
+
+	function markSaved() {
+		lastSaveTag = undo.currentID;
+		modified = false;
+	}
+
+	function getLocalFileSystem() : hxd.fs.LocalFileSystem {
+		return Std.downcast(hxd.res.Loader.currentInstance.fs, hxd.fs.LocalFileSystem);
+	}
+
+	function getLocalEntry() {
+		return @:privateAccess new hxd.fs.LocalFileSystem.LocalEntry(getLocalFileSystem(), haxe.io.Path.withoutDirectory(state.path), state.path, ide.getPath(state.path));
+	}
+
+	function getConvertRule() : hxd.fs.FileConverter.ConvertRule {
+		var fs = getLocalFileSystem();
+		@:privateAccess fs.convert.configs.clear();
+		@:privateAccess fs.convert.loadConfig(state.path);
+		try {
+			fs.convert.run(getLocalEntry());
+		} catch (e) {
+			onError();
+		}
+		return @:privateAccess fs.convert.getConvertRule(state.path);
+	}
+
+	function convertRuleToParams(rule : hxd.fs.FileConverter.ConvertRule) : CompressionParams {
+		var ruleParams : Dynamic = rule?.cmd?.params;
+		if (ruleParams == null)
+			return { format: null, filter: DEFAULT_FILTER, mips: false, alpha: false, alphaThreshold: DEFAULT_ALPHA_THRESHOLD, size: sourceSize };
+
+		return {
+			format: ruleParams.format,
+			filter: ruleParams.filter ?? DEFAULT_FILTER,
+			mips: ruleParams.mips == true,
+			alpha: ruleParams.alpha != null,
+			alphaThreshold: ruleParams.alpha ?? DEFAULT_ALPHA_THRESHOLD,
+			size: ruleParams.size ?? sourceSize
+		};
+	}
+
+	function paramsToConvertRule(params : CompressionParams) : Dynamic {
+		if (params.format == null)
 			return { convert : "none", priority: 10000000 };
 
-		var	convertRule = { convert : "dds", format : format.val(), mips : mips.is(':checked'), priority: 10000000 };
-		if (size.val() != maxSize) {
-			Reflect.setField(convertRule, "size", Std.parseInt(size.val()));
-			Reflect.setField(convertRule, "filter", filterToParam(filter.val()));
+		var convertRule : Dynamic = { convert : "dds", format : params.format, mips : params.mips, priority: 10000000 };
+		if (params.size != sourceSize) {
+			convertRule.size = params.size;
+			convertRule.filter = params.filter;
 		}
-		if (useAlpha.is(':checked'))
-			Reflect.setField(convertRule, "alpha", Std.parseInt(alpha.val()));
+		if (params.alpha)
+			convertRule.alpha = params.alphaThreshold;
 		return convertRule;
 	}
 
