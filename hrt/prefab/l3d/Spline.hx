@@ -53,8 +53,8 @@ class SplinePoint {
 		obj.upX = up.x;
 		obj.upY = up.y;
 		obj.upZ = up.z;
-		obj.tIn = tangentIn;
-		obj.tOut = tangentOut;
+		obj.tIn = { x : tangentIn.x, y : tangentIn.y, z : tangentIn.z };
+		obj.tOut = { x : tangentOut.x, y : tangentOut.y, z : tangentOut.z };
 		obj.t = t;
 		obj.length = length;
 
