@@ -434,6 +434,7 @@ class GradientEditor extends Popup {
 
 			elem.oncontextmenu = function (e : MouseEvent) {
 				e.preventDefault();
+				e.stopPropagation();
 				removeStop(group);
 			}
 
