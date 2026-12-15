@@ -1711,6 +1711,17 @@ input[type=checkbox] {
 	}
 }
 
+.mip-tools {
+	.mip-slider-container {
+		gap: 6px;
+		padding: 0 6px;
+	}
+
+	.mip-label {
+		min-width: 120px;
+	}
+}
+
 .zoom-tools {
 	hide-icon {
 		--icon-size: 16px;

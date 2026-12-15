@@ -90,7 +90,6 @@ class Image extends FileView {
 	var params : CompressionParams;
 	var isCube : Bool;
 	var isFlipped = false;
-	var zoomInput : js.html.InputElement;
 
 	var sphere : h3d.scene.Mesh;
 	var scene : hide.comp.Scene;
@@ -117,6 +116,8 @@ class Image extends FileView {
 	var uncompressedWeight : js.html.SpanElement;
 	var compressedWeight : js.html.SpanElement;
 	var maxSize : js.html.SpanElement;
+	var zoomInput : js.html.InputElement;
+	var mipLabel : js.html.SpanElement;
 
 	override function onDisplay() {
 		cleanUp();
@@ -634,13 +635,14 @@ class Image extends FileView {
 			t.mipMap = Linear;
 			hide.html.Html.build(tools.element.get(0),
 				<div class="tb-group mip-tools">
-					<select id="mip-select" title="Mip map" onchange={() -> shader.mipLod = mipSelect.selectedIndex}>
-						for (idx in 0...t.mipLevels) {
-							<option>${'Mip $idx - ${hxd.Math.imax(t.width >> idx, 1)}x${hxd.Math.imax(t.height >> idx, 1)}'}</option>
-						}
-					</select>
+					<div class="mip-slider-container" title="Mip map">
+						<input id="mip-slider" type="range" min="0" max={t.mipLevels - 1} step="0.01" value="0" oninput={() -> setMipLod(t, Std.parseFloat(mipSlider.value))}/>
+						<span id="mip-label" class="mip-label"/>
+					</div>
 				</div>
 			);
+			this.mipLabel = mipLabel;
+			setMipLod(t, 0);
 		}
 
 		if( hxd.Pixels.isFloatFormat(t.format) ) {
@@ -668,6 +670,14 @@ class Image extends FileView {
 		var cam2d : hide.tools.CameraController2D = cam;
 		zoomInput.value = Math.round(cam2d.getZoom() * 100) + "%";
 		updateSliderVisual();
+	}
+
+	function setMipLod(t : h3d.mat.Texture, lod : Float) {
+		shader.mipLod = lod;
+		var scale = Math.pow(2, lod);
+		var width = Std.int(Math.max(1, t.width / scale));
+		var height = Std.int(Math.max(1, t.height / scale));
+		mipLabel.textContent = 'Mip ${floatToStringPrecision(lod)} - ${width}x${height}';
 	}
 
 	function refreshFlip() {
