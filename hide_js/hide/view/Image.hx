@@ -88,6 +88,7 @@ class Image extends FileView {
 
 	var bmp : h2d.Bitmap;
 	var params : CompressionParams;
+	var isCube : Bool;
 
 	var sphere : h3d.scene.Mesh;
 	var scene : hide.comp.Scene;
@@ -282,11 +283,33 @@ class Image extends FileView {
 
 		tools.addSeparator();
 
+		for( i in 0...4 ) {
+			var name = "RGBA".charAt(i);
+			tools.addToggle("Channel"+name, "", "Channel "+name, name, function(b) {
+				shader.channels &= ~(1 << i);
+				if( b ) shader.channels |= 1 << i;
+			}, null, null, State);
+		}
+
+		isCube = new hxd.res.Image(getLocalEntry()).getInfo().flags.has(IsCube);
+
 		// We don't want to load old texture from cache because convert rule might
 		// have been changed
 		@:privateAccess getLocalFileSystem().fileCache.remove(state.path);
 
 		scene.onReady = function() {
+			if (isCube) {
+				var ls = new h3d.scene.fwd.LightSystem();
+				ls.ambientLight.set(1,1,1);
+				scene.s3d.lightSystem = ls;
+				scene.s3d.renderer = new h3d.scene.fwd.Renderer();
+				this.cam = new h3d.scene.CameraController.OrbitCameraController(scene.s3d);
+			} else {
+				createBackground();
+				root = new h2d.Object(scene.s2d);
+				this.cam = new hide.tools.CameraController2D(root);
+			}
+
 			scene.loadTexture(state.path, state.path, function(compressedTexture) {
 				scene.loadTexture(state.path, state.path, function(uncompressedTexture) {
 					onTexturesLoaded(compressedTexture, uncompressedTexture);
@@ -532,26 +555,7 @@ class Image extends FileView {
 			updateSliderVisual();
 		});
 
-		for( i in 0...4 ) {
-			var name = "RGBA".charAt(i);
-			tools.addToggle("Channel"+name, "", "Channel "+name, name, function(b) {
-				shader.channels &= ~(1 << i);
-				if( b ) shader.channels |= 1 << i;
-			}, null, null, State);
-		}
-
 		shader.uncompressedTex = uncompressedTexture;
-		if( compressedTexture.flags.has(Cube) ) {
-			var ls = new h3d.scene.fwd.LightSystem();
-			ls.ambientLight.set(1,1,1);
-			scene.s3d.lightSystem = ls;
-			scene.s3d.renderer = new h3d.scene.fwd.Renderer();
-			this.cam = new h3d.scene.CameraController.OrbitCameraController(scene.s3d);
-		} else {
-			createBackground();
-			root = new h2d.Object(scene.s2d);
-			this.cam = new hide.tools.CameraController2D(root);
-		}
 
 		setTexture(compressedTexture);
 
@@ -560,7 +564,6 @@ class Image extends FileView {
 		refreshInspector();
 		updateImageCompressionInfos();
 	}
-
 
 	function setFileFormat(format: hxd.res.Image.ImageFormat) {
 		loadedFormat.textContent = format.getName();
@@ -580,7 +583,7 @@ class Image extends FileView {
 		}
 		tools.element.find(".hide-range").remove();
 
-		if( t.flags.has(Cube) ) {
+		if (isCube) {
 			var prim = new h3d.prim.Sphere(1,64,64);
 			prim.addNormals();
 			prim.addUVs();
