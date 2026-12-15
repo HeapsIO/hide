@@ -94,8 +94,7 @@ class Slider extends WebComponent {
 		}
 
 		function onDrag(dx : Float, _ : Float, e : js.html.PointerEvent) {
-			if (!pressed)
-				return;
+			e.stopPropagation();
 
 			if (!dragging) {
 				dragDistance += dx;
@@ -147,14 +146,6 @@ class Slider extends WebComponent {
 			subPixelSlide = 0;
 			startValueLinear = valueToLinear(value);
 			hide.html.Html.unboundMouseDrag(e, onDrag);
-		});
-
-		root.addEventListener("pointermove", (e : js.html.PointerEvent) -> {
-			if (!pressed)
-				return;
-
-			e.preventDefault();
-			e.stopPropagation();
 		});
 
 		root.addEventListener("pointerup", (e : js.html.PointerEvent) -> {
