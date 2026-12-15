@@ -122,24 +122,28 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 		return [
 			{
 				label: "File Tree",
+				secondaryIcon: HideRes.icon.split_tree,
 				radio: () -> layout == SingleTree,
 				click: () -> layout = SingleTree,
 				stayOpen: true,
 			},
 			{
 				label: "Gallery",
+				secondaryIcon: HideRes.icon.split_gallery,
 				radio: () -> layout == SingleMiniature,
 				click: () -> layout = SingleMiniature,
 				stayOpen: true,
 			},
 			{
 				label: "Horizontal",
+				secondaryIcon: HideRes.icon.split_horizontal,
 				radio: () -> layout == Horizontal,
 				click: () -> layout = Horizontal,
 				stayOpen: true,
 			},
 			{
 				label: "Vertical",
+				secondaryIcon: HideRes.icon.split_vertical,
 				radio: () -> layout == Vertical,
 				click: () -> layout = Vertical,
 				stayOpen: true,

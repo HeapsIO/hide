@@ -5390,6 +5390,16 @@ hide-popover {
 				width: 1.4em;
 			}
 
+			.secondary-icon {
+				display: flex;
+			}
+
+			/* Centered like FontAwesome glyphs, which fill 6/7 of the em above the baseline, without growing the line */
+			hide-icon {
+				margin-top: calc(-1em / 14);
+				translate: 0 calc(1em / 14);
+			}
+
 			.shortcut {
 				color: #888;
 				font-size: 0.8em;

@@ -425,14 +425,25 @@ class ContextMenu extends Popup {
     function createItem(menuItem: MenuItem, id: Int) : js.html.Element {
         var li = js.Browser.document.createLIElement();
 
+        function setIcon(span: js.html.Element, kind: hrt.ui.HuiMenu.IconKind) {
+            switch (kind) {
+                case FA(name):
+                    span.classList.add("fa");
+                    span.classList.add('fa-$name');
+                case Res(resource):
+                    var img = js.Browser.document.createElement("hide-icon");
+                    img.setAttribute("icon", resource.entry.path);
+                    span.appendChild(img);
+            }
+        }
+
         var icon = null;
         if (options.noIcons == null || options.noIcons == false) {
             icon = js.Browser.document.createSpanElement();
             li.appendChild(icon);
             icon.classList.add("icon");
             if (menuItem.icon != null) {
-                icon.classList.add("fa");
-                icon.classList.add('fa-${menuItem.icon}');
+                setIcon(icon, menuItem.icon);
             }
         }
 
@@ -469,12 +480,21 @@ class ContextMenu extends Popup {
             li.appendChild(span);
         }
 
-        if (menuItem.menu != null) {
+        if (menuItem.secondaryIcon != null) {
             var span = js.Browser.document.createSpanElement();
-            span.classList.add("arrow");
-            span.classList.add("fa");
-            span.classList.add("fa-caret-right");
+            span.classList.add("secondary-icon");
+            setIcon(span, menuItem.secondaryIcon);
             li.appendChild(span);
+        }
+
+        if (menuItem.menu != null) {
+            if (menuItem.secondaryIcon == null) {
+                var span = js.Browser.document.createSpanElement();
+                span.classList.add("arrow");
+                span.classList.add("fa");
+                span.classList.add("fa-caret-right");
+                li.appendChild(span);
+            }
 
             if (menuItem.menu.length <= 0) {
                 menuItem.enabled = false;
