@@ -1633,86 +1633,81 @@ input[type=checkbox] {
 
 /* Image Viewer */
 .image-properties {
-	height : 100%;
-	background-color: #111;
 	--min-panel-size: 250px;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding-bottom: 5px;
+	box-sizing: border-box;
+	overflow-y: auto;
+	background-color: #111;
 
 	.title {
 		text-align: center;
-		font-size: 12px;
+		font-size: 14px;
+		padding: 3px 0;
 		margin: 4px;
 		background-color : rgb(30,30,30);
 	}
 
-	.preview-btns {
-		display:flex;
-		flex-direction: row;
+	.section {
+		display: flex;
+		flex-direction: column;
+		gap: 5px;
+	}
 
-		input[type="button"] {
-			flex: 1;
-			margin: 5px 5px 5px 5px;
+	.field {
+		display: grid;
+		grid-template-columns: 100px minmax(0, 1fr);
+		align-items: center;
+		gap: 4px;
+		margin: 0 5px;
+
+		> label {
+			text-align: right;
+			margin-right: 4px;
 		}
+	}
+
+	.value {
+		font-weight: bold;
+	}
+
+	.row {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+		min-width: 0;
+
+		input[type="checkbox"] {
+			margin: 0;
+		}
+
+		input[type="number"] {
+			flex: 1;
+			min-width: 0;
+
+			&:disabled {
+				pointer-events: none;
+				background-color: #111111;
+				color: #757575;
+			}
+		}
+	}
+
+	select {
+		min-width: 0;
+	}
+
+	.actions {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		margin: 0 5px;
 	}
 
 	.reset-compression {
 		outline: 2px solid #fd5151;
-		width: 95%;
-		margin-left: 2.5%;
-	}
-
-	.compression-infos {
-		width: 100%;
-		margin-top: 10px;
-		margin-bottom: 10px;
-
-		p {
-			margin: 0px 0px 0px 5px;
-			font-weight: bold;
-			text-align: center;
-		}
-	}
-
-	.field {
-		margin: 5px 5px 0px 50px;
-		display: flex;
-    	flex-direction: row;
-
-		&.alpha {
-			margin: 5px 5px 5px 80px;
-
-			label {
-				flex: 1;
-				flex-shrink: 0;
-				white-space: nowrap;
-			}
-
-			input[type="checkbox"]{
-				margin-right: 5px;
-			}
-
-			input[type="number"]{
-				flex: 1;
-
-				&:disabled {
-					pointer-events: none;
-					background-color: #111111;
-					color: #757575;
-				}
-			}
-		}
-
-		label {
-			margin-right: 4px;
-		}
-
-		.size {
-			width: 50px;
-			margin-right: 5px;
-		}
-
-		select, input[type="text"] {
-			flex-grow: 1;
-		}
 	}
 }
 

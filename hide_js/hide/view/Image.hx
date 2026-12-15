@@ -109,6 +109,11 @@ class Image extends FileView {
 	var mipsCheckbox : js.html.InputElement;
 	var sizeInput : js.html.InputElement;
 	var filterSelect : js.html.SelectElement;
+	var loadedFormat : js.html.SpanElement;
+	var nativeFormat : js.html.SpanElement;
+	var uncompressedWeight : js.html.SpanElement;
+	var compressedWeight : js.html.SpanElement;
+	var maxSize : js.html.SpanElement;
 
 	override function onDisplay() {
 		cleanUp();
@@ -128,45 +133,60 @@ class Image extends FileView {
 						</div>
 					</div>
 					<div id="properties" class="image-properties" anchor="next" size={globalState.get("propertiesSize") ?? PROPERTIES_DEFAULT_SIZE}>
-						<div class="title">Image compression</div>
-						<div class="compression-infos">
-							<p class="comp-tex-weight">Compressed texture weight : missing info</p>
-							<p class="uncomp-tex-weight">Uncompressed texture weight : missing info</p>
+						<div class="section">
+							<div class="title">Texture</div>
 							<div class="field">
-								<label>Loaded as :</label>
-								<label class="file-format">Unknown</label>
+								<label>Loaded as</label>
+								<span id="loaded-format" class="value"></span>
 							</div>
 							<div class="field">
-								<label>Native format :</label>
-								<label class="native-format">Unknown</label>
+								<label>Native format</label>
+								<span id="native-format" class="value"></span>
 							</div>
 							<div class="field">
-								<label>Format :</label>
+								<label>Uncompressed</label>
+								<span id="uncompressed-weight" class="value"></span>
+							</div>
+							<div class="field">
+								<label>Compressed</label>
+								<span id="compressed-weight" class="value"></span>
+							</div>
+						</div>
+						<div class="section">
+							<div class="title">Compression</div>
+							<div class="field">
+								<label>Format</label>
 								<select id="format" title="Compression format used to compress texture" onchange={() -> onValueChanged()}></select>
 							</div>
-							<div id="alpha-field" class="field alpha">
-								<label>Alpha :</label>
-								<input id="use-alpha" type="checkbox" title="Does the BC1 format use alpha" onchange={() -> onValueChanged()}/>
-								<input id="alpha-threshold" type="number" placeholder="Alpha threshold" title="Alpha threshold value" onchange={() -> onValueChanged()}/>
+							<div id="alpha-field" class="field">
+								<label>Alpha</label>
+								<div class="row">
+									<input id="use-alpha" type="checkbox" title="Does the BC1 format use alpha" onchange={() -> onValueChanged()}/>
+									<input id="alpha-threshold" type="number" placeholder="Threshold" title="Alpha threshold value" onchange={() -> onValueChanged()}/>
+								</div>
 							</div>
 							<div id="mips-field" class="field">
-								<label>Mip maps :</label>
-								<input id="mips" type="checkbox" title="Generate mip maps for the texture" onchange={() -> onValueChanged()}/>
+								<label>Mip maps</label>
+								<div class="row">
+									<input id="mips" type="checkbox" title="Generate mip maps for the texture" onchange={() -> onValueChanged()}/>
+								</div>
 							</div>
 							<div class="field">
-								<label>Size :</label>
-								<input id="size" type="number" onchange={() -> onValueChanged()}/>
-								<label class="max-size">/ 128 px</label>
+								<label>Size</label>
+								<div class="row">
+									<input id="size" type="number" onchange={() -> onValueChanged()}/>
+									<span id="max-size" class="value"></span>
+								</div>
 							</div>
 							<div class="field">
-								<label>Filter :</label>
+								<label>Filter</label>
 								<select id="filter" title="Image filter used to resize texture" onchange={() -> onValueChanged()}></select>
 							</div>
 						</div>
-						<div class="preview-btns">
+						<div class="actions">
 							<input type="button" value="Reset preview" title="Reset preview compression." onclick={() -> resetPreview()}/>
+							<input type="button" class="reset-compression" value="Reset compression" title="Remove the current compression rules applied to this texture, from props.json file." onclick={() -> resetCompression()}/>
 						</div>
-						<input type="button" class="reset-compression" value="Reset compression" title="Remove the current compression rules applied to this texture, from props.json file." onclick={() -> resetCompression()}/>
 					</div>
 				</hide-split-container>
 			</div>
@@ -182,6 +202,11 @@ class Image extends FileView {
 		this.mipsCheckbox = mips;
 		this.sizeInput = size;
 		this.filterSelect = filter;
+		this.loadedFormat = loadedFormat;
+		this.nativeFormat = nativeFormat;
+		this.uncompressedWeight = uncompressedWeight;
+		this.compressedWeight = compressedWeight;
+		this.maxSize = maxSize;
 
 		var formats = [for (f in @:privateAccess hxd.fs.Convert.CompressIMG.TEXCONV_FMT.keys()) f];
 		formats.sort(Reflect.compare);
@@ -414,10 +439,9 @@ class Image extends FileView {
 	}
 
 	public function updateImageCompressionInfos() {
-		var root = element.get(0);
-		root.querySelector(".max-size").textContent = '/$sourceSize px';
-		root.querySelector(".uncomp-tex-weight").textContent = 'Uncompressed texture weight : ${getTextureMemSize(state.path)} MB';
-		root.querySelector(".native-format").textContent = getTextureNativeFormat(state.path).getName();
+		maxSize.textContent = '/ $sourceSize px';
+		uncompressedWeight.textContent = '${getTextureMemSize(state.path)} MB';
+		nativeFormat.textContent = getTextureNativeFormat(state.path).getName();
 		setFileFormat(new hxd.res.Image(getLocalEntry()).getFormat());
 	}
 
@@ -539,7 +563,7 @@ class Image extends FileView {
 
 
 	function setFileFormat(format: hxd.res.Image.ImageFormat) {
-		element.get(0).querySelector(".file-format").textContent = format.getName();
+		loadedFormat.textContent = format.getName();
 	}
 
 	function setTexture(t : h3d.mat.Texture) {
@@ -588,8 +612,7 @@ class Image extends FileView {
 			tools.addRange("Exposure", function(f) shader.exposure = f, 0, -10, 10);
 		}
 
-		var compTexMemSize = element.find(".comp-tex-weight");
-		compTexMemSize.text('Compressed texture weight : ${@:privateAccess floatToStringPrecision(t.mem.memSize(t) / (1024 * 1024)) } MB');
+		compressedWeight.textContent = '${@:privateAccess floatToStringPrecision(t.mem.memSize(t) / (1024 * 1024))} MB';
 
 		applyShaderConfiguration();
 		onResize();
