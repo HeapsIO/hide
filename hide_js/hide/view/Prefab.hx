@@ -64,6 +64,18 @@ class PrefabSceneEditor extends hide.comp.SceneEditor {
 	}
 
 
+	override function getViewportAxisTop() : Float {
+		if (parent.layoutToolbar == null)
+			return 0;
+
+		var canvas = scene.canvas.getBoundingClientRect();
+		var toolbar = parent.layoutToolbar.getBoundingClientRect();
+		// Over the inspector when the columns are shown
+		if (toolbar.left >= canvas.right)
+			return 0;
+		return Math.max(0, toolbar.bottom - canvas.top) * scene.s2d.height / canvas.height;
+	}
+
 	override function applySceneStyle(p:PrefabElement) {
 		parent.applySceneStyle(p);
 	}
@@ -180,6 +192,10 @@ class Prefab extends hide.view.FileView {
 	var partition : js.html.Element;
 	var treeColumn : js.html.Element;
 	var propsSplit : js.html.Element;
+	var renderPropsEdition : js.html.Element;
+	var mainLayout : js.html.Element;
+	var sceneOverlayLeft : js.html.Element;
+	var layoutToolbar : js.html.Element;
 	var columnLayoutToggle : hide.html.comp.Button;
 	var columnsToggle : hide.html.comp.Button;
 
@@ -302,59 +318,57 @@ class Prefab extends hide.view.FileView {
 			currentSign = ide.makeSignature(content);
 		}
 
-		element.html('
-			<div class="flex vertical prefab-main-layout">
-				<div id="prefab-toolbar"></div>
-
-				<hide-split-container class="scene-partition" style="flex: 1; min-height: 0;">
-					<div class="heaps-scene"></div>
-					<hide-split-container class="tree-column" direction="vertical" anchor="next" size="${ide.globalState.get("sceneEditor.treeWidth", 300)}" style="--min-panel-size: 200px">
-						<div class="flex vertical" style="--min-panel-size: 100px">
-							<div class="prefab-col-title">
-								Scene tree
-							</div>
-							<div class="hide-scenetree"></div>
+		var root = element.get(0);
+		root.replaceChildren();
+		hide.html.Html.build(root,
+			<hide-panel-base id="mainLayoutPanel" class="prefab-main-layout">
+				<hide-split-container id="scenePartition" class="scene-partition">
+					<hide-panel id="viewport" class="prefab-viewport">
+						<div class="viewport-overlay">
+							<div id="overlayLeft" class="viewport-overlay-left"></div>
 						</div>
+					</hide-panel>
 
-						<div class="render-props-edition flex vertical" anchor="next" size="${ide.globalState.get("sceneEditor.renderPropsHeight", 300)}" style="--min-panel-size: 100px">
-							<div class="prefab-col-title">
-								Render props
-							</div>
-							<div class="hide-scenetree"></div>
-						</div>
+					<hide-split-container id="sceneTreeColumn" class="tree-column" direction="vertical" anchor="next" size={ide.globalState.get("sceneEditor.treeWidth", 300)} style="--min-panel-size: 200px">
+						<hide-tab-container fixed style="--min-panel-size: 100px">
+							<hide-panel label="Scene Tree">
+								<div id="sceneTreeContainer" class="hide-scenetree"></div>
+							</hide-panel>
+						</hide-tab-container>
+
+						<hide-tab-container id="renderPropsTab" class="render-props-edition" fixed anchor="next" size={ide.globalState.get("sceneEditor.renderPropsHeight", 300)} style="--min-panel-size: 100px">
+							<hide-panel label="Render Props">
+								<div id="renderPropsTreeContainer" class="hide-scenetree"></div>
+							</hide-panel>
+						</hide-tab-container>
 					</hide-split-container>
 
-					<hide-split-container
-						class="props-split"
-						direction="vertical"
-						anchor="next"
-						size="${ide.globalState.get("sceneEditor.propsWidth", 320)}"
-						style="--min-panel-size: 320px"
-					>
-						<div class="props-column" style="--min-panel-size: 200px">
-								<div class="prefab-col-title">
-									Inspector
-								</div>
-								<div class="hide-scroll"></div>
-						</div>
+					<hide-split-container id="inspectorColumn" class="props-split" direction="vertical" anchor="next" size={ide.globalState.get("sceneEditor.propsWidth", 320)} style="--min-panel-size: 320px">
+						<hide-tab-container fixed style="--min-panel-size: 200px">
+							<hide-panel label="Inspector" class="props-column">
+								<div id="inspectorScroll" class="hide-scroll"></div>
+							</hide-panel>
+						</hide-tab-container>
 					</hide-split-container>
 				</hide-split-container>
-			</div>
-		');
+			</hide-panel-base>
+		);
+
+		partition = scenePartition;
+		treeColumn = sceneTreeColumn;
+		propsSplit = inspectorColumn;
+		renderPropsEdition = renderPropsTab;
+		mainLayout = mainLayoutPanel;
+		sceneOverlayLeft = overlayLeft;
 
 		layerToolbar = new hide.comp.Toolbar(null,element.find(".layer-buttons"));
 		currentVersion = undo.currentID;
 
 		createEditor();
-		element.find(".hide-scenetree").first().append(sceneEditor.sceneTree.element);
-		element.find(".render-props-edition").find('.hide-scenetree').append(sceneEditor.renderPropsTree.element);
-		element.find(".hide-scroll").first().append(properties.element);
-		element.find(".heaps-scene").first().prepend(scene.element);
-
-		var root = element.get(0);
-		partition = root.querySelector(".scene-partition");
-		treeColumn = root.querySelector(".tree-column");
-		propsSplit = root.querySelector(".props-split");
+		sceneTreeContainer.append(sceneEditor.sceneTree.element.get(0));
+		renderPropsTreeContainer.append(sceneEditor.renderPropsTree.element.get(0));
+		inspectorScroll.append(properties.element.get(0));
+		viewport.prepend(scene.element.get(0));
 
 		partition.addEventListener("split-resize", (_) -> {
 			if( treeColumn.parentElement == partition )
@@ -362,7 +376,7 @@ class Prefab extends hide.view.FileView {
 			ide.globalState.set("sceneEditor.propsWidth", propsSplit.offsetWidth);
 		});
 		propsSplit.addEventListener("split-resize", (_) -> ide.globalState.set("sceneEditor.treeHeight", treeColumn.offsetHeight));
-		treeColumn.addEventListener("split-resize", (_) -> ide.globalState.set("sceneEditor.renderPropsHeight", treeColumn.querySelector(".render-props-edition").offsetHeight));
+		treeColumn.addEventListener("split-resize", (_) -> ide.globalState.set("sceneEditor.renderPropsHeight", renderPropsEdition.offsetHeight));
 
 		sceneEditor.sceneTree.element.addClass("small");
 		sceneEditor.renderPropsTree.element.addClass("small");
@@ -491,8 +505,8 @@ class Prefab extends hide.view.FileView {
 		}
 
 		var renderer = Std.downcast(@:privateAccess scene.s3d.renderer, h3d.scene.pbr.Renderer);
-		hide.html.Html.build(element.find("#prefab-toolbar").get(0),
-			<hide-toolbar>
+		hide.html.Html.build(sceneOverlayLeft,
+			<hide-toolbar class="floating">
 				<hide-group>
 					<hide-button id="selectionMode" title="Gizmo selection Mode" onclick={gizmo.selectionMode} icon={HideRes.icon.selection}/>
 					<hide-button id="translationMode" title="Gizmo translation Mode" onclick={gizmo.translationMode} icon={HideRes.icon.translation}/>
@@ -535,13 +549,19 @@ class Prefab extends hide.view.FileView {
 					<hide-button class="dropdown" onmenu={popup((e) -> new hide.comp.SceneEditor.RenderPropsPopup(e, this, sceneEditor, true))} label="Render props"/>
 				</hide-group>
 				<hide-button title="Help" onmenu={popup((e) -> new hide.comp.SceneEditor.HelpPopup(e, sceneEditor))} icon={HideRes.icon.question_mark}/>
+			</hide-toolbar>
+		);
+		sceneOverlayLeft.append(@:privateAccess sceneEditor.statusText);
 
-				<hide-group class="toolbar-right">
+		hide.html.Html.build(mainLayout,
+			<hide-toolbar id="viewLayoutToolbar" class="floating layout-toolbar">
+				<hide-group>
 					<hide-button id="columnLayout" title="Toggle columns layout" onclick={(_) -> setCombine(ide.globalState.get("sceneEditor.colsCombined", false) == false)} icon={HideRes.icon.split_vertical}/>
 					<hide-button id="columnsVisibility" onclick={toggleColumns}><hide-icon icon={HideRes.icon.chevron_right}/></hide-button>
 				</hide-group>
 			</hide-toolbar>
 		);
+		layoutToolbar = viewLayoutToolbar;
 
 		localTransformToggle = localTransformsToggle;
 		columnLayoutToggle = columnLayout;
@@ -1023,7 +1043,7 @@ class Prefab extends hide.view.FileView {
 	}
 
 	public function setRenderPropsEditionVisibility(visible : Bool) {
-		element.get(0).querySelector(".render-props-edition").hidden = !visible;
+		renderPropsEdition.hidden = !visible;
 	}
 
 	function getDisplayColor(p: PrefabElement) : Null<Int> {

@@ -958,12 +958,13 @@ class SceneEditor {
 	public var showGrid = false;
 
 	var outlineRfx : hrt.prefab.rfx.Outline;
+	var viewportAxis : hrt.tools.ViewportAxis = null;
 	var guide2d : h2d.Object = null;
 	var grid2d : h2d.Graphics = null;
 	var grid : hrt.tools.Grid;
 	var rootDebugCollider : h3d.scene.Object = null;
 
-	var statusText : h2d.Text;
+	var statusText : js.html.Element;
 	var ready = false;
 	var readyDelayed : Array<() -> Void> = [];
 
@@ -1148,7 +1149,7 @@ class SceneEditor {
 	}
 
 	public function updateStatusTextVisibility() {
-		statusText.visible = getOrInitConfig("sceneeditor.sceneInformationToggle", false) && showOverlays;
+		statusText.hidden = !(getOrInitConfig("sceneeditor.sceneInformationToggle", false) && showOverlays);
 	}
 
 	public function updateWireframe() {
@@ -1269,26 +1270,39 @@ class SceneEditor {
 		return endStr;
 	}
 
+	/** In s2d pixels **/
+	function getViewportAxisTop() : Float {
+		return 0;
+	}
+
 	function updateStats() {
-		if( statusText.visible ) {
+		if( !statusText.hidden ) {
 			var memStats = scene.engine.mem.stats();
 
 
-			@:privateAccess
-			var lines : Array<String> = [
-				'Scene objects: ${splitCentaines(scene.s3d.getObjectsCount())}',
-				'Interactives: ' + splitCentaines(interactives.count()),
-				'Interactives 2d: ' + splitCentaines(interactives2d.count()),
-				'Triangles: ${splitCentaines(Std.int(scene.engine.drawTriangles))}',
-				'Buffers: ${splitCentaines(memStats.bufferCount)}',
-				'Textures: ${splitCentaines(memStats.textureCount)}',
-				'FPS: ${Math.round(scene.engine.realFps)}',
-				'Draw Calls: ${splitCentaines(scene.engine.drawCalls)}',
-				'V Ram: ${Std.int(memStats.totalMemory / (1024 * 1024))} Mb',
-			];
-			statusText.text = lines.join("\n");
+			statusText.replaceChildren();
+			addStat("Scene objects", splitCentaines(scene.s3d.getObjectsCount()));
+			addStat("Interactives", splitCentaines(interactives.count()));
+			addStat("Interactives 2d", splitCentaines(interactives2d.count()));
+			addStat("Triangles", splitCentaines(Std.int(scene.engine.drawTriangles)));
+			addStat("Buffers", splitCentaines(memStats.bufferCount));
+			addStat("Textures", splitCentaines(memStats.textureCount));
+			addStat("FPS", '${Math.round(@:privateAccess scene.engine.realFps)}');
+			addStat("Draw Calls", splitCentaines(scene.engine.drawCalls));
+			addStat("V Ram", '${Std.int(memStats.totalMemory / (1024 * 1024))} Mb');
 		}
 		haxe.Timer.delay(function() event.wait(0.5, updateStats), 0);
+	}
+
+	function addStat(label : String, value : String) {
+		var valueElement = js.Browser.document.createSpanElement();
+		valueElement.className = "value";
+		valueElement.textContent = value;
+
+		var labelElement = js.Browser.document.createSpanElement();
+		labelElement.textContent = label;
+
+		statusText.append(valueElement, labelElement);
 	}
 
 	public function getSnapStatus() : Bool {
@@ -1783,14 +1797,9 @@ class SceneEditor {
 		view.keys.register("sceneeditor.scalingMode", gizmo.scalingMode);
 		view.keys.register("sceneeditor.switchMode", gizmo.switchMode);
 
-		statusText = new h2d.Text(hxd.res.DefaultFont.get(), scene.s2d);
-		statusText.setPosition(5, 5);
-		statusText.dropShadow = {
-			dx: 1,
-			dy: 1,
-			color: 0,
-			alpha: 0.5
-		};
+		statusText = js.Browser.document.createDivElement();
+		statusText.className = "scene-stats";
+		scene.element.get(0).append(statusText);
 		updateStats();
 
 		gizmo2d = new hrt.tools.Gizmo2D();
@@ -1815,7 +1824,8 @@ class SceneEditor {
 
 		makeGuide2d();
 
-		new hrt.tools.ViewportAxis(scene.s3d.camera, cameraController, scene.s2d);
+		viewportAxis = new hrt.tools.ViewportAxis(scene.s3d.camera, cameraController, scene.s2d);
+		viewportAxis.getTop = getViewportAxisTop;
 
 		for (callback in readyDelayed) {
 			callback();

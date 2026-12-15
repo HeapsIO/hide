@@ -77,7 +77,7 @@ private class FXSceneEditor extends hide.comp.SceneEditor {
 	override function updateStats() {
 		super.updateStats();
 
-		if( statusText.visible ) {
+		if( !statusText.hidden ) {
 			var emitters = scene.s3d.findAll(o -> Std.downcast(o, hrt.prefab.fx.Emitter.EmitterObject));
 			var totalParts = 0;
 			for(e in emitters) {
@@ -107,12 +107,9 @@ private class FXSceneEditor extends hide.comp.SceneEditor {
 				trailTime += trail.lastUpdateDuration;
 			}
 
-			var text : Array<String> = [
-				'Particles: $totalParts',
-				'Particles CPU time: ${FXEditor.floatToStringPrecision(emitterTime*1000.0, 2)} ms',
-				'Trails CPU time: ${FXEditor.floatToStringPrecision(trailTime * 1000.0, 2)} ms',
-			];
-			statusText.text += "\n" + text.join("\n");
+			addStat("Particles", '$totalParts');
+			addStat("Particles CPU time", '${FXEditor.floatToStringPrecision(emitterTime*1000.0, 2)} ms');
+			addStat("Trails CPU time", '${FXEditor.floatToStringPrecision(trailTime * 1000.0, 2)} ms');
 		}
 	}
 
