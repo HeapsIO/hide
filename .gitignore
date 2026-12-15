@@ -26,3 +26,4 @@ bin_hl/
 /bin/jsdx
 /hide_js/libs/jsdx/node_modules
 /hide_js/libs/jsdx/build
+node_modules/

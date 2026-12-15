@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "devDependencies": { "electron": "44.7.0" },
+  "scripts": { "start": "electron bin" }
+}

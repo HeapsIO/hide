@@ -155,7 +155,7 @@ class ContextMenu {
         rootElement.classList.add("context-menu2");
         if (options.widthOverride != null)
             rootElement.style.width = '${options.widthOverride}px';
-        untyped rootElement.popover = parentMenu != null ? "manual" : "auto";
+        untyped rootElement.popover = "manual";
         rootElement.style.left = '${0}px';
         rootElement.style.top = '${0}px';
         untyped rootElement.showPopover();
@@ -205,6 +205,9 @@ class ContextMenu {
 
         if (parentMenu == null) {
             rootElement.addEventListener("keydown", onGlobalKeyDown);
+            rootElement.ownerDocument.addEventListener("pointerdown", onDocumentPointerDown, true);
+            rootElement.ownerDocument.defaultView.addEventListener("blur", onWindowBlur);
+
             if (options.search == Visible) {
                 searchInput.focus();
 				searchInput.select();
@@ -231,6 +234,17 @@ class ContextMenu {
             searchBar.style.display = "block";
             searchInput.focus();
         }
+    }
+
+    function onDocumentPointerDown(e:js.html.PointerEvent) {
+        // submenus are children of rootElement
+        if (!rootElement.contains(cast e.target)) {
+            close();
+        }
+    }
+
+    function onWindowBlur(e:js.html.Event) {
+        close();
     }
 
     function refreshPos() {
@@ -675,6 +689,8 @@ class ContextMenu {
 
         if (parentMenu == null) {
             rootElement.removeEventListener("keydown", onGlobalKeyDown);
+            rootElement.ownerDocument.removeEventListener("pointerdown", onDocumentPointerDown, true);
+            rootElement.ownerDocument.defaultView.removeEventListener("blur", onWindowBlur);
         }
 
         onClose();

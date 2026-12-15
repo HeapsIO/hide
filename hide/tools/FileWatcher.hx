@@ -281,7 +281,7 @@ class FileWatcher {
 	function getRootKey( path : String ) {
 		if( rootDir == null )
 			return null;
-		var key = path.split("\\").join("/").toLowerCase();
+		var key = haxe.io.Path.normalize(path).toLowerCase();
 		while( StringTools.endsWith(key, "/") )
 			key = key.substr(0, -1);
 		var root = rootDir.toLowerCase();
