@@ -1,5 +1,5 @@
 :host {
-	--button-background: var(--theme-surface-2);
+	--button-background: var(--theme-widget-flat-background);
 	--button-foreground: var(--theme-foreground);
 	--button-height: if(style(--button-size: big): 32px; style(--button-size: small): 20px; style(--button-size: tiny): 16px; else: 24px);
 	--button-padding: if(style(--button-size: small): 2px; style(--button-size: tiny): 2px; else: 4px);
@@ -19,10 +19,8 @@
 	box-sizing: border-box;
 
 	border-radius: var(--theme-border-radius);
-	/* outline: var(--theme-border); */
 	outline-offset: -1px;
 	background-color: var(--button-background);
-	/* box-shadow: 0 1px 0 0 rgba(0, 0, 0, 0.5); */
 
 	color: var(--button-foreground);
 	cursor: pointer;

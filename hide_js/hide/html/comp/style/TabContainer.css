@@ -9,7 +9,7 @@
 	--hover-transient-background: color-mix(in oklch, var(--theme-accent), var(--theme-base) 30%);
 
 	/* --tab-background: var(--theme-surface-0); */
-	--tab-background: #333;
+	--tab-background: var(--theme-widget-flat-lower-background);
 	--border-radius: 5px;
 
 	--tab-height: 28px;
@@ -139,7 +139,7 @@
 ::slotted(*) {
 	position: relative;
 	z-index: 1;
-	flex: 1; 
+	flex: 1;
 	min-height: 0;
 	border-radius: var(--theme-border-radius);
 }

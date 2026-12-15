@@ -4,18 +4,17 @@
 }
 
 :root {
-	--theme-crust: oklch(0.183 0 0);
 
 
-	--theme-surface-0: oklch(20.904% 0 0);
-	--theme-mantle: oklch(0.216 0 0);
-	--theme-base: oklch(0.243 0 0);
+	--theme-crust: #111;
+	--theme-mantle: #151515;
+	--theme-base: #171717;
 	--theme-surface-0: #1F1F1F;
-	--theme-surface-1: oklch(0.333 0 0);
-	--theme-surface-2: oklch(0.400 0 0);
+	--theme-surface-1: #242424;
+	--theme-surface-2: #2B2B2B;
 
-	--theme-text: oklch(0.879 0.043 272.277);
-	--theme-foreground: oklch(94.027% 0.00845 271.33);
+	--theme-text: #aaa;
+	--theme-foreground: #ddd;
 
 	/* --theme-blue: oklch(0.766 0.111 259.885); */
 	--theme-blue: #08f;
@@ -28,7 +27,10 @@
 	--theme-border: 1px solid var(--theme-color-border);
 	--theme-border-radius: 4px;
 
-	--theme-widget-background: #2d2d2d;
+	--theme-widget-flat-lower-background: #333;
+	--theme-widget-flat-background: oklch(0.400 0 0);
+
+	--theme-widget-background: #2B2B2B;
 	--theme-widget-foreground: #FFFFFF;
 	--theme-widget-border-color: #484848;
 
@@ -39,15 +41,7 @@
 	@function --hover(--c <color>) returns <color> {
 		result: color-mix(in oklch, var(--c), var(--theme-foreground) 6%);
 	}
-
-
 }
-
-/** Generate a background color based on --depth, plus an optional --o offset**/
-@function --depth-background(--o <integer> : 0) returns <color> {
-	--_c: calc((var(--depth, 0) + var(--o)) * 10 + 20);
-	result: rgba(var(--_c), var(--_c), var(--_c), 1.0);
-};
 
 @font-face {
 	font-family: 'FontAwesome';
@@ -178,7 +172,7 @@ ul, li {
 body, td, th, li, p, a, input, select, textarea {
 	font-family : var(--default-font), serif;
 	font-feature-settings: "cv08", "cv05"; /* Inter uppercase I and lowercase l disambiguation */
-	color: #aaa;
+	color: var(--theme-text);
 }
 
 a {
@@ -1352,7 +1346,6 @@ input[type=checkbox] {
 		width: calc(80px - var(--level) * 2%);
 		text-align:right;
 		font-size:11px;
-		color:#aaa;
 		user-select:none;
 		text-transform: capitalize;
 		cursor:pointer;
@@ -2472,7 +2465,6 @@ input[type=checkbox] {
 	width: var(--size);
 	height: var(--size);
 	background-size: var(--size) var(--size);
-	background-color: #AAAAAA;
 	outline: 4px solid #4a4a4a;
 	background-size: contain;
 }
@@ -2804,7 +2796,7 @@ input[type=checkbox] {
 					margin-left: 7px;
 					font-family: var(--default-font), serif;
 					font-size: 9pt;
-					color: #aaa;
+					color: var(--color-text);
 				}
 			}
 
@@ -2816,7 +2808,7 @@ input[type=checkbox] {
 					font-weight: bold;
 					font-family: var(--default-font), serif;
 					font-size: 9pt;
-					color: #aaa;
+					color: var(--color-text);
 					margin: 0 0 5px 0;
 				}
 
@@ -3504,7 +3496,7 @@ div.sp-container {
 		left: 95%;
 	}
 	input {
-		color: #aaa;
+		color: var(--color-text);
 		background-color : rgb(34,34,34);
 		border-radius:0px;
 		&:hover {
@@ -3565,7 +3557,7 @@ div.sp-container {
 	dt {
 		text-align:right;
 		font-size:11px;
-		color:#aaa;
+		color: var(--color-text);
 		user-select:none;
 		text-transform: capitalize;
 		cursor:pointer;
@@ -3586,7 +3578,7 @@ div.sp-container {
 		label {
 			text-align:right;
 			font-size:11px;
-			color:#aaa;
+			color: var(--color-text);
 			padding: 2px 5px 2px 5px;
 		}
 
@@ -4451,7 +4443,7 @@ div.gradient-box {
 		dt {
 			width: 80px;
 			font-size: 11px;
-			color: #aaa;
+			color: var(--color-text);
 			user-select: none;
 			text-transform: capitalize;
 			font-weight: normal;
@@ -4827,7 +4819,7 @@ div.gradient-box {
 
 			dt {
 				width: 300px;
-				color:#aaa;
+				color: var(--color-text);
 				user-select:none;
 				text-transform: capitalize;
 				font-weight: normal;
@@ -5256,7 +5248,7 @@ hide-popover {
 	position: relative;
 
 	input {
-		color: #aaaaaa;
+		color: var(--color-text);
 		font-family: var(--default-font), Geneva, Tahoma, sans-serif;
 		width: 100%;
 		box-sizing: border-box;
@@ -5270,7 +5262,7 @@ hide-popover {
 	}
 
 	&:after {
-		color: #aaaaaa;
+		color: var(--color-text);
 		content: "\f002";
 		font-family: "FontAwesome";
 		position: absolute;
@@ -5289,7 +5281,7 @@ hide-popover {
 	box-shadow: 0 1px 6px 1px rgba(0, 0, 0, 0.75);
 
 	border: solid 1px #444444;
-	color: #aaaaaa;
+	color: var(--color-text);
 	font-family: var(--default-font), sans-serif;
 	font-size: 12px;
 
@@ -5494,7 +5486,7 @@ hide-popover {
 	box-sizing: border-box;
 
 	background-color: var(--theme-crust);
-	color: #aaa;
+	color: var(--color-text);
 	font-family: var(--default-font);
 	font-size: 12px;
 
@@ -5597,7 +5589,7 @@ hide-popover {
 			}
 
 			&.progress > span {
-				color: #aaa;
+				color: var(--color-text);
 			}
 
 			&:hover {
@@ -5709,7 +5701,7 @@ hide-popover {
 			}
 
 			> .detail, > .keys {
-				color: #aaa;
+				color: var(--color-text);
 			}
 		}
 	}
@@ -5994,7 +5986,7 @@ button-2 {
 		color: #777;
 
 		&:hover {
-			color: #AAA;
+			color: var(--color-text);
 		}
 	}
 }
@@ -6523,7 +6515,7 @@ blend-space-2d-root {
 				}
 
 				.grid-label {
-					fill: #AAA;
+					fill: var(--color-text);
 					text-anchor: middle;
 				}
 
@@ -7037,17 +7029,15 @@ fancy-icon {
 					  If a hide-panel contains on of these, it should probably be a hide-panel-base
 	hide-panel-sub : Inside hide-panel, grow lighter the mode nested it is. Not sure if really needed for now
 **/
-
 hide-panel, hide-panel-base, hide-panel-sub {
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
 	flex-grow: 1;
-	/* border-radius: var(--theme-border-radius); */
+}
 
-	--depth: 0;
-
-	background-color: var(--theme-surface-0);/**--depth-background(0);**/
+hide-panel {
+	background-color: var(--theme-surface-0);
 }
 
 hide-panel-sub {
@@ -7059,11 +7049,11 @@ hide-panel-sub hide-panel-sub{
 }
 
 hide-panel-base {
-	background-color: #181818;
+	background-color: var(--theme-base);
 }
 
 hide-panel-base:has(hide-panel-base) {
-	background-color: #111;
+	background-color: var(--theme-crust);
 }
 
 fancy-search {
@@ -7176,7 +7166,7 @@ fancy-tree-item {
 
 	display: flex;
 
-	color: #aaa;
+	color: var(--color-text);
 
 	&.selected {
 		color: white;
@@ -7200,7 +7190,7 @@ fancy-tree-item {
 	}
 
 	&.current {
-		outline: dashed 1px #AAA;
+		outline: dashed 1px var(--color-text);
 		z-index: 10;
 		outline-offset: -1px;
 	}
@@ -7655,7 +7645,7 @@ fancy-gallery-item {
 	background-color: #282828;
 	border-radius: 6px;
 
-	color: #aaa;
+	color: var(--color-text);
 
 	contain: strict;
 
@@ -7669,7 +7659,7 @@ fancy-gallery-item {
 	}
 
 	&.current {
-		outline: dashed 1px #AAA;
+		outline: dashed 1px var(--color-text);
 		z-index: 10;
 		outline-offset: -1px;
 	}
@@ -7738,7 +7728,7 @@ fancy-gallery-item {
 		position: relative;
 		flex: 0 1;
 		filter: unset;
-		color : #AAA;
+		color : var(--color-text);
 		margin-left: 0.2em;
 		font-size: 0.8em;
 	}
