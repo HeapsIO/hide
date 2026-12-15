@@ -603,6 +603,7 @@ class Image extends FileView {
 			sphere = null;
 		}
 		tools.element.find(".hide-range").remove();
+		tools.element.find(".mip-tools").remove();
 
 		if (isCube) {
 			var prim = new h3d.prim.Sphere(1,64,64);
@@ -628,9 +629,18 @@ class Image extends FileView {
 			drawSlider();
 		}
 
+		shader.mipLod = 0;
 		if( t.flags.has(MipMapped) ) {
 			t.mipMap = Linear;
-			tools.addRange("MipMap", function(f) shader.mipLod = f, 0, 0, t.mipLevels - 1, "mipmap");
+			hide.html.Html.build(tools.element.get(0),
+				<div class="tb-group mip-tools">
+					<select id="mip-select" title="Mip map" onchange={() -> shader.mipLod = mipSelect.selectedIndex}>
+						for (idx in 0...t.mipLevels) {
+							<option>${'Mip $idx - ${hxd.Math.imax(t.width >> idx, 1)}x${hxd.Math.imax(t.height >> idx, 1)}'}</option>
+						}
+					</select>
+				</div>
+			);
 		}
 
 		if( hxd.Pixels.isFloatFormat(t.format) ) {
