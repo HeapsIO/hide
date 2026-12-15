@@ -5247,7 +5247,7 @@ hide-popover {
 
 }
 
-.context-menu2 .search-bar, .fancy-search-bar{
+.hide-context-menu .search-bar, .fancy-search-bar{
 
 	background-color: #444;
 	border: 1px solid #666;
@@ -5279,9 +5279,9 @@ hide-popover {
 	}
 }
 
-/* above div.popup */
-div.popup.context-menu2 {
+.hide-context-menu {
 	--anchor-gap-x: 4px;
+	--scrollbar-size: 2px;
 	padding: 4px;
 	background-color: #222222;
 	border-radius: 5px;
@@ -5296,6 +5296,8 @@ div.popup.context-menu2 {
 	&:focus {
 		outline: none;
 	}
+
+
 
 	&:popover-open {
 		position: absolute;
@@ -6769,7 +6771,7 @@ blend-space-2d-root {
 				border-width: 3px;
 				background-image: repeating-linear-gradient(45deg, var(--container-color) 0px 4px, transparent 4px 16px);
 			}
-			
+
 		}
 	}
 
@@ -7022,7 +7024,7 @@ fancy-icon {
 
 	hide-panel : layer zero of the panel hierarchy. Most of the interactible UI should reside inside a hide-panel
 	hide-panel-base : Container for hide-panels, hide-split-container and hide-tab-container, grows darker the more in depth it is
-					  If a hide-panel contains on of these, it should probably be a hide-panel-base 
+					  If a hide-panel contains on of these, it should probably be a hide-panel-base
 	hide-panel-sub : Inside hide-panel, grow lighter the mode nested it is. Not sure if really needed for now
 **/
 

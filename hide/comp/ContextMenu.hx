@@ -136,7 +136,7 @@ class ContextMenu extends Popup {
         this.options = options;
 
         rootElement = element[0];
-        rootElement.classList.add("context-menu2");
+        rootElement.classList.add("hide-context-menu");
         if (options.widthOverride != null)
             rootElement.style.width = '${options.widthOverride}px';
 

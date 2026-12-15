@@ -225,7 +225,7 @@ class Ide extends hide.tools.IdeData {
 			mouseY = e.y;
 		});
 		js.Browser.window.addEventListener("contextmenu", function(e : js.html.MouseEvent) {
-			if (e.defaultPrevented || js.Browser.document.querySelector(".context-menu2:popover-open") != null)
+			if (e.defaultPrevented || js.Browser.document.querySelector(".hide-context-menu:popover-open") != null)
 				return;
 			e.preventDefault();
 			hide.comp.ContextMenu.createFromEvent(e, [{ label : "Reload App", click : reload }]);
