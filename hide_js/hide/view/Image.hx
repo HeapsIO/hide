@@ -89,6 +89,7 @@ class Image extends FileView {
 	var bmp : h2d.Bitmap;
 	var params : CompressionParams;
 	var isCube : Bool;
+	var isFlipped = false;
 
 	var sphere : h3d.scene.Mesh;
 	var scene : hide.comp.Scene;
@@ -218,6 +219,7 @@ class Image extends FileView {
 			hide.html.Html.build(filterSelect, <option value={FILTER_PARAMS[i]}>$f</option>);
 
 		scene = new hide.comp.Scene(config, null, element.find(".heaps-scene"));
+		isCube = new hxd.res.Image(getLocalEntry()).getInfo().flags.has(IsCube);
 
 		this.viewMode = fileState.get("ViewMode");
 		if (this.viewMode == null)
@@ -291,7 +293,14 @@ class Image extends FileView {
 			}, null, null, State);
 		}
 
-		isCube = new hxd.res.Image(getLocalEntry()).getInfo().flags.has(IsCube);
+		if (!isCube) {
+			tools.addSeparator();
+			tools.addToggle("flip-texture", "arrows-v", "Flip texture", null, function(b) {
+				isFlipped = b;
+				refreshFlip();
+			}, false, null, None);
+			tools.addSeparator();
+		}
 
 		// We don't want to load old texture from cache because convert rule might
 		// have been changed
@@ -595,6 +604,7 @@ class Image extends FileView {
 			sphere.material.shadows = false;
 		} else {
 			bmp = new h2d.Bitmap(h2d.Tile.fromTexture(t), root);
+			refreshFlip();
 			bmp.addShader(shader);
 			if( t.layerCount > 1 ) {
 				shader.isArray = true;
@@ -619,6 +629,11 @@ class Image extends FileView {
 
 		applyShaderConfiguration();
 		onResize();
+	}
+
+	function refreshFlip() {
+		bmp.scaleY = isFlipped ? -1 : 1;
+		bmp.y = isFlipped ? bmp.tile.height : 0;
 	}
 
 	function createBackground() {
