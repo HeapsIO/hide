@@ -311,7 +311,6 @@ class GradientEditor extends Popup {
 		isVerticalCheckbox.on("change", function(e : js.jquery.Event) {
 			var val : Bool = isVerticalCheckbox.val() == 1 ? true : false;
 			innerValue.isVertical = val;
-			trace(val);
 			onChange(false);
 		});
 
@@ -329,7 +328,6 @@ class GradientEditor extends Popup {
 		interpolation.on("change", function(e : js.jquery.Event) {
 			var val : String = interpolation.val();
 			innerValue.interpolation = val;
-			trace(val);
 			onChange(false);
 		});
 
@@ -347,7 +345,6 @@ class GradientEditor extends Popup {
 		colorMode.on("change", function(e : js.jquery.Event) {
 			var val : Int = Std.parseInt(colorMode.val());
 			innerValue.colorMode = val;
-			trace(val);
 			onChange(false);
 		});
 
@@ -449,7 +446,6 @@ class GradientEditor extends Popup {
 			elem.onpointerdown = function (e : PointerEvent) {
 				isDragging = true;
 				elem.setPointerCapture(e.pointerId);
-				trace("capture");
 				selectStop(group);
 			}
 
@@ -463,7 +459,6 @@ class GradientEditor extends Popup {
 				isDragging = false;
 				onChange(false);
 				elem.releasePointerCapture(e.pointerId);
-				trace("release");
 			}
 		}
 
@@ -648,7 +643,6 @@ class GradientEditor extends Popup {
 					}
 				}
 			} catch(e) {
-				trace(e);
 				previewPrefab = null;
 				continue;
 			}
