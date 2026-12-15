@@ -5350,10 +5350,10 @@ hide-popover {
 			--level: 0;
 			--menu-level: 0;
 			--base-padding: 0.2em;
-			padding: calc(0.2em);
+			height: 20px;
 			padding-left: calc(var(--base-padding) + var(--level) * 0.5em);
 			display: flex;
-			align-items: baseline;
+			align-items: center;
 
 			&:not(:has(.icon)) {
 				--base-padding: 0.5em;
@@ -5376,20 +5376,21 @@ hide-popover {
 				flex-shrink: 0;
 			}
 
-			.icon {
+			.icon, .secondary-icon  {
+				min-height: 0;
 				display: flex;
+				align-items: center;
 				justify-content: center;
-				width: 1.4em;
+				width: 16px;
 			}
 
-			.secondary-icon {
-				display: flex;
+			/* Center the visible letters, not the font's line box */
+			.label, .shortcut {
+				text-box: trim-both cap alphabetic;
 			}
 
-			/* Centered like FontAwesome glyphs, which fill 6/7 of the em above the baseline, without growing the line */
 			hide-icon {
-				margin-top: calc(-1em / 14);
-				translate: 0 calc(1em / 14);
+				--icon-size: 16px;
 			}
 
 			.shortcut {
