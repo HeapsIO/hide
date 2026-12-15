@@ -33,7 +33,16 @@ class CameraController2D extends h2d.Object {
 	public function set( x : Float, y : Float, ?zoom : Float ) {
 		targetPos.x = x;
 		targetPos.y = y;
-		if( zoom != null ) targetPos.z = zoom;
+		if( zoom != null ) setZoom(zoom);
+	}
+
+	public function getZoom() : Float {
+		return targetPos.z;
+	}
+
+	public function setZoom( zoom : Float ) {
+		targetPos.z = zoom;
+		onZoomChanged();
 	}
 
 	/**
@@ -95,6 +104,9 @@ class CameraController2D extends h2d.Object {
 
 	}
 
+	public dynamic function onZoomChanged() {
+	}
+
 	function onEvent( e : hxd.Event ) {
 
 		var p : h2d.Object = this;
@@ -139,7 +151,7 @@ class CameraController2D extends h2d.Object {
 	}
 
 	function zoom(delta:Float) {
-		targetPos.z *= Math.pow(zoomAmount, -delta);
+		setZoom(targetPos.z * Math.pow(zoomAmount, -delta));
 	}
 
 	function rot(dx:Float, dy:Float) {

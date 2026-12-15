@@ -1711,6 +1711,19 @@ input[type=checkbox] {
 	}
 }
 
+.zoom-tools {
+	hide-icon {
+		--icon-size: 16px;
+	}
+
+	.zoom-input {
+		width: 50px;
+		box-sizing: border-box;
+		height: auto;
+		align-self: stretch;
+	}
+}
+
 .image-partition {
 	flex: 1;
 }

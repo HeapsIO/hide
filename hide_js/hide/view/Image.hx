@@ -90,6 +90,7 @@ class Image extends FileView {
 	var params : CompressionParams;
 	var isCube : Bool;
 	var isFlipped = false;
+	var zoomInput : js.html.InputElement;
 
 	var sphere : h3d.scene.Mesh;
 	var scene : hide.comp.Scene;
@@ -295,10 +296,21 @@ class Image extends FileView {
 
 		if (!isCube) {
 			tools.addSeparator();
+
 			tools.addToggle("flip-texture", "arrows-v", "Flip texture", null, function(b) {
 				isFlipped = b;
 				refreshFlip();
 			}, false, null, None);
+
+			hide.html.Html.build(tools.element.get(0),
+				<div class="tb-group zoom-tools">
+					<div class="button2" title="Reset zoom" onclick={() -> setZoom(1)}><hide-icon icon={HideRes.icon.scale1_1}/></div>
+					<div class="button2" title="Fit" onclick={() -> fit()}><hide-icon icon={HideRes.icon.fullscreen}/></div>
+					<input id="zoom-input" class="zoom-input" type="text" title="Zoom" onchange={() -> setZoom(Std.parseFloat(zoomInput.value) / 100)}/>
+				</div>
+			);
+
+			this.zoomInput = zoomInput;
 			tools.addSeparator();
 		}
 
@@ -316,7 +328,9 @@ class Image extends FileView {
 			} else {
 				createBackground();
 				root = new h2d.Object(scene.s2d);
-				this.cam = new hide.tools.CameraController2D(root);
+				var cam2d = new hide.tools.CameraController2D(root);
+				cam2d.onZoomChanged = refreshZoom;
+				this.cam = cam2d;
 			}
 
 			scene.loadTexture(state.path, state.path, function(compressedTexture) {
@@ -521,7 +535,7 @@ class Image extends FileView {
 		var cam2d = Std.downcast(cam, hide.tools.CameraController2D);
 		if (cam2d != null && sliderBmp != null) {
 			var oldWidth = sliderBmp.getSize().width;
-			@:privateAccess sliderBmp.scaleX = (1 / (cam2d.curPos.z)) * 2;
+			sliderBmp.scaleX = (1 / cam2d.getZoom()) * 2;
 			var offset = sliderBmp.getSize().width - oldWidth;
 			sliderBmp.x -= offset;
 		}
@@ -560,13 +574,11 @@ class Image extends FileView {
 	function onTexturesLoaded(compressedTexture: Null<h3d.mat.Texture>, uncompressedTexture: Null<h3d.mat.Texture>) {
 		uncompressedTexture.filter = Nearest;
 
-		scene.element.on("wheel", function(_) {
-			updateSliderVisual();
-		});
-
 		shader.uncompressedTex = uncompressedTexture;
 
 		setTexture(compressedTexture);
+		if (!isCube)
+			refreshZoom();
 
 		sourceSize = getTextureMaxSize();
 		params = convertRuleToParams(getConvertRule());
@@ -629,6 +641,23 @@ class Image extends FileView {
 
 		applyShaderConfiguration();
 		onResize();
+	}
+
+	function setZoom(zoom : Float) {
+		var cam2d : hide.tools.CameraController2D = cam;
+		cam2d.setZoom(zoom);
+	}
+
+	function fit() {
+		var cam2d : hide.tools.CameraController2D = cam;
+		var zoom = Math.min(scene.s2d.width / bmp.tile.width, scene.s2d.height / bmp.tile.height);
+		cam2d.set(bmp.tile.width / 2, bmp.tile.height / 2, zoom);
+	}
+
+	function refreshZoom() {
+		var cam2d : hide.tools.CameraController2D = cam;
+		zoomInput.value = Math.round(cam2d.getZoom() * 100) + "%";
+		updateSliderVisual();
 	}
 
 	function refreshFlip() {
