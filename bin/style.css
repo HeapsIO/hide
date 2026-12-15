@@ -1632,11 +1632,10 @@ input[type=checkbox] {
 
 
 /* Image Viewer */
-:root { --imgPanelWidht: 320px; }
 .image-properties {
 	height : 100%;
 	background-color: #111;
-	width: var(--imgPanelWidht);
+	--min-panel-size: 250px;
 
 	.title {
 		text-align: center;
@@ -1717,10 +1716,20 @@ input[type=checkbox] {
 	}
 }
 
+.image-partition {
+	flex: 1;
+}
+
+.scene-area {
+	position: relative;
+	display: flex;
+	min-width: 0;
+}
+
 .identifiers {
 	position: absolute;
 	left: 0;
-	right: var(--imgPanelWidht);
+	right: 0;
 	bottom: 50px;
 
 	label {

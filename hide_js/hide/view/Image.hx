@@ -80,6 +80,7 @@ class Image extends FileView {
 	static var DEFAULT_FILTER = "FANT";
 	static var FILTERS = ["Point", "Box"];
 	static var FILTER_PARAMS = ["POINT", "FANT"];
+	static var PROPERTIES_DEFAULT_SIZE = 320;
 	static var DEFAULT_ALPHA_THRESHOLD = 128;
 
 	var root : h2d.Object;
@@ -118,9 +119,15 @@ class Image extends FileView {
 		hide.html.Html.build(viewEl,
 			<div class="flex vertical">
 				<div class="toolbar"></div>
-				<div class="scene-partition" style="display: flex; flex-direction: row; flex: 1; overflow: hidden;">
-					<div class="heaps-scene"></div>
-					<div class="image-properties">
+				<hide-split-container id="partition" class="image-partition">
+					<div class="scene-area">
+						<div class="heaps-scene"></div>
+						<div class="identifiers">
+							<label>Compressed</label>
+							<label>Uncompressed</label>
+						</div>
+					</div>
+					<div id="properties" class="image-properties" anchor="next" size={globalState.get("propertiesSize") ?? PROPERTIES_DEFAULT_SIZE}>
 						<div class="title">Image compression</div>
 						<div class="compression-infos">
 							<p class="comp-tex-weight">Compressed texture weight : missing info</p>
@@ -161,13 +168,11 @@ class Image extends FileView {
 						</div>
 						<input type="button" class="reset-compression" value="Reset compression" title="Remove the current compression rules applied to this texture, from props.json file." onclick={() -> resetCompression()}/>
 					</div>
-				</div>
-				<div class="identifiers">
-					<label>Compressed</label>
-					<label>Uncompressed</label>
-				</div>
+				</hide-split-container>
 			</div>
 		);
+
+		partition.addEventListener("split-resize", (_) -> globalState.set("propertiesSize", properties.offsetWidth));
 
 		this.formatSelect = format;
 		this.alphaField = alphaField;
