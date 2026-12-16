@@ -1735,6 +1735,47 @@ input[type=checkbox] {
 	}
 }
 
+.range-tools {
+	hide-icon {
+		--icon-size: 16px;
+	}
+
+	.range-input {
+		width: 50px;
+		box-sizing: border-box;
+		height: auto;
+		align-self: stretch;
+	}
+
+	.range-bar {
+		position: relative;
+		width: 250px;
+		cursor: ew-resize;
+
+		.range-gauge {
+			position: absolute;
+			top: 0;
+			bottom: 0;
+			left: calc(var(--range-min) * 100%);
+			right: calc((1 - var(--range-max)) * 100%);
+			background: var(--color-highlight);
+		}
+
+		.range-handle {
+			position: absolute;
+			translate: -50% 0;
+		}
+
+		.range-min {
+			left: calc(var(--range-min) * 100%);
+		}
+
+		.range-max {
+			left: calc(var(--range-max) * 100%);
+		}
+	}
+}
+
 .image-partition {
 	flex: 1;
 }

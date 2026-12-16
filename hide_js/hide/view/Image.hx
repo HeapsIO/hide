@@ -27,6 +27,9 @@ private class ImageViewerShader extends hxsl.Shader {
 		@param var mipLod : Float;
 		@param var exposure : Float;
 		@param var comparisonFactor : Float;
+		@param var rangeMin = 0.;
+		@param var rangeMax = 1.;
+		@param var isRangeLinear = true;
 
 		@const var channels : Int;
 		@const var isCube : Bool;
@@ -35,6 +38,8 @@ private class ImageViewerShader extends hxsl.Shader {
 		var pixelColor : Vec4;
 		var calculatedUV : Vec2;
 		var transformedNormal : Vec3;
+
+		@:import h3d.shader.ColorSpaces;
 
 		function fragment() {
 			if( isCube )
@@ -65,6 +70,10 @@ private class ImageViewerShader extends hxsl.Shader {
 				if( channels & 4 == 0 ) pixelColor.b = 0;
 				if( channels & 8 == 0 ) pixelColor.a = 1;
 			}
+
+			var color = isRangeLinear ? srgb2linear(pixelColor.rgb) : pixelColor.rgb;
+			color = (color - rangeMin) / (rangeMax - rangeMin);
+			pixelColor.rgb = isRangeLinear ? linear2srgb(saturate(color)) : color;
 		}
 
 	}
@@ -83,26 +92,29 @@ class Image extends FileView {
 	static var PROPERTIES_DEFAULT_SIZE = 320;
 	static var DEFAULT_ALPHA_THRESHOLD = 128;
 
-	var root : h2d.Object;
-	var background : h2d.Bitmap;
+	var scene : hide.comp.Scene;
+	var cam : Dynamic;
 
 	var bmp : h2d.Bitmap;
 	var params : CompressionParams;
 	var isCube : Bool;
 	var isFlipped = false;
+	var rangeBoundMin = 0.;
+	var rangeBoundMax = 1.;
+	var isDraggingRange = false;
+	var isDraggingRangeMin = false;
 
 	var sphere : h3d.scene.Mesh;
-	var scene : hide.comp.Scene;
 	var interactive : h2d.Interactive;
-	var sliderBmp : h2d.Graphics;
 	var shader : ImageViewerShader;
 	var viewMode : ViewMode = Compressed;
-	var tools : hide.comp.Toolbar;
-	var cam : Dynamic;
-
 	var sourceSize : Int;
 
 	// UI Fields
+	var root : h2d.Object;
+	var background : h2d.Bitmap;
+	var tools : hide.comp.Toolbar;
+	var sliderBmp : h2d.Graphics;
 	var formatSelect : js.html.SelectElement;
 	var alphaField : js.html.Element;
 	var alphaCheckbox : js.html.InputElement;
@@ -118,6 +130,10 @@ class Image extends FileView {
 	var maxSize : js.html.SpanElement;
 	var zoomInput : js.html.InputElement;
 	var mipLabel : js.html.SpanElement;
+	var mipTools : js.html.Element;
+	var rangeBar : js.html.Element;
+	var rangeMinInput : js.html.InputElement;
+	var rangeMaxInput : js.html.InputElement;
 
 	override function onDisplay() {
 		cleanUp();
@@ -314,6 +330,28 @@ class Image extends FileView {
 			this.zoomInput = zoomInput;
 			tools.addSeparator();
 		}
+
+		hide.html.Html.build(tools.element.get(0), <div id="mip-tools" class="tb-group mip-tools"/>);
+		this.mipTools = mipTools;
+
+		hide.html.Html.build(tools.element.get(0),
+			<div class="tb-group range-tools">
+				<input id="range-min-input" class="range-input" type="text" title="Range min" onchange={() -> setRangeBounds(Std.parseFloat(rangeMinInput.value), Std.parseFloat(rangeMaxInput.value))}/>
+				<div id="range-bar" class="range-bar" onpointerdown={(e) -> onRangePointerDown(e)} onpointermove={(e) -> onRangePointerMove(e)} onpointerup={() -> isDraggingRange = false}>
+					<div class="range-gauge"/>
+					<hide-icon class="range-handle range-min" icon={HideRes.icon.diamond}/>
+					<hide-icon class="range-handle range-max" icon={HideRes.icon.diamond}/>
+				</div>
+				<input id="range-max-input" class="range-input" type="text" title="Range max" onchange={() -> setRangeBounds(Std.parseFloat(rangeMinInput.value), Std.parseFloat(rangeMaxInput.value))}/>
+				<div class="button2" title="Reset range" onclick={() -> setRangeBounds(0, 1)}><hide-icon icon={HideRes.icon.back_arrow}/></div>
+				<div id="range-linear-button" class="button2" title="Toggle linear space" checked={true} onclick={() -> toggleRangeLinear(rangeLinearButton)}><hide-icon icon={HideRes.icon.gamma}/></div>
+			</div>
+		);
+
+		this.rangeBar = rangeBar;
+		this.rangeMinInput = rangeMinInput;
+		this.rangeMaxInput = rangeMaxInput;
+		refreshRange();
 
 		// We don't want to load old texture from cache because convert rule might
 		// have been changed
@@ -604,7 +642,7 @@ class Image extends FileView {
 			sphere = null;
 		}
 		tools.element.find(".hide-range").remove();
-		tools.element.find(".mip-tools").remove();
+		mipTools.replaceChildren();
 
 		if (isCube) {
 			var prim = new h3d.prim.Sphere(1,64,64);
@@ -633,12 +671,10 @@ class Image extends FileView {
 		shader.mipLod = 0;
 		if( t.flags.has(MipMapped) ) {
 			t.mipMap = Linear;
-			hide.html.Html.build(tools.element.get(0),
-				<div class="tb-group mip-tools">
-					<div class="mip-slider-container" title="Mip map">
-						<input id="mip-slider" type="range" min="0" max={t.mipLevels - 1} step="0.01" value="0" oninput={() -> setMipLod(t, Std.parseFloat(mipSlider.value))}/>
-						<span id="mip-label" class="mip-label"/>
-					</div>
+			hide.html.Html.build(mipTools,
+				<div class="mip-slider-container" title="Mip map">
+					<input id="mip-slider" type="range" min="0" max={t.mipLevels - 1} step="0.01" value="0" oninput={() -> setMipLod(t, Std.parseFloat(mipSlider.value))}/>
+					<span id="mip-label" class="mip-label"/>
 				</div>
 			);
 			this.mipLabel = mipLabel;
@@ -678,6 +714,57 @@ class Image extends FileView {
 		var width = Std.int(Math.max(1, t.width / scale));
 		var height = Std.int(Math.max(1, t.height / scale));
 		mipLabel.textContent = 'Mip ${floatToStringPrecision(lod)} - ${width}x${height}';
+	}
+
+	function setRangeBounds(min : Float, max : Float) {
+		rangeBoundMin = min;
+		rangeBoundMax = max;
+		shader.rangeMin = min;
+		shader.rangeMax = max;
+		refreshRange();
+	}
+
+	function onRangePointerDown(e : js.html.PointerEvent) {
+		if (e.button != 0)
+			return;
+		rangeBar.setPointerCapture(e.pointerId);
+		var value = getRangeValueAt(e.clientX);
+		isDraggingRange = true;
+		isDraggingRangeMin = value < (shader.rangeMin + shader.rangeMax) / 2;
+		dragRange(value);
+	}
+
+	function onRangePointerMove(e : js.html.PointerEvent) {
+		if (!isDraggingRange)
+			return;
+		dragRange(getRangeValueAt(e.clientX));
+	}
+
+	function getRangeValueAt(clientX : Float) : Float {
+		var rect = rangeBar.getBoundingClientRect();
+		var t = hxd.Math.clamp((clientX - rect.left) / rect.width, 0, 1);
+		return rangeBoundMin + t * (rangeBoundMax - rangeBoundMin);
+	}
+
+	function dragRange(value : Float) {
+		if (isDraggingRangeMin)
+			shader.rangeMin = Math.min(value, shader.rangeMax);
+		else
+			shader.rangeMax = Math.max(value, shader.rangeMin);
+		refreshRange();
+	}
+
+	function refreshRange() {
+		var span = rangeBoundMax - rangeBoundMin;
+		rangeBar.style.setProperty("--range-min", '${(shader.rangeMin - rangeBoundMin) / span}');
+		rangeBar.style.setProperty("--range-max", '${(shader.rangeMax - rangeBoundMin) / span}');
+		rangeMinInput.value = '${Math.round(shader.rangeMin * 100) / 100}';
+		rangeMaxInput.value = '${Math.round(shader.rangeMax * 100) / 100}';
+	}
+
+	function toggleRangeLinear(button : js.html.Element) {
+		shader.isRangeLinear = !shader.isRangeLinear;
+		button.toggleAttribute("checked", shader.isRangeLinear);
 	}
 
 	function refreshFlip() {
