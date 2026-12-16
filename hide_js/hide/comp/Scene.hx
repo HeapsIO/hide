@@ -194,6 +194,8 @@ class Scene extends hide.comp.Component implements h3d.IDrawable {
 				@:privateAccess window.checkResize();
 			});
 			setCurrent();
+			// Fix scaling bug when engine is init on a screen with small scaling then move to a screen with bigger scaling
+			window.maxPixelRatio = Math.POSITIVE_INFINITY;
 			#if dx12
 			// the driver is shared by the scenes : each one renders into its own texture,
 			// resized with the canvas instead of the driver
