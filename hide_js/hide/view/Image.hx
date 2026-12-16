@@ -6,6 +6,8 @@ private typedef CompressionParams = {
 	var mips : Bool;
 	var alpha : Bool;
 	var alphaThreshold : Int;
+	var alphaCoverage : Bool;
+	var alphaCoverageThreshold : Float;
 	var size : Int;
 }
 
@@ -121,6 +123,10 @@ class Image extends FileView {
 	var alphaInput : js.html.InputElement;
 	var mipsField : js.html.Element;
 	var mipsCheckbox : js.html.InputElement;
+	var alphaCoverageField : js.html.Element;
+	var alphaCoverageCheckbox : js.html.InputElement;
+	var alphaCoverageRange : js.html.InputElement;
+	var alphaCoverageInput : js.html.InputElement;
 	var sizeInput : js.html.InputElement;
 	var filterSelect : js.html.SelectElement;
 	var loadedFormat : js.html.SpanElement;
@@ -192,6 +198,14 @@ class Image extends FileView {
 									<input id="mips" type="checkbox" title="Generate mip maps for the texture" onchange={() -> onValueChanged()}/>
 								</div>
 							</div>
+							<div id="alpha-coverage-field" class="field">
+								<label>Alpha coverage</label>
+								<div class="row">
+									<input id="use-alpha-coverage" type="checkbox" title="Scale the alpha of each mip map to keep the alpha test coverage of the full size texture" onchange={() -> onValueChanged()}/>
+									<input id="alpha-coverage-range" type="range" min="0.01" max="0.99" step="0.01" title="Alpha test threshold of the materials using this texture" oninput={() -> alphaCoverageInput.value = alphaCoverageRange.value} onchange={() -> onValueChanged()}/>
+									<input id="alpha-coverage-threshold" type="number" min="0.01" max="0.99" step="0.01" title="Alpha test threshold of the materials using this texture" onchange={() -> { alphaCoverageRange.value = alphaCoverageInput.value; onValueChanged(); }}/>
+								</div>
+							</div>
 							<div class="field">
 								<label>Size</label>
 								<div class="row">
@@ -200,7 +214,7 @@ class Image extends FileView {
 								</div>
 							</div>
 							<div class="field">
-								<label>Filter</label>
+								<label>Resize filter</label>
 								<select id="filter" title="Image filter used to resize texture" onchange={() -> onValueChanged()}></select>
 							</div>
 						</div>
@@ -221,6 +235,10 @@ class Image extends FileView {
 		this.alphaInput = alphaThreshold;
 		this.mipsField = mipsField;
 		this.mipsCheckbox = mips;
+		this.alphaCoverageField = alphaCoverageField;
+		this.alphaCoverageCheckbox = useAlphaCoverage;
+		this.alphaCoverageRange = alphaCoverageRange;
+		this.alphaCoverageInput = alphaCoverageThreshold;
 		this.sizeInput = size;
 		this.filterSelect = filter;
 		this.loadedFormat = loadedFormat;
@@ -608,6 +626,8 @@ class Image extends FileView {
 			mips: mipsCheckbox.checked,
 			alpha: alphaCheckbox.checked,
 			alphaThreshold: Std.parseInt(alphaInput.value),
+			alphaCoverage: alphaCoverageCheckbox.checked,
+			alphaCoverageThreshold: alphaCoverageRange.valueAsNumber,
 			size: Std.parseInt(sizeInput.value)
 		});
 	}
@@ -824,6 +844,21 @@ class Image extends FileView {
 		sizeInput.value = '${params.size}';
 		alphaField.style.display = params.format == "BC1" ? "" : "none";
 		mipsField.style.display = params.format == null ? "none" : "";
+		alphaCoverageCheckbox.checked = params.alphaCoverage;
+		alphaCoverageRange.value = '${params.alphaCoverageThreshold}';
+		alphaCoverageInput.value = '${params.alphaCoverageThreshold}';
+		alphaCoverageField.style.display = canUseAlphaCoverage(params) ? "" : "none";
+		alphaCoverageRange.style.display = alphaCoverageInput.style.display = params.alphaCoverage ? "" : "none";
+	}
+
+	static function canUseAlphaCoverage(params : CompressionParams) {
+		if (!params.mips)
+			return false;
+		return switch (params.format) {
+			case "RGBA", "RGBA16F", "RGBA32F", "RGBA16U", "BC3", "BC7": true;
+			case "BC1": params.alpha;
+			default: false;
+		}
 	}
 
 	function refreshTexture() {
@@ -905,7 +940,8 @@ class Image extends FileView {
 	function convertRuleToParams(rule : hxd.fs.FileConverter.ConvertRule) : CompressionParams {
 		var ruleParams : Dynamic = rule?.cmd?.params;
 		if (ruleParams == null)
-			return { format: null, filter: DEFAULT_FILTER, mips: false, alpha: false, alphaThreshold: DEFAULT_ALPHA_THRESHOLD, size: sourceSize };
+			return { format: null, filter: DEFAULT_FILTER, mips: false, alpha: false, alphaThreshold: DEFAULT_ALPHA_THRESHOLD,
+				alphaCoverage: false, alphaCoverageThreshold: h3d.mat.Defaults.defaultKillAlphaThreshold, size: sourceSize };
 
 		return {
 			format: ruleParams.format,
@@ -913,6 +949,8 @@ class Image extends FileView {
 			mips: ruleParams.mips == true,
 			alpha: ruleParams.alpha != null,
 			alphaThreshold: ruleParams.alpha ?? DEFAULT_ALPHA_THRESHOLD,
+			alphaCoverage: ruleParams.alphaCoverage != null,
+			alphaCoverageThreshold: ruleParams.alphaCoverage ?? h3d.mat.Defaults.defaultKillAlphaThreshold,
 			size: ruleParams.size ?? sourceSize
 		};
 	}
@@ -928,6 +966,8 @@ class Image extends FileView {
 		}
 		if (params.alpha)
 			convertRule.alpha = params.alphaThreshold;
+		if (params.alphaCoverage && canUseAlphaCoverage(params))
+			convertRule.alphaCoverage = params.alphaCoverageThreshold;
 		return convertRule;
 	}
 

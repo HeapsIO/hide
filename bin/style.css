@@ -1693,6 +1693,17 @@ input[type=checkbox] {
 				color: #757575;
 			}
 		}
+
+		input[type="range"] {
+			flex: 1;
+			min-width: 0;
+			margin: 0;
+		}
+
+		#alpha-coverage-threshold {
+			flex: none;
+			width: 50px;
+		}
 	}
 
 	select {
