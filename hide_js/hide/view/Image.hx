@@ -328,6 +328,7 @@ class Image extends FileView {
 			);
 
 			this.zoomInput = zoomInput;
+			keys.register("image.fit", {name: "Fit", category: "Image"}, fit);
 			tools.addSeparator();
 		}
 

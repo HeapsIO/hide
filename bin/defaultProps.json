@@ -112,6 +112,8 @@
 	"key.sceneeditor.switchMode" : "Space",
 	"key.sceneeditor.ruler": "M",
 
+	"key.image.fit" : "F",
+
 	"key.shadergraph.hide" : "H",
 	"key.shadergraph.comment" : "C",
 	"key.graph.openAddMenu" : "Space",
