@@ -1714,11 +1714,26 @@ input[type=checkbox] {
 .mip-tools {
 	.mip-slider-container {
 		gap: 6px;
-		padding: 0 6px;
+		padding-left: 6px;
 	}
 
-	.mip-label {
-		min-width: 120px;
+	.mip-select {
+		min-width: 130px;
+		align-self: stretch;
+		padding: 0 4px;
+		background-color: transparent;
+		border: none;
+		border-left: 1px solid var(--color-border);
+		color: var(--color-text);
+		font-size: 12px;
+
+		&:hover, &:focus {
+			background-color: var(--color-tool-bg-hover);
+		}
+
+		option {
+			background-color: var(--color-tool-bg);
+		}
 	}
 }
 

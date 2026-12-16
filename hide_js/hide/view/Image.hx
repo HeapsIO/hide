@@ -129,7 +129,8 @@ class Image extends FileView {
 	var compressedWeight : js.html.SpanElement;
 	var maxSize : js.html.SpanElement;
 	var zoomInput : js.html.InputElement;
-	var mipLabel : js.html.SpanElement;
+	var mipSlider : js.html.InputElement;
+	var mipSelect : js.html.SelectElement;
 	var mipTools : js.html.Element;
 	var rangeBar : js.html.Element;
 	var rangeMinInput : js.html.InputElement;
@@ -674,12 +675,17 @@ class Image extends FileView {
 			t.mipMap = Linear;
 			hide.html.Html.build(mipTools,
 				<div class="mip-slider-container" title="Mip map">
-					<input id="mip-slider" type="range" min="0" max={t.mipLevels - 1} step="0.01" value="0" oninput={() -> setMipLod(t, Std.parseFloat(mipSlider.value))}/>
-					<span id="mip-label" class="mip-label"/>
+					<input id="mip-slider" type="range" min="0" max={t.mipLevels - 1} step="0.01" value="0" oninput={() -> setMipLod(Std.parseFloat(mipSlider.value))}/>
+					<select id="mip-select" class="mip-select" onchange={() -> setMipLod(mipSelect.selectedIndex)}>
+						for (idx in 0...t.mipLevels) {
+							<option>${'Mip $idx - ${hxd.Math.imax(t.width >> idx, 1)}x${hxd.Math.imax(t.height >> idx, 1)}'}</option>
+						}
+					</select>
 				</div>
 			);
-			this.mipLabel = mipLabel;
-			setMipLod(t, 0);
+			this.mipSlider = mipSlider;
+			this.mipSelect = mipSelect;
+			setMipLod(0);
 		}
 
 		if( hxd.Pixels.isFloatFormat(t.format) ) {
@@ -709,12 +715,10 @@ class Image extends FileView {
 		updateSliderVisual();
 	}
 
-	function setMipLod(t : h3d.mat.Texture, lod : Float) {
+	function setMipLod(lod : Float) {
 		shader.mipLod = lod;
-		var scale = Math.pow(2, lod);
-		var width = Std.int(Math.max(1, t.width / scale));
-		var height = Std.int(Math.max(1, t.height / scale));
-		mipLabel.textContent = 'Mip ${floatToStringPrecision(lod)} - ${width}x${height}';
+		mipSlider.value = '$lod';
+		mipSelect.selectedIndex = Math.floor(lod);
 	}
 
 	function setRangeBounds(min : Float, max : Float) {
