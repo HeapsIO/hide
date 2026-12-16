@@ -21,7 +21,8 @@
 
 	/* Derived colors */
 	--theme-accent: var(--theme-blue);
-	--theme-accent-dimmed: color-mix(in oklch, var(--theme-blue), var(--theme-crust) 10%);
+	/* --theme-accent-dimmed: color-mix(in oklch, var(--theme-blue), var(--theme-crust) 30%); */
+	--theme-accent-dimmed: hsl(from var(--theme-accent) h calc(s * 0.5) calc(l*0.8));
 
 	--theme-color-border: var(--theme-surface-2);
 	--theme-border: 1px solid var(--theme-color-border);
@@ -2550,6 +2551,13 @@ input[type=checkbox] {
 		font-family: "Inter";
 	}*/
 
+	.heaps-scene > hide-toolbar {
+		position: absolute;
+		top: 10px;
+		left: 10px;
+		z-index: 10;
+	}
+
 	#preview {
 		z-index: 3;
 		position: absolute;
@@ -2669,23 +2677,43 @@ input[type=checkbox] {
 		}
 	}
 
+	fancy-array {
+		border: none;
+		background: none;
+	}
+
 	.flex.vertical {
 		position:relative;
 	}
 
-	#rightPanel {
-		box-sizing: border-box;
-		display: flex;
-		flex-direction: column;
-		min-width: 270px;
-		min-height: 0;
-		height: 100%;
+	#misc-menu {
+		flex-grow: 0;
+		flex-shrink: 1;
+	}
 
-		padding-top: 10px;
-		border-left: 1px solid #444444;
-    	background: #222222;
-		height: 100%;
+	#properties-panel {
+		--min-panel-size: 270px;
 		user-select: none;
+
+
+		.parameters, .variables, .outputs {
+			fancy-item-header {
+				.type {
+					font-style: italic;
+				}
+			}
+
+			.content .values {
+				display: flex;
+				flex-direction: column;
+
+				&.single-line {
+					flex-direction: row;
+					gap: 1em;
+					align-items: center;
+				}
+			}
+		}
 
 		span { /* title */
 			margin-left: 5px;
@@ -2717,29 +2745,11 @@ input[type=checkbox] {
 			}
 		}
 
+
 		.hide-block {
 			flex: 1;
 			display: flex;
 			flex-direction: column;
-
-			.parameters, .variables {
-				fancy-item-header {
-					.type {
-						font-style: italic;
-					}
-				}
-
-				.content .values {
-					display: flex;
-					flex-direction: column;
-
-					&.single-line {
-						flex-direction: row;
-						gap: 1em;
-						align-items: center;
-					}
-				}
-			}
 		}
 		.options-block {
 			flex: 0;

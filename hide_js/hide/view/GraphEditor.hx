@@ -78,6 +78,8 @@ class GraphEditor extends hide.comp.Component {
 	var startClickDrag : h2d.col.Point = new h2d.col.Point();
 	var lastClickPan : h2d.col.Point;
 
+	public var sceneToolbar: hide.html.comp.Toolbar;
+
 	// used to build edge
 	static final NODE_TRIGGER_NEAR = 2000.0;
 
@@ -178,7 +180,10 @@ class GraphEditor extends hide.comp.Component {
 
 		// rectangle Selection
 		var rawheaps = heapsScene.get(0);
-		rawheaps.addEventListener("pointerdown", function(e) {
+		rawheaps.addEventListener("pointerdown", function(e : js.html.PointerEvent) {
+			// The pointer capture below would steal the click from the toolbar buttons
+			if (sceneToolbar?.contains(cast e.target))
+				return;
 
 			if (e.button == 0) {
 				startRecSelection = new Point(lX(e.clientX), lY(e.clientY));
@@ -285,15 +290,15 @@ class GraphEditor extends hide.comp.Component {
 		boxes = [];
 		outputsToInputs.clear();
 
-		var toolbar = new hide.comp.Toolbar(heapsScene);
-		toolbar.element.on("pointerdown", (e) -> e.stopPropagation());
-		toolbar.element.on("pointerup", (e) -> e.stopPropagation());
-		var toolsDefs = new Array<hide.comp.Toolbar.ToolDef>();
+		hide.html.Html.build(heapsScene[0],
+			<hide-toolbar class="floating" id="toolbar">
+				<hide-button icon={HideRes.icon.grid_snap} oncheck={(e, checked) -> snapToGrid = checked} checked title="Snap to Grid"/>
+				<hide-button icon={HideRes.icon.center_view} onclick={(e) -> centerView()} title="Center Graph"></hide-button>
+			</hide-toolbar>
+		);
 
-		toolsDefs.push({id: "snapToGrid", title: "Snap to grid", icon: "magnet", type : Toggle(setSnapToGrid), defaultValue: true});
-		toolbar.makeToolbar(toolsDefs,config, keys);
+		this.sceneToolbar = toolbar;
 
-		toolbar.refreshToggles();
 		updateMatrix();
 
 		reload();
