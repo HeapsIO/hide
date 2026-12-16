@@ -124,7 +124,7 @@ class CameraController2D extends h2d.Object {
 
 		switch( e.kind ) {
 		case EWheel:
-			zoom(e.wheelDelta);
+			zoom(e.wheelDelta, e.relX, e.relY);
 		case EPush:
 			@:privateAccess scene.events.startCapture(onEvent, function() pushing = -1, e.touchId);
 			pushing = e.button;
@@ -150,8 +150,13 @@ class CameraController2D extends h2d.Object {
 		}
 	}
 
-	function zoom(delta:Float) {
-		setZoom(targetPos.z * Math.pow(zoomAmount, -delta));
+	function zoom( delta : Float, anchorX : Float, anchorY : Float ) {
+		var newZoom = targetPos.z * Math.pow(zoomAmount, -delta);
+		var dx = anchorX - scene.width * 0.5;
+		var dy = anchorY - scene.height * 0.5;
+		targetPos.x += dx / targetPos.z - dx / newZoom;
+		targetPos.y += dy / targetPos.z - dy / newZoom;
+		setZoom(newZoom);
 	}
 
 	function rot(dx:Float, dy:Float) {
