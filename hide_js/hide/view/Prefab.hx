@@ -509,7 +509,7 @@ class Prefab extends hide.view.FileView {
 
 		function popup(open : hide.Element -> hide.comp.Popup) {
 			var p : hide.comp.Popup = null;
-			return (e : js.html.MouseEvent) -> {
+			return (e : js.html.Event) -> {
 				// Clicks inside the popup bubble to the button
 				if (p != null)
 					return;
@@ -530,7 +530,7 @@ class Prefab extends hide.view.FileView {
 
 				<hide-group>
 					<hide-button title="Perspective camera" onclick={() -> resetCamera(false)} icon={HideRes.icon.camera}/>
-					<hide-button title="Camera Settings" onclick={popup((e) -> new hide.comp.CameraControllerEditor(sceneEditor, e))} icon={HideRes.icon.settings}/>
+					<hide-button title="Camera Settings" onmenu={popup((e) -> new hide.comp.CameraControllerEditor(sceneEditor, e))} icon={HideRes.icon.settings}/>
 					<hide-button title="Top camera" onclick={() -> resetCamera(true)}><hide-icon icon={HideRes.icon.camera} style="transform: rotateZ(90deg)"/></hide-button>
 				</hide-group>
 
@@ -539,30 +539,30 @@ class Prefab extends hide.view.FileView {
 
 				<hide-group>
 					<hide-button id="toggleSnap" title="Snap Toggle" oncheck={(_, v) -> { sceneEditor.snapToggle = v; sceneEditor.updateGrid(); }} icon={HideRes.icon.grid_snap}/>
-					<hide-button class="small-dropdown" onclick={popup((e) -> new hide.comp.SceneEditor.SnapSettingsPopup(e, sceneEditor))}></hide-button>
+					<hide-button class="small-dropdown" onmenu={popup((e) -> new hide.comp.SceneEditor.SnapSettingsPopup(e, sceneEditor))}></hide-button>
 				</hide-group>
 
 				<hide-group>
 					<hide-button id="localTransformsToggle" title="Local transforms" oncheck={(_, v) -> localTransform = v}></hide-button>
-					<hide-button class="small-dropdown" onclick={(e) -> transformMenu(e.currentTarget)}></hide-button>
+					<hide-button class="small-dropdown" onmenu={(e) -> transformMenu(cast e.currentTarget)}></hide-button>
 				</hide-group>
 
 				<hide-button id="ruler" title="Ruler mode" oncheck={(_, v) -> sceneEditor.toggleRuler(v)} icon={HideRes.icon.ruler}/>
 
 				<hide-group>
 					<hide-button id="showViewportOverlays" title="Viewport Overlays" oncheck={(_, _) -> sceneEditor.updateViewportOverlays()} icon={HideRes.icon.visibility}/>
-					<hide-button class="small-dropdown" onclick={popup((e) -> new hide.comp.SceneEditor.ViewportOverlaysPopup(e, sceneEditor))}></hide-button>
+					<hide-button class="small-dropdown" onmenu={popup((e) -> new hide.comp.SceneEditor.ViewportOverlaysPopup(e, sceneEditor))}></hide-button>
 				</hide-group>
 
 
 
 				<hide-group>
-					<hide-button class="dropdown" onclick={popup((e) -> new hide.comp.SceneEditor.ViewModePopup(e, renderer, sceneEditor))} label="View Modes"/>
-					<hide-button class="dropdown" onclick={popup((e) -> new FiltersPopup(e, this, graphicsFilters, "Graphics"))} label="Graphics filters"/>
-					<hide-button class="dropdown" onclick={popup((e) -> new FiltersPopup(e, this, sceneFilters, "Scene"))} label="Scene filters"/>
-					<hide-button class="dropdown" onclick={popup((e) -> new hide.comp.SceneEditor.RenderPropsPopup(e, this, sceneEditor, true))} label="Render props"/>
+					<hide-button class="dropdown" onmenu={popup((e) -> new hide.comp.SceneEditor.ViewModePopup(e, renderer, sceneEditor))} label="View Modes"/>
+					<hide-button class="dropdown" onmenu={popup((e) -> new FiltersPopup(e, this, graphicsFilters, "Graphics"))} label="Graphics filters"/>
+					<hide-button class="dropdown" onmenu={popup((e) -> new FiltersPopup(e, this, sceneFilters, "Scene"))} label="Scene filters"/>
+					<hide-button class="dropdown" onmenu={popup((e) -> new hide.comp.SceneEditor.RenderPropsPopup(e, this, sceneEditor, true))} label="Render props"/>
 				</hide-group>
-				<hide-button title="Help" onclick={popup((e) -> new hide.comp.SceneEditor.HelpPopup(e, sceneEditor))} icon={HideRes.icon.question_mark}/>
+				<hide-button title="Help" onmenu={popup((e) -> new hide.comp.SceneEditor.HelpPopup(e, sceneEditor))} icon={HideRes.icon.question_mark}/>
 			</hide-toolbar>
 		);
 

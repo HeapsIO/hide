@@ -166,7 +166,7 @@ class Popup extends Component {
 			return;
 
 		if (mouseBlocker == null && popupOptions.mouseBlocker) {
-			mouseBlocker = createMouseBlocker(el.ownerDocument);
+			mouseBlocker = createMouseBlocker(el.ownerDocument, this);
 			mouseBlocker.addEventListener("pointerdown", onMouseBlockerPointerDown);
 			mouseBlocker.addEventListener("pointerup", onMouseBlockerPointerUp);
 		}
@@ -219,7 +219,7 @@ class Popup extends Component {
 		reflow();
 	}
 
-	public static function createMouseBlocker(doc : js.html.HTMLDocument) : js.html.Element {
+	public static function createMouseBlocker(doc : js.html.HTMLDocument, ?popup : Popup) : js.html.Element {
 		var mouseBlocker = doc.createDivElement();
 		mouseBlocker.className = "popup-mouse-blocker";
 		untyped mouseBlocker.popover = "manual";
@@ -228,6 +228,18 @@ class Popup extends Component {
 
 		// keeps the focus in the popup
 		mouseBlocker.addEventListener("mousedown", (e : js.html.Event) -> e.preventDefault());
+
+		// the blocker hides the hover from the elements below it : notify them with a bubbling "popuppointerover", detail is the popup
+		var hovered : js.html.Element = null;
+		mouseBlocker.addEventListener("pointermove", (e : js.html.PointerEvent) -> {
+			var hits = doc.elementsFromPoint(e.clientX, e.clientY);
+			var below = hits[0] == mouseBlocker ? hits[1] : null;
+			if (below == hovered)
+				return;
+			hovered = below;
+			below?.dispatchEvent(new js.html.CustomEvent("popuppointerover", {bubbles: true, detail: popup}));
+		});
+
 		return mouseBlocker;
 	}
 
@@ -314,7 +326,7 @@ class Popup extends Component {
 		el.style.top = pos.y + "px";
 	}
 
-	function getAnchor() : Anchor {
+	public function getAnchor() : Anchor {
 		return anchor ?? { object: Element((detachParent ?? element.parent())[0]), directionX: StartInside, directionY: EndOutside };
 	}
 
@@ -480,7 +492,7 @@ class Popup extends Component {
 			win.addEventListener("blur", (_) -> closeIfUnfocused());
 
 			// the click on the parent window that closes the popup must not reach its content
-			mouseBlocker = createMouseBlocker(parentWindow.document);
+			mouseBlocker = createMouseBlocker(parentWindow.document, this);
 			parentWindow.document.body.append(mouseBlocker);
 			untyped mouseBlocker.showPopover();
 
