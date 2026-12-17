@@ -1720,10 +1720,11 @@ class Ide extends hide.tools.IdeData {
 		menu.get(0).querySelector(".layout .reset").addEventListener("click", (_) -> resetLayout());
 
 		menu.find(".capture-transparentBG").click(function(_) {
-					var currentView : hide.ui.View<Dynamic> = null;
-			for (v in views) {
-				if (v.isActive())
-					currentView = v;
+			var currentView = zones.get(Center).getSelectedView();
+
+			if (currentView == null) {
+				quickError("No active main view");
+				return;
 			}
 
 			var scene : hide.comp.Scene = null;
