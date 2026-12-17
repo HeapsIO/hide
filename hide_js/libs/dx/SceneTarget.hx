@@ -25,7 +25,7 @@ class SceneTarget {
 	}
 
 	public function bind() @:privateAccess {
-		if( bound == this && !isBindingLost() )
+		if( bound == this && !isBindingLost(this) )
 			return;
 		release();
 		output.depthBuffer = h3d.mat.Texture.getDefaultDepth();
@@ -46,8 +46,10 @@ class SceneTarget {
 			release();
 	}
 
-	static function isBindingLost() @:privateAccess {
-		return h3d.mat.Texture.getDefaultDepth().t.res != boundDepthResource;
+	static function isBindingLost( target : SceneTarget ) @:privateAccess {
+		var d = h3d.mat.Texture.getDefaultDepth();
+		// the driver can reuse the address of the depth resource it released on resize
+		return d.t.res != boundDepthResource || d.width != target.output.width || d.height != target.output.height;
 	}
 
 	static function release() {
@@ -55,7 +57,7 @@ class SceneTarget {
 		if( target == null )
 			return;
 		bound = null;
-		if( isBindingLost() )
+		if( isBindingLost(target) )
 			target.depth.resize(target.output.width, target.output.height);
 		else
 			target.swapDepth();
