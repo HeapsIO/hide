@@ -1,6 +1,37 @@
-:root { --inspector-bg: var(--theme-base); }
+:root { --inspector-bg: #1b1b1b; }
 
-.hide-scroll {
+/*Temporary untill fx editor exist separated from the prefab editor*/
+.hide-scroll:has(kit-root):not(.prefab-main-layout *) {
+	flex: 1;
+	background-color: var(--inspector-bg);
+	overflow-y: auto;
+
+	&::-webkit-scrollbar {
+		width: 7px;
+		height: 7px;
+		background: transparent;
+	}
+	&::-webkit-scrollbar-track {
+		background: transparent;
+	}
+	&::-webkit-scrollbar-thumb {
+		background-color: #555;
+		border-radius: 20px;
+		border: transparent;
+	}
+	border-right: 1px solid #444;
+
+	> div {
+		border-right: 1px solid #444;
+		min-height: 100%;
+	}
+}
+
+.prefab-main-layout {
+	--inspector-bg: var(--theme-base);
+}
+
+.prefab-main-layout .hide-scroll {
 	flex: 1;
 	justify-self: stretch;
 	background-color: var(--theme-base);
@@ -12,7 +43,7 @@
 	padding-right: 1px;
 }
 
-.hide-scroll:has(kit-root) {
+.prefab-main-layout .hide-scroll:has(kit-root) {
 
 	> div, > div kit-root {
 		height: 100%;

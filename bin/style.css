@@ -682,8 +682,17 @@ hide-split-container > .tree-column {
 	overflow-y: auto;
 	min-height : 350px;
 	box-sizing: border-box;
-	border-radius: var(--theme-border-radius);
-	background-color: var(--theme-surface-0);
+	background-color : #111;
+	border : 1px solid #444;
+	margin-bottom: 1px;
+	border-radius: 3px;
+
+	.prefab-main-layout & {
+		border: none;
+		margin-bottom: 0;
+		border-radius: var(--theme-border-radius);
+		background-color: var(--theme-surface-0);
+	}
 }
 
 .hide-scenetree {
