@@ -22,7 +22,7 @@
 	/* Derived colors */
 	--theme-accent: var(--theme-blue);
 	/* --theme-accent-dimmed: color-mix(in oklch, var(--theme-blue), var(--theme-crust) 30%); */
-	--theme-accent-dimmed: hsl(from var(--theme-accent) h calc(s * 0.5) calc(l*0.8));
+	--theme-accent-dimmed: hsl(from var(--theme-accent) h calc(s * 0.7) calc(l*0.8));
 
 	--theme-color-border: var(--theme-surface-2);
 	--theme-border: 1px solid var(--theme-color-border);
