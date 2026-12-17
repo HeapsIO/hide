@@ -170,6 +170,9 @@ class Scene extends hide.comp.Component implements h3d.IDrawable {
 	}
 
 	function delayedInit() {
+		// disposed before the delay
+		if( canvas == null )
+			return;
 		canvas.id = "webgl";
 		window = @:privateAccess new hxd.Window(canvas);
 		window.propagateKeyEvents = true;

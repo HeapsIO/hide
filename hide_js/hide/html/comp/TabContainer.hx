@@ -143,6 +143,10 @@ class TabContainer extends WebComponent {
 
 	/** Moves the selected pane to the front if its tab overflows **/
 	function revealSelected() {
+		// Building would select a pane again, e.g. the one being closed
+		if (selected == null)
+			return;
+
 		// Tabs are stale while child changes are pending
 		if (observer.takeRecords().length > 0) {
 			build();
@@ -279,19 +283,32 @@ class TabContainer extends WebComponent {
 
 		if (pane == selected)
 			select(pane.nextElementSibling ?? pane.previousElementSibling);
-		pane.remove();
+		closeInternal(pane);
 		return true;
 	}
 
+	/**
+		Removes `pane`, without checking `canClosePane` nor changing the selection.
+	**/
+	function closeInternal(pane : Element) {
+		pane.remove();
+	}
+
 	public function closeOthers(pane : Element) {
+		select(pane);
 		for (p in [for (i in 0...children.length) children[i]])
-			if (p != pane)
-				close(p);
+			if (p != pane && canClosePane(p))
+				closeInternal(p);
 	}
 
 	public function closeAll() {
+		select(null);
 		for (p in [for (i in 0...children.length) children[i]])
-			close(p);
+			if (canClosePane(p))
+				closeInternal(p);
+
+		// Panes kept by canClosePane
+		select(getFirstVisiblePane());
 	}
 
 	public function hasVisiblePanes() {
