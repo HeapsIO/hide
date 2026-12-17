@@ -33,7 +33,36 @@ class Resource extends hxd.res.Resource {
 		});
 	}
 
+	/** The data of the file: prefabs are only loaded from current data **/
 	function loadData() {
+		var data = readData();
+		#if fx_migration
+		upgradeData(data, entry.path);
+		#end
+		return data;
+	}
+
+	#if fx_migration
+	/**
+		Upgrades in place `data`, the data of the prefab file `path` as it is stored, to the current version of the prefab data.
+		For the files read without a Resource too.
+		Temporary, with `-D fx-migration`: removed once the projects are migrated, their data must then be current.
+	**/
+	public static function upgradeData( data : Dynamic, path : String ) {
+		hrt.prefab.fx.FX.upgradeFile(data, path, readRaw);
+	}
+
+	/** The data of the prefab file `path` as it is stored, null if there is none **/
+	static function readRaw( path : String ) : Dynamic {
+		var loader = hxd.res.Loader.currentInstance;
+		if( loader == null || !loader.exists(path) )
+			return null;
+		return try @:privateAccess loader.load(path).toPrefab().readData() catch( e : Dynamic ) null;
+	}
+	#end
+
+	/** The data of the file as it is stored **/
+	function readData() : Dynamic {
 		#if (editor || editor_hl)
 		// Force loading the original prefab data from disc to avoid sync errors between
 		// original data and bson
