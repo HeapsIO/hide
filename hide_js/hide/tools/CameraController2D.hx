@@ -33,7 +33,16 @@ class CameraController2D extends h2d.Object {
 	public function set( x : Float, y : Float, ?zoom : Float ) {
 		targetPos.x = x;
 		targetPos.y = y;
-		if( zoom != null ) targetPos.z = zoom;
+		if( zoom != null ) setZoom(zoom);
+	}
+
+	public function getZoom() : Float {
+		return targetPos.z;
+	}
+
+	public function setZoom( zoom : Float ) {
+		targetPos.z = zoom;
+		onZoomChanged();
 	}
 
 	/**
@@ -95,6 +104,9 @@ class CameraController2D extends h2d.Object {
 
 	}
 
+	public dynamic function onZoomChanged() {
+	}
+
 	function onEvent( e : hxd.Event ) {
 
 		var p : h2d.Object = this;
@@ -112,7 +124,7 @@ class CameraController2D extends h2d.Object {
 
 		switch( e.kind ) {
 		case EWheel:
-			zoom(e.wheelDelta);
+			zoom(e.wheelDelta, e.relX, e.relY);
 		case EPush:
 			@:privateAccess scene.events.startCapture(onEvent, function() pushing = -1, e.touchId);
 			pushing = e.button;
@@ -138,8 +150,13 @@ class CameraController2D extends h2d.Object {
 		}
 	}
 
-	function zoom(delta:Float) {
-		targetPos.z *= Math.pow(zoomAmount, -delta);
+	function zoom( delta : Float, anchorX : Float, anchorY : Float ) {
+		var newZoom = targetPos.z * Math.pow(zoomAmount, -delta);
+		var dx = anchorX - scene.width * 0.5;
+		var dy = anchorY - scene.height * 0.5;
+		targetPos.x += dx / targetPos.z - dx / newZoom;
+		targetPos.y += dy / targetPos.z - dy / newZoom;
+		setZoom(newZoom);
 	}
 
 	function rot(dx:Float, dy:Float) {

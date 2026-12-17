@@ -83,91 +83,24 @@ class Slider extends WebComponent {
 		var pressed = false;
 		var dragging = false;
 		var direction = 0;
-		var startX = 0.0;
-		var lastX = 0.0;
-		var ignoreLockedMoves = 0;
+		var dragDistance = 0.0;
 		var subPixelSlide = 0.0;
 		var startValueLinear = 0.0;
 		var slideValue = 0.0;
 
-		// The document sees the shadow host as the locked element
-		function isLocked() {
-			return ownerDocument.pointerLockElement == cast this;
-		}
-
-		// The lock is granted asynchronously : it can arrive after the release
-		function onLockChange(e : js.html.Event) {
-			js.Browser.console.log('[SliderLock] ${Std.int(js.Browser.window.performance.now())} ${e.type} locked=${isLocked()} dragging=$dragging'); // TEMP
-			if (!isLocked()) {
-				if (!dragging) {
-					ownerDocument.removeEventListener("pointerlockchange", onLockChange);
-					ownerDocument.removeEventListener("pointerlockerror", onLockChange);
-				}
-				return;
-			}
-			if (!dragging) {
-				ownerDocument.exitPointerLock();
-				return;
-			}
-			// The first movements after the lock are wrong, sometimes by hundreds of pixels
-			ignoreLockedMoves = 2;
-		}
-
 		function endDrag() {
-			js.Browser.console.log('[SliderLock] ${Std.int(js.Browser.window.performance.now())} end dragging=$dragging locked=${isLocked()}'); // TEMP
 			pressed = false;
 			dragging = false;
-			if (isLocked())
-				ownerDocument.exitPointerLock();
 		}
 
-		root.addEventListener("pointerdown", (e : js.html.PointerEvent) -> {
-			var button = (cast e.target : js.html.Element).closest("button");
-			if (e.button != 0 || (e.target != input && button == null))
-				return;
-
-			direction = button == null ? 0 : button == incrementButton ? 1 : -1;
-
-			e.preventDefault();
+		function onDrag(dx : Float, _ : Float, e : js.html.PointerEvent) {
 			e.stopPropagation();
-
-			input.setPointerCapture(e.pointerId);
-			pressed = true;
-			dragging = false;
-			startX = lastX = e.clientX;
-			subPixelSlide = 0;
-			startValueLinear = valueToLinear(value);
-		});
-
-		root.addEventListener("pointermove", (e : js.html.PointerEvent) -> {
-			if (!pressed)
-				return;
-
-			e.preventDefault();
-			e.stopPropagation();
-
-			// clientX is frozen while locked, movementX is only reliable while locked
-			var dx = 0.0;
-			if (isLocked()) {
-				if (ignoreLockedMoves > 0) {
-					ignoreLockedMoves--;
-					return;
-				}
-				dx = e.movementX / ownerDocument.defaultView.devicePixelRatio;
-			} else {
-				dx = e.clientX - lastX;
-				lastX = e.clientX;
-			}
 
 			if (!dragging) {
-				if (hxd.Math.abs(e.clientX - startX) < 3)
+				dragDistance += dx;
+				if (hxd.Math.abs(dragDistance) < 3)
 					return;
 				dragging = true;
-				ownerDocument.addEventListener("pointerlockchange", onLockChange);
-				ownerDocument.addEventListener("pointerlockerror", onLockChange);
-				js.Browser.console.log('[SliderLock] ${Std.int(js.Browser.window.performance.now())} request locked=${isLocked()}'); // TEMP
-				var request : js.lib.Promise<Any> = (cast input).requestPointerLock(); // TEMP
-				request?.catchError(err -> js.Browser.console.log('[SliderLock] ${Std.int(js.Browser.window.performance.now())} rejected: ${err.name} ${err.message}')); // TEMP
 			}
 
 			var min = min != null ? valueToLinear(min) : null;
@@ -195,6 +128,24 @@ class Slider extends WebComponent {
 
 			slideValue = linearToValue(newValueLinear);
 			onValueChange(slideValue, true, true);
+		}
+
+		root.addEventListener("pointerdown", (e : js.html.PointerEvent) -> {
+			var button = (cast e.target : js.html.Element).closest("button");
+			if (e.button != 0 || (e.target != input && button == null))
+				return;
+
+			direction = button == null ? 0 : button == incrementButton ? 1 : -1;
+
+			e.preventDefault();
+			e.stopPropagation();
+
+			pressed = true;
+			dragging = false;
+			dragDistance = 0;
+			subPixelSlide = 0;
+			startValueLinear = valueToLinear(value);
+			hide.html.Html.unboundMouseDrag(e, onDrag);
 		});
 
 		root.addEventListener("pointerup", (e : js.html.PointerEvent) -> {

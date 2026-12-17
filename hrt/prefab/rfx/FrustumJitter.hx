@@ -115,7 +115,7 @@ class FrustumJitter {
 	];
 
 	public var points_MotionVPerp2 : Array<Float> = [
-		-0.20, -0.0,
+		-0.20, 0.0,
 		0.20,  0.0,
 	];
 

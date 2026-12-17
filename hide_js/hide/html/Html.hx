@@ -16,6 +16,83 @@ class Html {
 
 	extern overload static inline function setAttribute(el : js.html.Element, name : String, v : Dynamic)
 		el.setAttribute(name, Std.string(v));
+
+	/**
+		Starts a drag from the `pointerdown` event `down` : calls `onMove` with the pointer deltas in CSS pixels until the release.
+		The pointer is captured on the pressed element, and locked once it moved a few pixels, so the drag is not stopped by the screen edges and a click does not lock.
+	**/
+	public static function unboundMouseDrag(down : js.html.PointerEvent, onMove : (dx : Float, dy : Float, e : js.html.PointerEvent) -> Void) {
+		var element : js.html.Element = cast down.target;
+		var doc = element.ownerDocument;
+		// A Document or a ShadowRoot : the document sees the shadow host as the locked element
+		var root : js.html.ShadowRoot = cast element.getRootNode();
+		var pointerId = down.pointerId;
+		var lastX = down.clientX;
+		var lastY = down.clientY;
+		var lockRequested = false;
+		var released = false;
+
+		function isLocked() {
+			return root.pointerLockElement == element;
+		}
+
+		function requestLock() {
+			lockRequested = true;
+
+			// The handlers must be chained right after the call, see hxd.Window.requestPointerLock.
+			// unadjustedMovement : without it, the first movements after the lock can be off by hundreds of pixels
+			try {
+				var p : js.lib.Promise<Dynamic> = (cast element).requestPointerLock({unadjustedMovement: true});
+				p.then(_ -> {
+					// The lock is granted asynchronously : it can arrive after the release
+					if (released)
+						doc.exitPointerLock();
+				}).catchError(_ -> {});
+			} catch (_) {
+				// No Promise returned (Firefox)
+			}
+		}
+
+		element.setPointerCapture(pointerId);
+
+		function onPointerMove(e : js.html.PointerEvent) {
+			if (e.pointerId != pointerId)
+				return;
+
+			// clientX is frozen while locked, movementX is only reliable while locked
+			if (isLocked()) {
+				var ratio = doc.defaultView.devicePixelRatio;
+				onMove(e.movementX / ratio, e.movementY / ratio, e);
+				return;
+			}
+
+			if (!lockRequested && hxd.Math.distance(e.clientX - down.clientX, e.clientY - down.clientY) >= 3)
+				requestLock();
+
+			var dx = e.clientX - lastX;
+			var dy = e.clientY - lastY;
+			lastX = e.clientX;
+			lastY = e.clientY;
+			onMove(dx, dy, e);
+		}
+
+		function onRelease(e : js.html.PointerEvent) {
+			if (e.pointerId != pointerId)
+				return;
+
+			released = true;
+			if (isLocked())
+				doc.exitPointerLock();
+
+			element.removeEventListener("pointermove", onPointerMove);
+			element.removeEventListener("pointerup", onRelease);
+			element.removeEventListener("pointercancel", onRelease);
+		}
+
+		element.addEventListener("pointermove", onPointerMove);
+		element.addEventListener("pointerup", onRelease);
+		element.addEventListener("pointercancel", onRelease);
+	}
 	#end
 
 	/**
