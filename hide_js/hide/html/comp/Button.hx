@@ -3,12 +3,14 @@ package hide.html.comp;
 import hide.html.WebComponent;
 
 /**
-	Button showing its `icon` (path from `res`) and `label` attributes, then its children, in a row. Classes : `small-square`, `medium-square`, `quiet`, `dropdown` (adds an arrow after the children), `small-dropdown` (narrow arrow button next to another one).
+	Button showing its `icon` (path from `res`) and `label` attributes, then its children, in a row. Size from the inherited `--button-size` (`big`, `medium`, `small`, `tiny`), or its own `button-<size>` class. Classes : `dropdown` (adds an arrow after the children), `small-dropdown` (narrow arrow button next to another one).
 	Setting `oncheck(event, checked)` makes it a toggle : a click flips the `checked` attribute.
+	Setting `onmenu(event)` calls it on click, or on hover while a popup opened from a sibling, or from an element of the same root `hide-toolbar`, is open (closing it).
 **/
 @:keep
 class Button extends WebComponent {
 	public var oncheck : (e : js.html.Event, checked : Bool) -> Void;
+	public var onmenu : (e : js.html.Event) -> Void;
 
 	@:attr public var icon : Null<String>;
 	@:attr public var label : Null<String>;
@@ -25,6 +27,39 @@ class Button extends WebComponent {
 		addEventListener("click", (e) -> {
 			if (oncheck != null)
 				oncheck(e, toggleAttribute("checked"));
+			if (onmenu != null)
+				onmenu(e);
+		});
+
+		function getRootToolbar(el : js.html.Element) {
+			var root : js.html.Element = null;
+			var toolbar = el.closest("hide-toolbar");
+			while (toolbar != null) {
+				root = toolbar;
+				toolbar = toolbar.parentElement?.closest("hide-toolbar");
+			}
+			return root;
+		}
+
+		addEventListener("popuppointerover", (e : js.html.CustomEvent) -> {
+			var popup : hide.comp.Popup = e.detail;
+			if (onmenu == null || popup == null)
+				return;
+
+			var owner = switch (popup.getAnchor().object) {
+				case Element(e): e;
+				default: null;
+			}
+			if (owner == null || owner == this)
+				return;
+
+			var toolbar = getRootToolbar(this);
+			var isSibling = owner.parentElement == parentElement || (toolbar != null && getRootToolbar(owner) == toolbar);
+			if (!isSibling)
+				return;
+
+			popup.close();
+			onmenu(e);
 		});
 	}
 

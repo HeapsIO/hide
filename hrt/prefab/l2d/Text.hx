@@ -12,7 +12,7 @@ class Text extends Object2D {
 
 	@:s var maxWidth : Float = 0;
 
-	@:s var pathFont : String;
+	@:s var pathFont : hrt.prefab.FilePath;
 
 	// TextShadow
 	@:s var enableTextShadow : Bool = false;

@@ -74,6 +74,11 @@ class FancySearch extends hide.comp.Component {
 		return input.value;
 	}
 
+	public function setValue(value: String) {
+		input.value = value;
+		onSearch(value, true);
+	}
+
 	public dynamic function onSearch(search: String, enter: Bool) : Void {};
 
 	public function hasFocus() : Bool {

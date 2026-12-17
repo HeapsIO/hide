@@ -4,7 +4,7 @@ package hrt.prefab.l2d;
 class Anim2D extends Object2D {
 
 	// parameters
-	@:s var src : String;
+	@:s var src : hrt.prefab.FilePath;
 	@:s var widthFrame : Int = 10;
 	@:s var heightFrame : Int = 10;
 	@:s var fpsAnimation : Int = 30;

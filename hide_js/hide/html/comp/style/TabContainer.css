@@ -3,16 +3,23 @@
 	flex-direction: column;
 	overflow: hidden;
 	position: relative;
+	flex-grow: 1;
 
 	--hover-feedback-border: var(--theme-accent);
 	--hover-transient-background: color-mix(in oklch, var(--theme-accent), var(--theme-base) 30%);
 
-	--tab-background: var(--theme-surface-0);
+	/* --tab-background: var(--theme-surface-0); */
+	--tab-background: var(--theme-widget-flat-lower-background);
 	--border-radius: 5px;
 
+	--tab-height: 28px;
 	border-radius: 0 0 var(--border-radius) var(--border-radius);
 
 
+}
+
+:host-context(hide-panel-base) {
+	--tab-height: 22px;
 }
 
 :host(.transientDrop) {
@@ -37,15 +44,17 @@
 .header {
 	display: flex;
 	flex-shrink: 0;
-	height: 28px;
-	background: var(--theme-crust);
+	height: var(--tab-height);
+	position: relative; z-index: 0;
+	/* background: var(--theme-crust); */
 }
 
 .tabs {
 	display: flex;
 	flex: 1;
 	min-width: 0;
-	overflow: hidden;
+	overflow-x: clip;
+	overflow-y: visible;
 	gap: 1px;
 	padding-top: 2px;
 }
@@ -77,6 +86,9 @@
 	cursor: pointer;
 	white-space: nowrap;
 	color: #aaa;
+
+	margin-bottom: calc(var(--theme-border-radius) * -1);
+	padding-bottom: var(--theme-border-radius); /* keeps the label vertically where it is */
 	/* background: var(--theme-surface-0); */
 	/* border-top: 2px solid transparent; */
 
@@ -91,11 +103,20 @@
 	}
 
 	&.selected {
-		/* border-top: 2px solid var(--theme-accent); */
+		/* border-bottom: 1px solid #555; */
 
 		background: var(--tab-background);
 ;
 		color: #fff;
+	}
+}
+
+:host([fixed]) {
+	.tab {
+		padding-right: 6px;
+	}
+	.close {
+		display: none;
 	}
 }
 
@@ -115,10 +136,19 @@
 	}
 }
 
-slot {
+::slotted(*) {
+	position: relative;
+	z-index: 1;
+	flex: 1;
+	min-height: 0;
+	border-radius: var(--theme-border-radius);
+}
+
+
+/* slot {
 	display: block;
 	flex: 1;
 	min-height: 0;
 	overflow: auto;
 	background-color: var(--tab-background);
-}
+} */

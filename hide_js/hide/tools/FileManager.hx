@@ -220,6 +220,24 @@ class FileManager {
 
 	}
 
+	public function watchFileChange(callback: (entry: FileEntry) -> Void) {
+		for (cb in onFileChangeHandlers) {
+			if (Reflect.compareMethods(cb, callback))
+				throw "callback already registered";
+		}
+		onFileChangeHandlers.push(callback);
+	}
+
+	public function unwatchFileChange(callback: (entry: FileEntry) -> Void) {
+		for (i => cb in onFileChangeHandlers) {
+			if (Reflect.compareMethods(cb, callback)) {
+				onFileChangeHandlers.splice(i, 1);
+				return;
+			}
+		}
+		throw "No callback was registered";
+	}
+
 	public static function onBeforeReload() {
 		if (inst != null) {
 			inst.cleanupGenerator();

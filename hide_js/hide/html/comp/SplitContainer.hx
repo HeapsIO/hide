@@ -28,6 +28,7 @@ class SplitContainer extends WebComponent {
 	var overrides = new js.lib.WeakMap<Float>();
 	var gap = "0px";
 	var observer : MutationObserver;
+	var stale = false;
 
 	public function new() {
 		super();
@@ -45,10 +46,32 @@ class SplitContainer extends WebComponent {
 				applyLayout();
 			}
 		});
+
+		new hide.comp.ResizeObserver((_, _) -> {
+			if (stale) {
+				readStyles();
+				applyLayout();
+			}
+		}).observe(this);
 	}
 
 	override public function connectedCallback() {
 		build();
+	}
+
+	override public function adoptedCallback() {
+		super.adoptedCallback();
+		registerProperties(ownerDocument.defaultView);
+	}
+
+	/** Property registrations are per document: `--min-panel-size` would read "" (NaN) in another window **/
+	static function registerProperties(win : Window) {
+		if (registeredWindows.has(win))
+			return;
+		registeredWindows.add(win);
+		var css : Dynamic = js.Syntax.code("{0}.CSS", win);
+		css.registerProperty({name: "--min-panel-size", syntax: "<length>", inherits: false, initialValue: '${MIN_SIZE}px'});
+		css.registerProperty({name: "--split-override-size", syntax: "<length> | none", inherits: false, initialValue: "none"});
 	}
 
 	function isVertical() {
@@ -90,8 +113,14 @@ class SplitContainer extends WebComponent {
 	}
 
 	function readStyles() {
+		// Computed styles are empty outside of the flat tree (e.g. in an unselected tab): read again once rendered
+		var hostStyle = window.getComputedStyle(this);
+		stale = hostStyle.display == "";
+		if (stale)
+			return;
+
 		// The splitters can't measure the gap themselves: it is outside of any grid area
-		gap = window.getComputedStyle(this).getPropertyValue(isVertical() ? "row-gap" : "column-gap");
+		gap = hostStyle.getPropertyValue(isVertical() ? "row-gap" : "column-gap");
 		if (gap == "normal")
 			gap = "0px";
 
@@ -179,9 +208,10 @@ class SplitContainer extends WebComponent {
 		return el;
 	}
 
+	static var registeredWindows = new js.lib.WeakSet();
+
 	static var _ = {
-		CSS.registerProperty({name: "--min-panel-size", syntax: "<length>", inherits: false, initialValue: '${MIN_SIZE}px'});
-		CSS.registerProperty({name: "--split-override-size", syntax: "<length> | none", inherits: false, initialValue: "none"});
+		registerProperties(window);
 		register(SplitContainer, "hide-split-container");
 	}
 }

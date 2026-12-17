@@ -4,5 +4,37 @@
 	align-items: center;
 	gap: 0.5em;
 
-	padding: 2px 0.25em;
+	background-color: #242424;
+	/* border-start-start-radius: var(--theme-border-radius); */
+	/* border-start-end-radius: var(--theme-border-radius); */
+
+
+	/* box-shadow: 0px 2px 4px rgba(0,0,0,0.3); */
+	z-index: 1;
+	/* border-bottom: 1px solid #252525; */
+
+
+	padding: 4px;
+}
+
+:host(.floating) {
+	background-color: var(--theme-surface-2);
+	box-shadow: 0px 2px 6px rgba(0,0,0,0.3);
+
+
+	align-self: start;
+	margin: 2px;
+	border-radius: var(--theme-border-radius);
+}
+
+:host(.big) {
+	--button-size: big;
+}
+
+:host(.small) {
+	--button-size: small;
+}
+
+:host(.tiny) {
+	--button-size: tiny;
 }

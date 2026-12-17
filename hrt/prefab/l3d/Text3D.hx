@@ -415,7 +415,7 @@ class Text3D extends Object3D {
 	@:s var thicknessX : Float = 0;
 	@:s var thicknessY : Float = 0;
 	@:s var sideColor : Int = 0xFFFFFF;
-	@:s var pathFont : String;
+	@:s var pathFont : hrt.prefab.FilePath;
 
 	@:s public var contentText : String = "Empty string";
 

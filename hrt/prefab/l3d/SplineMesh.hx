@@ -112,7 +112,7 @@ class SplineMesh extends hrt.prefab.Object3D {
 	@:s var count: Int = 2;
 	@:s var spacing: Float = 2;
 
-	@:s var capPrefab : String;
+	@:s var capPrefab : hrt.prefab.FilePath;
 	@:s var capFade : Bool = false;
 	@:s var capFadePower : Float = 1.0;
 

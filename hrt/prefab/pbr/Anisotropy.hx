@@ -22,11 +22,11 @@ class Anisotropy extends Prefab {
 	@:s public var noiseIntensity : Float = 1.0;
 
 	@:s public var intensityFactor = 1.0;
-	@:s public var noiseIntensityPath : String = null;
-	@:s public var noiseDirectionPath : String = null;
+	@:s public var noiseIntensityPath : hrt.prefab.FilePath = null;
+	@:s public var noiseDirectionPath : hrt.prefab.FilePath = null;
 	@:s public var rotationOffset : Float = 0.0;
 
-	@:s public var flowMapPath : String = null;
+	@:s public var flowMapPath : hrt.prefab.FilePath = null;
 
 	@:s public var debugDirection : Bool = false;
 

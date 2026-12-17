@@ -35,7 +35,10 @@ class OneToMany {
         var prevL = right.get(r);
         right.remove(r);
         if (prevL != null) {
-            left.get(prevL).remove(r);
+            var rights = left.get(prevL);
+            rights.remove(r);
+            if (!rights.iterator().hasNext())
+                left.remove(prevL);
         }
         return prevL;
     }

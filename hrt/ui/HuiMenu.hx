@@ -1,6 +1,21 @@
 package hrt.ui;
 
-typedef MenuIcon = #if js String #else hxd.res.Image #end;
+enum IconKind {
+	FA(name: String);
+	Res(resource: hxd.res.Resource);
+}
+
+abstract IconKindAbstract(IconKind) to IconKind {
+	@:from static inline function fromString(name: String) : IconKindAbstract {
+		return cast FA(name);
+	}
+
+	@:from static inline function fromResource(resource: hxd.res.Resource) : IconKindAbstract {
+		return cast Res(resource);
+	}
+}
+
+typedef MenuIcon = #if js IconKindAbstract #else hxd.res.Image #end;
 
 typedef MenuItem = {
     ?label: String,
@@ -10,6 +25,7 @@ typedef MenuItem = {
     ?enabled: Bool,
     ?stayOpen : Bool,
     ?icon: MenuIcon,
+    ?secondaryIcon: MenuIcon, // Shown on the right, replaces the submenu arrow
     ?keys: String,
     ?checked: Bool,
     ?tooltip: String,

@@ -313,6 +313,11 @@ class GenFog extends RendererFX {
 		initShader();
 	}
 
+	override function getFilePaths(set: hrt.prefab.FilePath -> Void) {
+		super.getFilePaths(set);
+		if( noise?.texture != null ) set(noise.texture);
+	}
+
 	function initShader(blend : Bool = false) {
 		if (blend) {
 			fogPass?.dispose();

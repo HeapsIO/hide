@@ -28,6 +28,17 @@ class Particles3D extends Object3D {
 		return parts;
 	}
 
+	override function getFilePaths(set: hrt.prefab.FilePath -> Void) {
+		super.getFilePaths(set);
+		var groups : Array<Dynamic> = (data : Dynamic)?.groups;
+		if (groups == null)
+			return;
+		for (g in groups) {
+			if (g.texture != null) set(g.texture);
+			if (g.colorGradient != null) set(g.colorGradient);
+		}
+	}
+
 	#if editor
 
 	override function setSelected(b:Bool):Bool {

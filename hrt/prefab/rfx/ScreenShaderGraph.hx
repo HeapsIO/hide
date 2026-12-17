@@ -138,6 +138,20 @@ class ScreenShaderGraph extends RendererFX {
 		return shaderDef == null ? null : shaderDef.shader;
 	}
 
+	override function getFilePaths(set: hrt.prefab.FilePath -> Void) {
+		super.getFilePaths(set);
+		var shader = getShaderDefinition();
+		if (shader == null)
+			return;
+		for (v in shader.data.vars) {
+			if (v.kind != Param || !v.type.match(TSampler(_)))
+				continue;
+			var val : Dynamic = Reflect.field(props, v.name);
+			if (Std.isOfType(val, String))
+				set(val);
+		}
+	}
+
 	function setShaderParam(shader:hxsl.Shader, v:hxsl.Ast.TVar, value:Dynamic) {
 		cast(shader,hxsl.DynamicShader).setParamValue(v, value);
 	}

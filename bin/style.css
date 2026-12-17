@@ -1,33 +1,37 @@
+
 :root {
 	interpolate-size: allow-keywords;
 }
 
 :root {
-	--theme-crust: oklch(0.183 0 0);
 
 
-	--theme-surface-0: oklch(20.904% 0 0);
-	--theme-mantle: oklch(0.216 0 0);
-	--theme-base: oklch(0.243 0 0);
-	--theme-surface-0: oklch(0.300 0 0);
-	--theme-surface-1: oklch(0.333 0 0);
-	--theme-surface-2: oklch(0.400 0 0);
+	--theme-crust: #111;
+	--theme-mantle: #151515;
+	--theme-base: #171717;
+	--theme-surface-0: #1F1F1F;
+	--theme-surface-1: #242424;
+	--theme-surface-2: #2B2B2B;
 
-	--theme-text: oklch(0.879 0.043 272.277);
-	--theme-foreground: oklch(94.027% 0.00845 271.33);
+	--theme-text: #aaa;
+	--theme-foreground: #ddd;
 
 	/* --theme-blue: oklch(0.766 0.111 259.885); */
 	--theme-blue: #08f;
 
 	/* Derived colors */
 	--theme-accent: var(--theme-blue);
-	--theme-accent-dimmed: color-mix(in oklch, var(--theme-blue), var(--theme-crust) 10%);
+	/* --theme-accent-dimmed: color-mix(in oklch, var(--theme-blue), var(--theme-crust) 30%); */
+	--theme-accent-dimmed: hsl(from var(--theme-accent) h calc(s * 0.7) calc(l*0.8));
 
 	--theme-color-border: var(--theme-surface-2);
 	--theme-border: 1px solid var(--theme-color-border);
 	--theme-border-radius: 4px;
 
-	--theme-widget-background: #2d2d2d;
+	--theme-widget-flat-lower-background: #333;
+	--theme-widget-flat-background: oklch(0.400 0 0);
+
+	--theme-widget-background: #2B2B2B;
 	--theme-widget-foreground: #FFFFFF;
 	--theme-widget-border-color: #484848;
 
@@ -169,7 +173,7 @@ ul, li {
 body, td, th, li, p, a, input, select, textarea {
 	font-family : var(--default-font), serif;
 	font-feature-settings: "cv08", "cv05"; /* Inter uppercase I and lowercase l disambiguation */
-	color: #aaa;
+	color: var(--theme-text);
 }
 
 a {
@@ -1343,7 +1347,6 @@ input[type=checkbox] {
 		width: calc(80px - var(--level) * 2%);
 		text-align:right;
 		font-size:11px;
-		color:#aaa;
 		user-select:none;
 		text-transform: capitalize;
 		cursor:pointer;
@@ -2463,7 +2466,6 @@ input[type=checkbox] {
 	width: var(--size);
 	height: var(--size);
 	background-size: var(--size) var(--size);
-	background-color: #AAAAAA;
 	outline: 4px solid #4a4a4a;
 	background-size: contain;
 }
@@ -2548,6 +2550,13 @@ input[type=checkbox] {
 	/** {
 		font-family: "Inter";
 	}*/
+
+	.heaps-scene > hide-toolbar {
+		position: absolute;
+		top: 10px;
+		left: 10px;
+		z-index: 10;
+	}
 
 	#preview {
 		z-index: 3;
@@ -2668,23 +2677,43 @@ input[type=checkbox] {
 		}
 	}
 
+	fancy-array {
+		border: none;
+		background: none;
+	}
+
 	.flex.vertical {
 		position:relative;
 	}
 
-	#rightPanel {
-		box-sizing: border-box;
-		display: flex;
-		flex-direction: column;
-		min-width: 270px;
-		min-height: 0;
-		height: 100%;
+	#misc-menu {
+		flex-grow: 0;
+		flex-shrink: 1;
+	}
 
-		padding-top: 10px;
-		border-left: 1px solid #444444;
-    	background: #222222;
-		height: 100%;
+	#properties-panel {
+		--min-panel-size: 270px;
 		user-select: none;
+
+
+		.parameters, .variables, .outputs {
+			fancy-item-header {
+				.type {
+					font-style: italic;
+				}
+			}
+
+			.content .values {
+				display: flex;
+				flex-direction: column;
+
+				&.single-line {
+					flex-direction: row;
+					gap: 1em;
+					align-items: center;
+				}
+			}
+		}
 
 		span { /* title */
 			margin-left: 5px;
@@ -2716,29 +2745,11 @@ input[type=checkbox] {
 			}
 		}
 
+
 		.hide-block {
 			flex: 1;
 			display: flex;
 			flex-direction: column;
-
-			.parameters, .variables {
-				fancy-item-header {
-					.type {
-						font-style: italic;
-					}
-				}
-
-				.content .values {
-					display: flex;
-					flex-direction: column;
-
-					&.single-line {
-						flex-direction: row;
-						gap: 1em;
-						align-items: center;
-					}
-				}
-			}
 		}
 		.options-block {
 			flex: 0;
@@ -2795,7 +2806,7 @@ input[type=checkbox] {
 					margin-left: 7px;
 					font-family: var(--default-font), serif;
 					font-size: 9pt;
-					color: #aaa;
+					color: var(--color-text);
 				}
 			}
 
@@ -2807,7 +2818,7 @@ input[type=checkbox] {
 					font-weight: bold;
 					font-family: var(--default-font), serif;
 					font-size: 9pt;
-					color: #aaa;
+					color: var(--color-text);
 					margin: 0 0 5px 0;
 				}
 
@@ -3495,7 +3506,7 @@ div.sp-container {
 		left: 95%;
 	}
 	input {
-		color: #aaa;
+		color: var(--color-text);
 		background-color : rgb(34,34,34);
 		border-radius:0px;
 		&:hover {
@@ -3556,7 +3567,7 @@ div.sp-container {
 	dt {
 		text-align:right;
 		font-size:11px;
-		color:#aaa;
+		color: var(--color-text);
 		user-select:none;
 		text-transform: capitalize;
 		cursor:pointer;
@@ -3577,7 +3588,7 @@ div.sp-container {
 		label {
 			text-align:right;
 			font-size:11px;
-			color:#aaa;
+			color: var(--color-text);
 			padding: 2px 5px 2px 5px;
 		}
 
@@ -3741,6 +3752,12 @@ div.color-box {
 	syntax: "<length>";
 	inherits: false;
 	initial-value: 0px;
+}
+
+@property --button-size {
+	syntax: "big | medium | small | tiny";
+	inherits: true;
+	initial-value: medium;
 }
 
 div.popup {
@@ -4042,14 +4059,10 @@ div.gradient-box {
 	height: 18px;
 	min-width: 150px;
 
-	font-family: Verdana, serif;
-    font-size: 9pt;
-
 	border: 1px solid #444;
 	&:hover {
 		border-color: var(--highlight);
 	}
-
 
 	cursor: pointer;
 }
@@ -4440,7 +4453,7 @@ div.gradient-box {
 		dt {
 			width: 80px;
 			font-size: 11px;
-			color: #aaa;
+			color: var(--color-text);
 			user-select: none;
 			text-transform: capitalize;
 			font-weight: normal;
@@ -4816,7 +4829,7 @@ div.gradient-box {
 
 			dt {
 				width: 300px;
-				color:#aaa;
+				color: var(--color-text);
 				user-select:none;
 				text-transform: capitalize;
 				font-weight: normal;
@@ -5236,7 +5249,7 @@ hide-popover {
 
 }
 
-.context-menu2 .search-bar, .fancy-search-bar{
+.hide-context-menu .search-bar, .fancy-search-bar{
 
 	background-color: #444;
 	border: 1px solid #666;
@@ -5245,7 +5258,7 @@ hide-popover {
 	position: relative;
 
 	input {
-		color: #aaaaaa;
+		color: var(--color-text);
 		font-family: var(--default-font), Geneva, Tahoma, sans-serif;
 		width: 100%;
 		box-sizing: border-box;
@@ -5259,7 +5272,7 @@ hide-popover {
 	}
 
 	&:after {
-		color: #aaaaaa;
+		color: var(--color-text);
 		content: "\f002";
 		font-family: "FontAwesome";
 		position: absolute;
@@ -5268,22 +5281,25 @@ hide-popover {
 	}
 }
 
-.context-menu2 {
-	--offset-x: 4;
-	--offset-y: 0;
+.hide-context-menu {
+	--anchor-gap-x: 4px;
+	--scrollbar-size: 2px;
+	padding: 4px;
 	background-color: #222222;
 	border-radius: 5px;
 
 	box-shadow: 0 1px 6px 1px rgba(0, 0, 0, 0.75);
 
 	border: solid 1px #444444;
-	color: #aaaaaa;
+	color: var(--color-text);
 	font-family: var(--default-font), sans-serif;
 	font-size: 12px;
 
 	&:focus {
 		outline: none;
 	}
+
+
 
 	&:popover-open {
 		position: absolute;
@@ -5334,7 +5350,7 @@ hide-popover {
 			pointer-events: none;
 		}
 
-		&:not(:has(:hover, .highlight)) .open {
+		&:not(:hover, :has(.highlight)) .open {
 			background-color: #555555;
 		}
 
@@ -5344,10 +5360,10 @@ hide-popover {
 			--level: 0;
 			--menu-level: 0;
 			--base-padding: 0.2em;
-			padding: calc(0.2em);
+			height: 20px;
 			padding-left: calc(var(--base-padding) + var(--level) * 0.5em);
 			display: flex;
-			align-items: baseline;
+			align-items: center;
 
 			&:not(:has(.icon)) {
 				--base-padding: 0.5em;
@@ -5370,10 +5386,21 @@ hide-popover {
 				flex-shrink: 0;
 			}
 
-			.icon {
+			.icon, .secondary-icon  {
+				min-height: 0;
 				display: flex;
+				align-items: center;
 				justify-content: center;
-				width: 1.4em;
+				width: 16px;
+			}
+
+			/* Center the visible letters, not the font's line box */
+			.label, .shortcut {
+				text-box: trim-both cap alphabetic;
+			}
+
+			hide-icon {
+				--icon-size: 16px;
 			}
 
 			.shortcut {
@@ -5470,7 +5497,7 @@ hide-popover {
 	box-sizing: border-box;
 
 	background-color: var(--theme-crust);
-	color: #aaa;
+	color: var(--color-text);
 	font-family: var(--default-font);
 	font-size: 12px;
 
@@ -5573,7 +5600,7 @@ hide-popover {
 			}
 
 			&.progress > span {
-				color: #aaa;
+				color: var(--color-text);
 			}
 
 			&:hover {
@@ -5685,7 +5712,7 @@ hide-popover {
 			}
 
 			> .detail, > .keys {
-				color: #aaa;
+				color: var(--color-text);
 			}
 		}
 	}
@@ -5970,7 +5997,7 @@ button-2 {
 		color: #777;
 
 		&:hover {
-			color: #AAA;
+			color: var(--color-text);
 		}
 	}
 }
@@ -6499,7 +6526,7 @@ blend-space-2d-root {
 				}
 
 				.grid-label {
-					fill: #AAA;
+					fill: var(--color-text);
 					text-anchor: middle;
 				}
 
@@ -6704,6 +6731,86 @@ blend-space-2d-root {
 
 		border-radius: var(--basic-border-radius);
 	}
+
+	.gym-html-demo {
+		position: relative;
+		height: 500px;
+		background-color: var(--theme-crust);
+
+		> hide-split-container {
+			height: 100%;
+		}
+
+		> .gym-debug-overlays {
+			position: absolute;
+			inset: 0;
+			overflow: hidden;
+			pointer-events: none;
+			z-index: 1000;
+		}
+	}
+
+	.gym-debug-overlay {
+		&[data-container="hide-split-container"]	{ --container-color: #c678dd; }
+		&[data-container="hide-tab-container"]		{ --container-color: #e5a24b; }
+		&[data-container="hide-panel-base"]			{ --container-color: #4b9be5; }
+		&[data-container="hide-panel"]				{ --container-color: #5fc463; }
+		&[data-container="hide-panel-sub"]			{ --container-color: #4bd6c8; }
+		&[data-container="hide-toolbar"]			{ --container-color: #e5d14b; }
+
+		> .box {
+			position: absolute;
+			box-sizing: border-box;
+			border: 2px solid var(--container-color);
+		}
+
+		> .label {
+			position: absolute;
+			z-index: 1;
+			pointer-events: auto;
+			white-space: nowrap;
+			padding: 1px 4px;
+			border-radius: 3px;
+			font-size: 11px;
+			color: black;
+			background-color: var(--container-color);
+		}
+
+		&:has(> .label:hover) {
+			position: relative;
+			border-width: 4px;
+			z-index: 100;
+			> .box {
+				border-width: 3px;
+				background-image: repeating-linear-gradient(45deg, var(--container-color) 0px 4px, transparent 4px 16px);
+			}
+
+		}
+	}
+
+	kit-root > & {
+		flex: 1;
+		padding: 0;
+		overflow: hidden;
+
+		> .gym-html-demo {
+			height: 100%;
+		}
+	}
+
+	hide-panel:has(>.html-gym-scene) {
+		border-top-left-radius: 0px;
+	}
+	.html-gym-scene {
+		flex-grow: 1;
+		display: flex;
+		background-color: #1273BC;
+	}
+
+	x-gym-example-comp {
+		overflow-y: auto;
+		padding: 8px;
+	}
 }
 
 
@@ -6732,20 +6839,74 @@ blend-space-2d-root {
 	display: none;
 }
 
+/** A basic container that pass its layout to the parent container **/
+hide-contents {
+	display: contents;
+}
+
 file-browser {
 	display: flex;
-	flex-direction: row;
-
-	&.vertical {
-		flex-direction: column;
-	}
-
-	&.single > .left {
-		flex: 1 1;
-	}
+	flex-direction: column;
 
 	height: 100%;
 	width: 100%;
+
+	background-color: #000;
+
+	.panels {
+		flex: 1 1;
+		min-height: 0;
+	}
+
+	.breadcrumbs {
+		flex: 1 1 auto;
+	}
+
+	/* Right aligned, alone or after the breadcrumbs */
+	.search-content fancy-search {
+		flex: 0 1 20em;
+		min-width: 10em;
+		max-width: none;
+		margin-inline-start: auto;
+	}
+
+	#panelContainer > div {
+		gap: 1px;
+	}
+
+	.breadcrumbs {
+		min-width: 0;
+		overflow: clip;
+
+		ol {
+			display: flex;
+			align-items: center;
+			margin: 0;
+			padding: 0;
+			list-style: none;
+		}
+
+		li {
+			display: flex;
+			align-items: center;
+			color: var(--fancy-quiet-text-color);
+
+		}
+
+		/* The empty alt text hides the divider from screen readers */
+		li + li::before {
+			content: "/" / "";
+			color: var(--fancy-quiet-text-color);
+		}
+
+		[aria-current="page"] {
+			color: var(--fancy-main-text-color);
+		}
+	}
+
+	hide-content[hidden], hide-toolbar[hidden], .left[hidden], .right[hidden] {
+		display: none;
+	}
 
 	fancy-scroll {
 		display: block;
@@ -6766,8 +6927,9 @@ file-browser {
 	}
 
 	.left {
-		width: 300px;
-		min-width: 100px;
+		--min-panel-size: 100px;
+		min-width: 0;
+		min-height: 0;
 		/* background-color: #222222; */
 		display: flex;
 		flex-direction: column;
@@ -6801,9 +6963,35 @@ file-browser {
 	}
 
 	.right {
-		flex: 1 1;
+		--min-panel-size: 100px;
+		position: relative;
+		min-width: 0;
+		min-height: 0;
 		display: flex;
 		flex-direction: column;
+
+		/* Over the gallery, so a right click on an empty folder still reaches it */
+		.no-results {
+			position: absolute;
+			inset: 0;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			gap: 8px;
+			pointer-events: none;
+			color: var(--fancy-quiet-text-color);
+
+			&[hidden], &:not(.for-search) .search-message, &.for-search .empty-message {
+				display: none;
+			}
+
+			.buttons {
+				display: flex;
+				gap: 8px;
+				pointer-events: auto;
+			}
+		}
 
 		.footer {
 			height: 12px;
@@ -6844,11 +7032,44 @@ fancy-icon {
 	&.fi-search 			{ mask-image: url("res/icons/svg/search.svg"); }
 }
 
+/**
+	The panels give a background to a container.
+
+	hide-panel : layer zero of the panel hierarchy. Most of the interactible UI should reside inside a hide-panel
+	hide-panel-base : Container for hide-panels, hide-split-container and hide-tab-container, grows darker the more in depth it is
+					  If a hide-panel contains on of these, it should probably be a hide-panel-base
+	hide-panel-sub : Inside hide-panel, grow lighter the mode nested it is. Not sure if really needed for now
+**/
+hide-panel, hide-panel-base, hide-panel-sub {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	flex-grow: 1;
+}
+
+hide-panel {
+	background-color: var(--theme-surface-0);
+}
+
+hide-panel-sub {
+	background-color: var(--theme-surface-1);
+}
+
+hide-panel-sub hide-panel-sub{
+	background-color: var(--theme-surface-2);
+}
+
+hide-panel-base {
+	background-color: var(--theme-base);
+}
+
+hide-panel-base:has(hide-panel-base) {
+	background-color: var(--theme-crust);
+}
 
 fancy-search {
 	position: relative;
 	flex: 1 1;
-	padding: 2px;
 	max-width: 400px;
 
 	&, * {
@@ -6956,7 +7177,7 @@ fancy-tree-item {
 
 	display: flex;
 
-	color: #aaa;
+	color: var(--color-text);
 
 	&.selected {
 		color: white;
@@ -6980,7 +7201,7 @@ fancy-tree-item {
 	}
 
 	&.current {
-		outline: dashed 1px #AAA;
+		outline: dashed 1px var(--color-text);
 		z-index: 10;
 		outline-offset: -1px;
 	}
@@ -7176,12 +7397,6 @@ fancy-image {
 	background-repeat: no-repeat;
 	background-size: cover;
 	transform: scale(0.75,0.75);
-}
-
-fancy-breadcrumbs {
-	fancy-breadcrumbs-separator {
-		padding: 0.5em;
-	}
 }
 
 fancy-closable {
@@ -7441,7 +7656,7 @@ fancy-gallery-item {
 	background-color: #282828;
 	border-radius: 6px;
 
-	color: #aaa;
+	color: var(--color-text);
 
 	contain: strict;
 
@@ -7455,7 +7670,7 @@ fancy-gallery-item {
 	}
 
 	&.current {
-		outline: dashed 1px #AAA;
+		outline: dashed 1px var(--color-text);
 		z-index: 10;
 		outline-offset: -1px;
 	}
@@ -7524,7 +7739,7 @@ fancy-gallery-item {
 		position: relative;
 		flex: 0 1;
 		filter: unset;
-		color : #AAA;
+		color : var(--color-text);
 		margin-left: 0.2em;
 		font-size: 0.8em;
 	}

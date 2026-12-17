@@ -661,6 +661,12 @@ class HeightMap extends Object3D {
 		this.textures = p.textures;
 	}
 
+	override function getFilePaths(set: hrt.prefab.FilePath -> Void) {
+		super.getFilePaths(set);
+		for( t in textures )
+			if( t.path != null ) set(t.path);
+	}
+
 	function getAlbedoProps() : Array<h3d.Vector4> {
 		if( albedoProps != null )
 			return albedoProps;

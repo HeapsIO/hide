@@ -9,7 +9,7 @@ class Blur extends Prefab {
 	@:s public var linear : Float = 0.;
 
 	// mostly testing
-	@:s public var image : String;
+	@:s public var image : hrt.prefab.FilePath;
 	@:s public var zoom : Int = 1;
 
 	var pass : h3d.pass.Blur;

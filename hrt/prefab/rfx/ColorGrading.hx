@@ -81,7 +81,7 @@ class ColorGrading extends RendererFX {
 	public var customLutsBlend : { from : h3d.mat.Texture, to : h3d.mat.Texture } = null;
 
 	@:s var size : Int = 16;
-	@:s var texturePath : String;
+	@:s var texturePath : hrt.prefab.FilePath;
 	@:s public var intensity : Float = 1;
 
 	public function getLutTexture() {

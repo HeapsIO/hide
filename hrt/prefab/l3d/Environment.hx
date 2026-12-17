@@ -14,7 +14,7 @@ class Environment extends Object3D {
 	@:s public var specSize : Int = 512;
 	@:s public var ignoredSpecLevels : Int = 1;
 
-	@:s var sourceMapPath : String;
+	@:s var sourceMapPath : hrt.prefab.FilePath;
 	@:s var configName : String;
 	var env : h3d.scene.pbr.Environment;
 
