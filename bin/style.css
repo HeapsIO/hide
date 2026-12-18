@@ -5252,7 +5252,7 @@ hide-popover {
 
 }
 
-.hide-context-menu .search-bar, .fancy-search-bar{
+.hide-context-menu .search-bar {
 
 	background-color: #444;
 	border: 1px solid #666;
@@ -6866,7 +6866,7 @@ file-browser {
 	}
 
 	/* Right aligned, alone or after the breadcrumbs */
-	.search-content fancy-search {
+	.search-content hide-search {
 		flex: 0 1 20em;
 		min-width: 10em;
 		max-width: none;
@@ -7068,63 +7068,6 @@ hide-panel-base {
 
 hide-panel-base:has(hide-panel-base) {
 	background-color: var(--theme-crust);
-}
-
-fancy-search {
-	position: relative;
-	flex: 1 1;
-	max-width: 400px;
-
-	&, * {
-		box-sizing: border-box;
-	}
-
-	> input {
-		border: var(--basic-border);
-		border-radius: var(--basic-border-radius);
-
-		&:focus {
-			border: var(--basic-border-focused);
-
-			outline: none;
-		}
-
-		min-width: 0;
-		width: 100%;
-		height: 100%;
-	}
-
-	&:hover > input:not(:focus) {
-		border: var(--basic-border-hover);
-	}
-
-	.search-icon {
-		position: absolute;
-		right: 0.5em;
-		top: 50%;
-		transform: translateY(-50%);
-		color: #999;
-		z-index: 1;
-	}
-
-	.clear-button {
-		position: absolute;
-		right: 0.25em;
-		top: 50%;
-		transform: translateY(-50%);
-		z-index: 1;
-		display: none;
-	}
-
-	&.has-search {
-		.search-icon {
-			display: none;
-		}
-
-		.clear-button {
-			display: inline-flex;
-		}
-	}
 }
 
 fancy-tree {

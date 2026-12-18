@@ -154,12 +154,12 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 
 	var currentFolder : FileEntry;
 	var currentSearch : Array<FileEntry> = [];
-	var currentSearchRanges : Map<FileEntry, hide.comp.FancySearch.SearchRanges> = [];
+	var currentSearchRanges : Map<FileEntry, hide.Search.SearchRanges> = [];
 	var searchString: String = "";
 	var fancyGallery : hide.comp.FancyGallery<FileEntry>;
 	var fancyTree: hide.comp.FancyTree<FileEntry>;
 
-	var search : hide.comp.FancySearch;
+	var search : hide.html.comp.Search;
 	var noResults : js.html.Element;
 
 	var browser : js.html.Element;
@@ -220,7 +220,7 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 			currentSearch = currentSearch.filter(filterFiles);
 			statFileFiltered = currentSearch.length;
 		} else {
-			var query = hide.comp.FancySearch.createSearchQuery(gallerySearch);
+			var query = hide.Search.createSearchQuery(gallerySearch);
 
 			function rec(files: Array<FileEntry>) {
 				for (file in files) {
@@ -236,7 +236,7 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 
 						statFileFiltered ++;
 
-						var ranges = hide.comp.FancySearch.computeSearchRanges(file.name, query);
+						var ranges = hide.Search.computeSearchRanges(file.name, query);
 						if (ranges == null) {
 							continue;
 						}
@@ -380,7 +380,7 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 							</nav>
 						</hide-contents>
 						<hide-contents id="searchBar" class="search-content">
-							<fancy-search id="searchElement"></fancy-search>
+							<hide-search id="searchElement"/>
 							<hide-button id="layoutMenuButton" class="quiet medium-square dropdown" title="Layout" aria-label="Layout" onclick={() -> hide.comp.ContextMenu.createDropdown(layoutMenuButton, layoutMenu())}/>
 						</hide-contents>
 					</hide-toolbar>
@@ -397,7 +397,7 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 							<div id="noResultsElement" class="no-results">
 								<span class="search-message">No results found</span>
 								<div class="search-message buttons">
-									<fancy-button onclick={() -> search.setValue("")}><span class="label">Clear search</span></fancy-button>
+									<fancy-button onclick={() -> search.clear()}><span class="label">Clear search</span></fancy-button>
 								</div>
 								<span class="empty-message">Empty folder</span>
 							</div>
@@ -424,7 +424,7 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 		stats = statsElement;
 		noResults = noResultsElement;
 
-		search = new hide.comp.FancySearch(null, new Element(searchElement));
+		search = searchElement;
 		search.onSearch = (string, _) -> {
 			searchString = string.toLowerCase();
 			applySearch();
@@ -803,7 +803,7 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 				e.stopPropagation();
 				e.preventDefault();
 
-				search.focus();
+				search.select();
 			}
 		}, true);
 
@@ -816,12 +816,25 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 			e.preventDefault();
 
 			if (searchString.length > 0)
-				search.setValue("");
+				search.clear();
 			if (searchFocused)
 				focusContent();
 		});
 
 		search.onClear = focusContent;
+
+		// Moves the focus to the tree, which then gets the next keys
+		search.addEventListener("keydown", (e: js.html.KeyboardEvent) -> {
+			if (e.defaultPrevented || !rightPanel.hidden || (e.key != "ArrowDown" && e.key != "PageDown" && e.key != "PageUp"))
+				return;
+
+			e.stopPropagation();
+			e.preventDefault();
+
+			var tree = fancyTree.element.get(0);
+			tree.focus();
+			tree.dispatchEvent(new js.html.KeyboardEvent("keydown", {key: e.key, code: e.code, bubbles: true, cancelable: true}));
+		});
 
 		fancyGallery?.remove();
 		fancyGallery = new hide.comp.FancyGallery<FileEntry>(null, new Element(galleryElement));

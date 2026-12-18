@@ -193,7 +193,7 @@ class FancyGallery<GalleryItem> extends hide.comp.Component {
 		return [];
 	}
 
-	public dynamic function getItemRanges(item: GalleryItem) : hide.comp.FancySearch.SearchRanges {
+	public dynamic function getItemRanges(item: GalleryItem) : hide.Search.SearchRanges {
 		return [];
 	}
 

@@ -12,17 +12,14 @@ class AnimList extends hide.comp.Component {
 		element.addClass("anim-list");
 		element.html('
 			<h1>Animations</h1>
-			<div class="fancy-search-bar">
-				<input type="text"/>
-			</div>
+			<hide-search></hide-search>
 			<ul>
 			</ul>
 		');
 
-		var filterElem = element.find("input");
-
-		filterElem.get(0).onkeyup = (e) -> {
-			filter = filterElem.val();
+		var search : hide.html.comp.Search = cast element.get(0).querySelector("hide-search");
+		search.onSearch = (value, _) -> {
+			filter = value;
 			refreshList();
 		};
 
