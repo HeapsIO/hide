@@ -50,7 +50,7 @@ class Button extends WebComponent {
 				case Element(e): e;
 				default: null;
 			}
-			if (owner == null || owner == this)
+			if (owner == null || owner == this || contains(owner))
 				return;
 
 			var toolbar = getRootToolbar(this);
