@@ -52,7 +52,11 @@ class Scene extends hide.comp.Component implements h3d.IDrawable {
 		element.addClass("hide-scene-container");
 		canvas = cast new Element("<canvas class='hide-scene' style='width:100%;height:100%'/>").appendTo(element)[0];
 		canvas.addEventListener("mousemove",function(_) {
-			switch(canvas.ownerDocument.activeElement?.tagName) {
+			var active = canvas.ownerDocument.activeElement;
+			while (active?.shadowRoot?.activeElement != null)
+				active = active.shadowRoot.activeElement;
+
+			switch(active?.tagName) {
 				// Don't steal focus if we are curently editing an input
 				case "INPUT", "TEXTAREA":
 					return;
