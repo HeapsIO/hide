@@ -724,25 +724,6 @@ class Scene extends hide.comp.Component implements h3d.IDrawable {
 		return t;
 	}
 
-	/**
-		Drop the cached data of `path` and convert it again if needed, so the next load reads the current file.
-	**/
-	public function refreshFileCache( path : String ) {
-		var key = ide.getPath(path);
-		if( !hmdCache.exists(key) )
-			return;
-		hmdCache.remove(key);
-
-		var fs = Std.downcast(hxd.res.Loader.currentInstance.fs, hxd.fs.LocalFileSystem);
-		if( fs == null || !fs.exists(path) )
-			return;
-		try {
-			fs.convert.run(fs.get(path));
-		} catch( e : Dynamic ) {
-			ide.quickError('Failed convert for $path : $e');
-		}
-	}
-
 	function loadHMD( path : String, isAnimation : Bool, reload = false ) {
 		checkCurrent();
 		var fullPath = ide.getPath(path);
@@ -786,6 +767,7 @@ class Scene extends hide.comp.Component implements h3d.IDrawable {
 				if (sys.FileSystem.exists(ide.getPath(e.entry.path))) {
 					var lib = e.toModel().toHmd();
 					hmdCache.set(key, lib);
+					editor?.onResourceChanged(lib);
 				}
 			});
 			cleanup.push(function() {

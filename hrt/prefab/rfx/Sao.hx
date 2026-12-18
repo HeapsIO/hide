@@ -39,7 +39,7 @@ class Sao extends RendererFX {
 	@:s public var microIntensity : Float = 1;
 	@:s public var blendMode : SaoBlendMode = Mult;
 	@:s public var useWorldUV : Bool;
-	@:s public var noiseTexturePath: hrt.prefab.FilePath;
+	@:s public var noiseTexturePath: String;
 	@:s public var USE_START_FADE : Bool = false;
 	@:s public var startFadeStart : Float = 0.0;
 	@:s public var startFadeEnd : Float = 50.0;

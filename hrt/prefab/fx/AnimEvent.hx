@@ -2,7 +2,7 @@ package hrt.prefab.fx;
 
 class AnimEvent extends hrt.prefab.fx.Event {
 
-	@:s public var animation: hrt.prefab.FilePath;
+	@:s public var animation: String;
 	@:s public var loop: Bool = false;
 	@:s public var speed : Float = 1.0;
 	@:s public var offset : Float = 0.0;

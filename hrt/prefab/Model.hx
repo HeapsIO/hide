@@ -4,7 +4,7 @@ package hrt.prefab;
 @:prefabHideInAddMenu
 class Model extends Object3D {
 
-	@:s public var animation : Null<FilePath>;
+	@:s public var animation : Null<String>;
 	@:s var lockAnimation : Bool = false;
 	@:s var retargetAnim : Bool = false;
 	@:s var randomStart : Bool = false;

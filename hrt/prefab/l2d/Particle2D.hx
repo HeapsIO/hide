@@ -164,14 +164,6 @@ class Particle2D extends Object2D {
 		return particle2d;
 	}
 
-	override function getFilePaths(set: hrt.prefab.FilePath -> Void) {
-		super.getFilePaths(set);
-		if (paramsParticleGroup == null)
-			return;
-		if (paramsParticleGroup.texture != null) set(paramsParticleGroup.texture);
-		if (paramsParticleGroup.colorGradient != null) set(paramsParticleGroup.colorGradient);
-	}
-
 	override function makeInteractive():h2d.Interactive {
 		if(local2d == null)
 			return null;

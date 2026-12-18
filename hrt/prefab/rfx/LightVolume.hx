@@ -12,7 +12,7 @@ class LightVolume extends RendererFX {
 	@:s public var blurRadius : Float = 1.0;
 	@:s public var textureSize : Float = 0.5;
 
-	@:s public var ditheringNoise : hrt.prefab.FilePath;
+	@:s public var ditheringNoise : String;
 	@:s public var ditheringIntensity : Float = 1.0;
 
 	var passes : h3d.pass.PassList;

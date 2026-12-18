@@ -667,7 +667,7 @@ class Layers2D extends hrt.prefab.Object3D {
 
 	@:s var layers : Array<Layer2D> = [];
 	@:s var layerScale : Int = 1;
-	@:s var collidePath : hrt.prefab.FilePath;
+	@:s var collidePath : String;
 	@:s var collideMask : Int = 0xff0000;
 	@:s var worldSize : Int = 4096;
 	@:s var offsetX : Int = 0;

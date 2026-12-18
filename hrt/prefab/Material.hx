@@ -15,9 +15,9 @@ typedef OverrideProperty = {
 class Material extends Prefab {
 
 	@:s public var wrapRepeat = false;
-	@:s public var diffuseMap : FilePath;
-	@:s public var normalMap : FilePath;
-	@:s public var specularMap : FilePath;
+	@:s public var diffuseMap : String;
+	@:s public var normalMap : String;
+	@:s public var specularMap : String;
 	@:s public var materialName : String;
 	@:c public var color : Array<Float> = [1,1,1,1];
 	@:s public var mainPassName : String;
@@ -44,11 +44,6 @@ class Material extends Prefab {
 		super.copy(o);
 		var p = Std.downcast(o, Material);
 		this.color = p.color;
-	}
-
-	override function getFilePaths(set: FilePath -> Void) {
-		super.getFilePaths(set);
-		if (refMatLib != null && refMatLib != "") set(refMatLib.substring(0, refMatLib.lastIndexOf("/")));
 	}
 
 	override function save() : Dynamic {

@@ -479,49 +479,6 @@ class Macros {
 
 
 
-		var isRoot = localClass.superClass == null;
-		var filePathExprs = isRoot ? [] : [macro super.getFilePathsAuto(set)];
-		for (f in buildFields) {
-			if (f.meta?.find((m) -> m.name == ":s") == null)
-				continue;
-
-			var t = switch (f.kind) {
-				case FVar(t, _), FProp(_, _, t, _): t;
-				default: null;
-			}
-			switch (t) {
-				case TPath({ name: "Null", pack: [], params: [TPType(sub)] }): t = sub;
-				default:
-			}
-
-			var isFilePath = switch (t) {
-				case TPath({ name: "FilePath", sub: null }):
-					switch (Context.resolveType(t, f.pos)) {
-						case TAbstract(a, _): a.toString() == "hrt.prefab.FilePath";
-						default: false;
-					}
-				default: false;
-			}
-			if (!isFilePath)
-				continue;
-
-			var name = f.name;
-			filePathExprs.push(macro if (this.$name != null) set(this.$name));
-		}
-
-		buildFields.push({
-			name: "getFilePathsAuto",
-			doc: "Calls set(path) for every @:s field of type FilePath",
-			access: isRoot ? [] : [AOverride],
-			meta: [{ name: ":noCompletion", pos: Context.currentPos() }],
-			kind: FFun({
-				args: [{ name: "set", type: macro : hrt.prefab.FilePath -> Void }],
-				ret: macro : Void,
-				expr: macro $b{filePathExprs},
-			}),
-			pos: Context.currentPos(),
-		});
-
 		var buildFields2 = buildSerializableInternal(buildFields);
 		for (f in buildFields2) {
 			buildFields.push(f);
@@ -968,8 +925,6 @@ class Macros {
 						PrefabFieldType.PInt;
 					case "Bool":
 						PrefabFieldType.PBool;
-					case "hrt.prefab.FilePath":
-						PrefabFieldType.PString;
 					case name:
 						PrefabFieldType.PUnknown;
 				}

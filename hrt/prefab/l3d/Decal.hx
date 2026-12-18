@@ -10,9 +10,9 @@ enum abstract DecalMode(String) {
 @:prefabIcon(HuiRes.ui.icons.prefab.decal)
 class Decal extends Object3D {
 
-	@:s var albedoMap : hrt.prefab.FilePath;
-	@:s var normalMap : hrt.prefab.FilePath;
-	@:s var pbrMap : hrt.prefab.FilePath;
+	@:s var albedoMap : String;
+	@:s var normalMap : String;
+	@:s var pbrMap : String;
 	@:s var albedoStrength : Float = 1.0;
 	@:s var normalStrength: Float = 1.0;
 	@:s var surfaceNormal : Bool = true;
@@ -52,11 +52,6 @@ class Decal extends Object3D {
 		super.load(obj);
 		if( obj.blendMode != null )
 			blendMode = h2d.BlendMode.createByIndex(obj.blendMode);
-	}
-
-	override function getFilePaths(set: hrt.prefab.FilePath -> Void) {
-		super.getFilePaths(set);
-		if (refMatLib != null && refMatLib != "") set(refMatLib.substring(0, refMatLib.lastIndexOf("/")));
 	}
 
 	override function makeObject(parent3d:h3d.scene.Object):h3d.scene.Object {

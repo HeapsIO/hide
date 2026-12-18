@@ -1937,11 +1937,6 @@ class Emitter extends Object3D {
 		return files;
 	}
 
-	override function getFilePaths(set: hrt.prefab.FilePath -> Void) {
-		super.getFilePaths(set);
-		if( spriteSheet != null ) set(spriteSheet);
-	}
-
 	override function updateInstance(?propName : String ) {
 		super.updateInstance(propName);
 		var emitterObj = Std.downcast(local3d, EmitterObject);

@@ -77,9 +77,9 @@ class Prefab {
 	/**
 		The associated source file (an image, a 3D model, etc.) if the prefab type needs it.
 	**/
-	@:s public var source(default, set) : FilePath;
+	@:s public var source(default, set) : String;
 
-	public function set_source(newSource: FilePath) {
+	public function set_source(newSource: String) {
 		return source = newSource;
 	}
 
@@ -707,13 +707,6 @@ class Prefab {
 	**/
 	function getPreloadFiles() : Array<String> {
 		return source == null ? [] : [source];
-	}
-
-	/**
-		Calls set for each file referenced by this prefab. Not recursive.
-	**/
-	function getFilePaths(set: FilePath -> Void) : Void {
-		getFilePathsAuto(set);
 	}
 
 	/**

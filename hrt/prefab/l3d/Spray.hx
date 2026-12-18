@@ -1,7 +1,7 @@
 package hrt.prefab.l3d;
 
 typedef Source = {
-	var path: hrt.prefab.FilePath;
+	var path: String;
 	var isRef: Bool;
 }
 
@@ -66,12 +66,6 @@ class Spray extends Object3D {
 		return new SprayObject(this, parent3d);
 	}
 
-	override function getFilePaths(set: hrt.prefab.FilePath -> Void) {
-		super.getFilePaths(set);
-		for (s in sources)
-			if (s.path != null) set(s.path);
-	}
-
 	#if editor
 	override function postMakeInstance() {
 		super.postMakeInstance();
@@ -81,7 +75,7 @@ class Spray extends Object3D {
 
 	#if !editor
 
-	@:s var sources : Array<{ path : hrt.prefab.FilePath }> = [];
+	@:s var sources : Array<{ path : String }> = [];
 
 	override function makeInstance() {
 		super.makeInstance();

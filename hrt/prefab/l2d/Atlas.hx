@@ -4,7 +4,7 @@ package hrt.prefab.l2d;
 class Atlas extends Object2D {
 
 	// parameters
-	@:s var src : hrt.prefab.FilePath;
+	@:s var src : String;
 	@:s var fpsAnimation : Int = 30;
 	@:s var delayStart : Float = 0;
 	@:s var loop : Bool = false;

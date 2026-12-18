@@ -86,6 +86,9 @@ class Reference extends Object3D {
 		// hide_hl saves the Edit mode references itself in its save process
 		#if editor
 		if( !shared.isTempSave() && editMode == Edit && refInstance != null ) {
+			var sheditor = Std.downcast(shared, hide.prefab.ContextShared);
+			if( sheditor.editor != null ) sheditor.editor.watchIgnoreChanges(source);
+
 			var s = refInstance.serialize();
 			sys.io.File.saveContent(hide.Ide.inst.getPath(source), hide.Ide.inst.toJSON(s));
 		}
@@ -353,13 +356,10 @@ class Reference extends Object3D {
 	#if (editor || editor_hl)
 	/**
 		Returns an undo action that replaces the refInstance with a copy of `sourceInstance`, the edited content of
-		the same source file (from another reference in Edit mode, or reloaded from disk if `fromDisk`).
-		In Override mode, the overrides of this reference are kept.
-		In Edit mode, originalSource stays the disk version : the unsaved changes are kept on a disk reload, and
-		replaced by `sourceInstance` (which already contains them) otherwise.
+		the same source file (from another reference in Edit mode). In Override mode, the overrides of this reference are kept.
 		Must be recorded in an undo/redo step.
 	**/
-	public function editorSyncSourceAction(sourceInstance: Prefab, fromDisk = false) : (isUndo: Bool) -> Void {
+	public function editorSyncSourceAction(sourceInstance: Prefab) : (isUndo: Bool) -> Void {
 		var oldRef = getLoadedReference();
 
 		var sh = new ContextShared(source, null, null, true);
@@ -368,19 +368,13 @@ class Reference extends Object3D {
 		// serialize() shares untyped fields (like `props`) with sourceInstance, deep copy them so its edits don't leak in
 		var serializedData = sourceInstance.serialize();
 		var data : Dynamic = hrt.prefab.Diff.deepCopy(serializedData);
-
-		var keepLocalChanges = editMode == Override || (editMode == Edit && fromDisk);
-
-		// a failed refInstance keeps its overrides only in the overrides field
-		var localOverrides = !keepLocalChanges ? null : refInstance == null ? hrt.prefab.Diff.deepCopy(overrides) : computeDiffFromSource();
+		var localOverrides = editMode == Override ? computeDiffFromSource() : null;
 		if (localOverrides != null)
 			data = hrt.prefab.Diff.apply(data, localOverrides);
 		var prefab = Prefab.createFromDynamic(data, null, sh);
 
-		var keepOriginalSource = editMode == Edit && !fromDisk && oldRef.originalSource != null;
-
 		var newRef : LoadedReference = {
-			originalSource: keepOriginalSource ? oldRef.originalSource : editMode != None ? hrt.prefab.Diff.deepCopy(serializedData) : null,
+			originalSource: editMode != None ? hrt.prefab.Diff.deepCopy(serializedData) : null,
 			hasCycle: containsCycle(prefab),
 			prefab: prefab,
 			version: refInstanceVersion,

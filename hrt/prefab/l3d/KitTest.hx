@@ -64,12 +64,12 @@ class KitTest extends Object3D {
 	}
 
 	@:s var inputString : String;
-	@:s var filePath : hrt.prefab.FilePath;
+	@:s var filePath : String;
 
-	@:s var fileFile : hrt.prefab.FilePath;
-	@:s var fileTexture : hrt.prefab.FilePath;
-	@:s var fileModel : hrt.prefab.FilePath;
-	@:s var filePrefab : hrt.prefab.FilePath;
+	@:s var fileFile : String;
+	@:s var fileTexture : String;
+	@:s var fileModel : String;
+	@:s var filePrefab : String;
 
 	@:s var color : Int;
 	@:s var gradient : hrt.impl.Gradient.GradientData;

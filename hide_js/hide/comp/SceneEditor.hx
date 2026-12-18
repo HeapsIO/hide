@@ -1020,9 +1020,6 @@ class SceneEditor {
 	public var ide : hide.Ide;
 	public var event(default, null) : hxd.WaitEvent;
 	var hideList : Map<PrefabElement, Bool> = new Map();
-	var prefabsPaths : hrt.tools.ManyToMany<PrefabElement, hrt.prefab.FilePath> = new hrt.tools.ManyToMany();
-	var changedPaths : Map<hrt.prefab.FilePath, Bool> = [];
-	var reloadPathsTimer : haxe.Timer;
 	public var selectedPrefabs : Array<PrefabElement> = [];
 
 	public var root2d : h2d.Object = null;
@@ -1109,12 +1106,7 @@ class SceneEditor {
 		scene.onResize = function() {
 			if( cameraController2D != null ) cameraController2D.toTarget();
 			onResize();
-
-			if (scene.visible)
-				reloadPrefabFilePaths();
 		};
-
-		hide.tools.FileManager.inst.watchFileChange(fileChangeWatcher);
 
 		hide.tools.DragAndDrop.makeDropTarget(scene.element.get(0), onDropEvent);
 
@@ -1419,87 +1411,31 @@ class SceneEditor {
 		scene.dispose();
 		ruler?.dispose();
 		ruler = null;
-		hide.tools.FileManager.inst.unwatchFileChange(fileChangeWatcher);
-		reloadPathsTimer?.stop();
-		reloadPathsTimer = null;
-	}
-
-	function fileChangeWatcher(entry: hide.tools.FileManager.FileEntry) {
-		var path : hrt.prefab.FilePath = entry.getRelPath();
-		if (!prefabsPaths.iterLefts(path).hasNext())
-			return;
-
-		changedPaths.set(path, true);
-
-		if (scene.visible && reloadPathsTimer == null) {
-			reloadPathsTimer = haxe.Timer.delay(() -> {
-				reloadPathsTimer = null;
-				reloadPrefabFilePaths();
-			}, 100);
-		}
-	}
-
-	function reloadPrefabFilePaths() {
-		// collect first : rebuilding updates prefabsPaths
-		var toRebuild : Array<PrefabElement> = [];
-		for (path in changedPaths.keys()) {
-			scene.refreshFileCache(path);
-			for (p in prefabsPaths.iterLefts(path)) {
-				if (!toRebuild.contains(p))
-					toRebuild.push(p);
-			}
-		}
-		changedPaths.clear();
-
-		var refs : Array<Reference> = [];
-		var actions : Array<(isUndo: Bool) -> Void> = [];
-		var hasEditRef = false;
-
-		beginRebuild();
-		for (p in toRebuild) {
-			var ref = Std.downcast(p, Reference);
-			var diskInstance = ref == null ? null : try {
-				var res = hxd.res.Loader.currentInstance.load(ref.source).toPrefab();
-				hrt.prefab.Prefab.createFromDynamic(@:privateAccess res.loadData(), null, new ContextShared(ref.source, null, null, true));
-			} catch (e) null;
-
-			if (diskInstance == null) {
-				queueRebuild(p);
-				continue;
-			}
-
-			refs.push(ref);
-			actions.push(ref.editorSyncSourceAction(diskInstance, true));
-			if (ref.editMode == Edit)
-				hasEditRef = true;
-		}
-		endRebuild();
-
-		if (actions.length == 0)
-			return;
-
-		function exec(isUndo: Bool) {
-			beginRebuild();
-			for (i in 0...actions.length) {
-				var i = isUndo ? actions.length - i - 1 : i;
-				removeInstance(refs[i], false);
-				actions[i](isUndo);
-				queueRebuild(refs[i]);
-			}
-			endRebuild();
-			refreshTree(All);
-
-			if (isUndo && hasEditRef)
-				ide.quickMessage("Reference in edit mode was reset to a previous version. Saving the scene will revert the prefab to that version");
-		}
-		exec(false);
-		undo.change(Custom(exec));
+		clearWatches();
 	}
 
 	function set_camera2D(b) {
 		if( cameraController != null ) cameraController.visible = !b;
 		if( cameraController2D != null ) cameraController2D.visible = b;
 		return camera2D = b;
+	}
+
+	public function onResourceChanged(lib : hxd.fmt.hmd.Library) {
+
+		var models = sceneData.findAll(PrefabElement);
+		var toRebuild : Array<PrefabElement> = [];
+		for(m in models) {
+			if(Ide.inst.getPath(m.source) == Reflect.getProperty(lib.resource.entry, "originalPath")) {
+				if (toRebuild.indexOf(m) < 0) {
+					toRebuild.push(m);
+				}
+			}
+		}
+
+		for(m in toRebuild) {
+			removeInstance(m);
+			makePrefab(m);
+		}
 	}
 
 	public dynamic function onResize() {
@@ -2729,6 +2665,38 @@ class SceneEditor {
 		selectElements(selectedPrefabs, Nothing);
 	}
 
+	var refWatches : Map<String,{ callb : Void -> Void, ignoreCount : Int }> = [];
+
+	public function watchIgnoreChanges( source : String ) {
+		var w = refWatches.get(source);
+		if( w == null ) return;
+		w.ignoreCount++;
+	}
+
+	public function watch( source : String ) {
+		var w = refWatches.get(source);
+		if( w != null ) return;
+		w = { callb : function() {
+			if( w.ignoreCount > 0 ) {
+				w.ignoreCount--;
+				return;
+			}
+			if( view.modified && !ide.confirm('${source} has been modified, reload and ignore local changes?') )
+				return;
+			view.undo.clear();
+			view.rebuild();
+		}, ignoreCount : 0 };
+		refWatches.set(source, w);
+		ide.fileWatcher.register(source, w.callb, false, scene.element);
+	}
+
+	function clearWatches() {
+		var prev = refWatches;
+		refWatches = [];
+		for( source => w in prev )
+			ide.fileWatcher.unregister(source, w.callb);
+	}
+
 	function teardownRenderer() {
 		scene.s3d.renderer.dispose();
 		scene.s3d.renderer = h3d.mat.MaterialSetup.current.createRenderer();
@@ -2877,7 +2845,6 @@ class SceneEditor {
 			refreshRenderPropsStack ++;
 
 			renderPropsRoot = renderPropsRoot.make();
-			updatePrefabPaths(renderPropsRoot);
 
 			refreshRenderPropsStack --;
 
@@ -2907,6 +2874,8 @@ class SceneEditor {
 	}
 
 	public function refreshScene() {
+
+		clearWatches();
 
 		if (root2d != null) root2d.remove();
 		if (root3d != null) root3d.remove();
@@ -3635,13 +3604,7 @@ class SceneEditor {
 		}
 	}
 
-	function updatePrefabPaths(p: PrefabElement) {
-		prefabsPaths.removeLeft(p);
-		p.getFilePaths((path) -> prefabsPaths.insert(p, path));
-	}
-
 	public function onPrefabChange(p: PrefabElement, ?pname: String) {
-		updatePrefabPaths(p);
 		applySceneStyle(p);
 
 		if(p != sceneData)
@@ -3732,7 +3695,6 @@ class SceneEditor {
 			}
 
 			removeInteractive(e);
-			prefabsPaths.removeLeft(e);
 		}
 
 		var parent = elt.parent;
@@ -5675,7 +5637,6 @@ class SceneEditor {
 				throw "current3d is not in scene";
 			prefab.setEditor(this, this.scene);
 			prefab.make();
-			updatePrefabPaths(prefab);
 		}
 
 		for( p in prefab.flatten(null, null) ) {
@@ -5705,7 +5666,6 @@ class SceneEditor {
 			return;
 		}
 		p.make(p.shared);
-		updatePrefabPaths(p);
 	}
 
 	function isMatLib() {

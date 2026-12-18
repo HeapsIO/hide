@@ -5,7 +5,7 @@ class Bitmap extends Object2D {
 
 	// parameters
 	@:s var color : Int = 0xFFFFFF;
-	@:s var src : hrt.prefab.FilePath;
+	@:s var src : String;
 	@:s var dx : Float = 0;
 	@:s var dy : Float = 0;
 

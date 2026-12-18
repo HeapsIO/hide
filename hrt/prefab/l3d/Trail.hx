@@ -20,11 +20,6 @@ class Trail extends Object3D {
 		return tr;
 	}
 
-	override function getFilePaths(set: hrt.prefab.FilePath -> Void) {
-		super.getFilePaths(set);
-		if (data?.texture != null) set(data.texture);
-	}
-
 	#if editor
 
 	override function getHideProps():hide.prefab.HideProps {
