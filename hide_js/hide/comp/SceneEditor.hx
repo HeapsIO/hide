@@ -247,6 +247,7 @@ class ViewportOverlaysPopup extends hide.comp.Popup {
 			var group = content.find("#debug");
 			addButton("Scene Info", "info-circle", "sceneInformationToggle", () -> editor.updateStatusTextVisibility()).appendTo(group);
 			addButton("Wireframe", "connectdevelop", "wireframeToggle", () -> editor.updateWireframe()).appendTo(group);
+			addButton("Benchmark", "tachometer", "benchmarkToggle", () -> editor.updateBenchmark()).appendTo(group);
 			addButton("Disable Scene Render", "eye-slash", "tog-scene-render", () -> {}).appendTo(group);
 		}
 
@@ -965,6 +966,7 @@ class SceneEditor {
 	var rootDebugCollider : h3d.scene.Object = null;
 
 	var statusText : js.html.Element;
+	var markBeforeBenchmark : String -> Void;
 	var ready = false;
 	var readyDelayed : Array<() -> Void> = [];
 
@@ -1074,6 +1076,10 @@ class SceneEditor {
 			}
 		});
 		view.keys.register("sceneeditor.gatherToMouse", {name: "Gather to mouse", category: "Scene"}, gatherToMouse);
+		view.keys.register("sceneeditor.benchmarkToggle", {name: "Toggle benchmark", category: "Scene"}, function() {
+			ide.projectUserConfig.set("sceneeditor.benchmarkToggle", !ide.currentConfig.get("sceneeditor.benchmarkToggle", false));
+			updateBenchmark();
+		});
 		view.keys.register("sceneeditor.radialViewModes", {name: "Radial view modes", category: "Scene"}, function() {
 			var renderer = Std.downcast(@:privateAccess scene.s3d.renderer, h3d.scene.pbr.Renderer);
 			var shader = @:privateAccess renderer.slides.shader;
@@ -1139,6 +1145,7 @@ class SceneEditor {
 		updateIconsVisibility();
 		updateStatusTextVisibility();
 		updateWireframe();
+		updateBenchmark();
 		updateBackgroundColor();
 	}
 
@@ -1155,6 +1162,38 @@ class SceneEditor {
 	public function updateWireframe() {
 		var visible = getOrInitConfig("sceneeditor.wireframeToggle", false) && showOverlays;
 		setWireframe(visible);
+	}
+
+	public function updateBenchmark() {
+		var visible = getOrInitConfig("sceneeditor.benchmarkToggle", false) && showOverlays;
+		if (visible == (scene.benchmarks.length > 0))
+			return;
+
+		if (visible) {
+			scene.setCurrent();
+			for (measureCpu in [false, true]) {
+				var bench = new h3d.impl.Benchmark();
+				bench.measureCpu = measureCpu;
+				scene.s2d.add(bench, 10);
+
+				// DX12 supports timestamp queries without reporting the feature
+				#if dx12 bench.enable = true; #end
+
+				scene.benchmarks.push(bench);
+			}
+
+			markBeforeBenchmark = scene.s3d.mark;
+			scene.s3d.mark = (name) -> {
+				for (b in scene.benchmarks)
+					b.measure(name);
+				markBeforeBenchmark(name);
+			};
+		} else {
+			scene.s3d.mark = markBeforeBenchmark;
+			for (b in scene.benchmarks)
+				b.remove();
+			scene.benchmarks = [];
+		}
 	}
 
 	public function updateJointsVisibility() {
@@ -5561,6 +5600,12 @@ class SceneEditor {
 			customEditor.update(dt);
 
 		ruler?.update(dt);
+
+		var benchY = scene.s2d.height;
+		for (b in scene.benchmarks) {
+			benchY -= b.height;
+			b.y = benchY;
+		}
 
 		updateGuide2d();
 

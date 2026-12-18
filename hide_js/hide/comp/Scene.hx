@@ -28,6 +28,7 @@ class Scene extends hide.comp.Component implements h3d.IDrawable {
 	public var height(get, never) : Int;
 	public var s2d : h2d.Scene;
 	public var s3d : h3d.scene.Scene;
+	public var benchmarks : Array<h3d.impl.Benchmark> = [];
 	public var sevents : hxd.SceneEvents;
 	public var speed : Float = 1.0;
 	public var isPaused = false;
@@ -844,8 +845,12 @@ class Scene extends hide.comp.Component implements h3d.IDrawable {
 		if (Ide.inst.currentConfig.get("sceneeditor.tog-scene-render", false))
 			return;
 
+		for (b in benchmarks)
+			b.begin();
 		s3d.render(e);
 		s2d.render(e);
+		for (b in benchmarks)
+			b.end();
 	}
 
 	public function setRenderProps(path: String) {

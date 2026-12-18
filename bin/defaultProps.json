@@ -103,6 +103,7 @@
 	"key.sceneeditor.gridToggle": "G",
 	"key.sceneeditor.toggleLayout": "Tab",
 	"key.sceneeditor.gatherToMouse": "Ctrl-Shift-F",
+	"key.sceneeditor.benchmarkToggle": "F6",
 	"key.sceneeditor.radialViewModes": "Alt-V",
 	"key.sceneeditor.selectionMode": "V",
 	"key.sceneeditor.translationMode": "W",
