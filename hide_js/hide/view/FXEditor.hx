@@ -640,7 +640,8 @@ class FXEditor extends hide.view.FileView {
 
 		tools.addSeparator();
 
-		tools.addPopup(null, "Render Props", (e) -> new hide.comp.SceneEditor.RenderPropsPopup(e, this, sceneEditor, true), null);
+		var renderPropsButton = tools.addButton(null, "Render Props").get(0);
+		renderPropsButton.addEventListener("click", (_) -> sceneEditor.openRenderPropsMenu(renderPropsButton));
 
 
 		tools.addSeparator();

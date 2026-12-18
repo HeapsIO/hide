@@ -498,7 +498,7 @@ class Prefab extends hide.view.FileView {
 				<hide-group>
 					<hide-button class="dropdown" onmenu={popup((e) -> new hide.comp.SceneEditor.ViewModePopup(e, renderer, sceneEditor))} label="View Modes"/>
 					<hide-button class="dropdown" onmenu={(e) -> filtersMenu(cast e.currentTarget)} label="Filters"/>
-					<hide-button class="dropdown" onmenu={popup((e) -> new hide.comp.SceneEditor.RenderPropsPopup(e, this, sceneEditor, true))} label="Render props"/>
+					<hide-button class="dropdown" onmenu={(e) -> sceneEditor.openRenderPropsMenu(cast e.currentTarget)} label="Render props"/>
 				</hide-group>
 				<hide-button title="Help" onmenu={popup((e) -> new hide.comp.SceneEditor.HelpPopup(e, sceneEditor))} icon={HideRes.icon.question_mark}/>
 			</hide-toolbar>

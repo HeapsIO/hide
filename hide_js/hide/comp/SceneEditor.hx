@@ -5178,6 +5178,76 @@ class SceneEditor {
 	}
 
 	var queuedRefreshRenderProps = false;
+	public function openRenderPropsMenu(element: js.html.Element) {
+		var items : Array<hrt.ui.HuiMenu.MenuItem> = [];
+		var options : hide.comp.ContextMenu.MenuOptions = { search: Visible };
+
+		if (previousSceneRenderProps != null) {
+			var path = previousSceneRenderProps.getAbsPath(false, true);
+			items.push({ label: 'A render props ($path) already exists in the scene.', enabled: false });
+			hide.comp.ContextMenu.createDropdown(element, items, options);
+			return;
+		}
+
+		var tmpView : Dynamic = cast Std.downcast(view, hide.view.Prefab);
+		if (tmpView == null)
+			tmpView = cast Std.downcast(view, hide.view.FXEditor);
+
+		if (tmpView != null) {
+			var editRp : Bool = Ide.inst.currentConfig.get("sceneeditor.renderprops.edit", false);
+			items.push({
+				label: "Edit render props",
+				checked: editRp,
+				stayOpen: true,
+				click: () -> {
+					editRp = !editRp;
+					Ide.inst.projectUserConfig.set("sceneeditor.renderprops.edit", editRp);
+					tmpView.setRenderPropsEditionVisibility(editRp);
+
+					if (renderPropsRoot != null) {
+						removeInstance(renderPropsRoot);
+
+						selectElements([]);
+						renderPropsRoot = null;
+						queueRefreshRenderProps();
+					}
+				},
+			});
+			items.push({ isSeparator: true });
+		}
+
+		var renderProps = view.config.get("scene.renderProps");
+
+		if (renderProps is String) {
+			items.push({ label: (renderProps : String), tooltip: (renderProps : String), radio: () -> true, stayOpen: true, searchInclude: true });
+		}
+		else if (renderProps is Array) {
+			var a_renderProps = cast (renderProps, Array<Dynamic>);
+			for (idx in 0...a_renderProps.length) {
+				var rp = a_renderProps[idx];
+				items.push({
+					label: rp.name,
+					tooltip: rp.value,
+					radio: () -> {
+						var selected : Dynamic = view.fileState.get("renderProps");
+						return selected == null ? idx == 0 : rp.value == selected.value;
+					},
+					stayOpen: true,
+					searchInclude: true,
+					click: () -> {
+						view.fileState.set("renderProps", rp);
+						queueRefreshRenderProps();
+					},
+				});
+			}
+		}
+		else {
+			items.push({ label: "No render props detected in .json file.", enabled: false });
+		}
+
+		hide.comp.ContextMenu.createDropdown(element, items, options);
+	}
+
 	var queuedRenderProps : hrt.prefab.RenderProps = null;
 	var refreshRenderPropsStack = 0;
 	public function queueRefreshRenderProps(?rp: hrt.prefab.RenderProps) {
