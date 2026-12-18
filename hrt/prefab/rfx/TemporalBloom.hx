@@ -123,7 +123,7 @@ class TemporalBloom extends RendererFX {
 				}
 			}
 
-			var source = r.allocTarget("source", false, baseSize, RGBA16F);
+			var source = r.allocTransientTarget("source", false, baseSize, RGBA16F);
 			ctx.engine.pushTarget(source);
 			thresholdPass.shader.hdr = ctx.getGlobal("hdrMap");
 			thresholdPass.shader.threshold = threshold;
@@ -159,29 +159,38 @@ class TemporalBloom extends RendererFX {
 			var curTarget : h3d.mat.Texture = source;
 			for( i in 0 ... count ) {
 				curSize *= 0.5;
-				var prevTarget = curTarget;
-				curTarget = r.allocTarget("dso_"+i, false, curSize, RGBA16F);
-				ctx.engine.pushTarget(curTarget);
-				downScale.shader.source = prevTarget;
-				downScale.shader.halfPixel.set(1.0 / prevTarget.width, 1.0 / prevTarget.height);
+				var target = r.allocTransientTarget("dso_"+i, false, curSize, RGBA16F);
+				ctx.engine.pushTarget(target);
+				downScale.shader.source = curTarget;
+				downScale.shader.halfPixel.set(1.0 / curTarget.width, 1.0 / curTarget.height);
 				downScale.render();
 				ctx.engine.popTarget();
+				r.releaseTransientTarget(curTarget);
+				curTarget = target;
 			}
-			for( i in 0 ... count ) {
+			for( i in 0 ... count - 1 ) {
 				curSize *= 2.0;
-				var prevTarget = curTarget;
-				curTarget = r.allocTarget("uso_"+i, false, curSize, RGBA16F);
-				ctx.engine.pushTarget(curTarget);
-				upScale.shader.source = prevTarget;
-				upScale.shader.halfPixel.set(1.0 / prevTarget.width, 1.0 / prevTarget.height);
-				upScale.render();
-				ctx.engine.popTarget();
+				var target = r.allocTransientTarget("uso_"+i, false, curSize, RGBA16F);
+				upScaleTo(ctx, curTarget, target);
+				r.releaseTransientTarget(curTarget);
+				curTarget = target;
 			}
+			var bloom = r.allocTarget("uso_"+(count - 1), false, baseSize, RGBA16F);
+			upScaleTo(ctx, curTarget, bloom);
+			r.releaseTransientTarget(curTarget);
 
-			tonemap.bloomTexture = curTarget;
+			tonemap.bloomTexture = bloom;
 			r.addShader(tonemap);
 			ctx.engine.driver.endEvent();
 		}
+	}
+
+	function upScaleTo( ctx : h3d.scene.RenderContext, src : h3d.mat.Texture, dst : h3d.mat.Texture ) {
+		ctx.engine.pushTarget(dst);
+		upScale.shader.source = src;
+		upScale.shader.halfPixel.set(1.0 / src.width, 1.0 / src.height);
+		upScale.render();
+		ctx.engine.popTarget();
 	}
 
 	#if editor
