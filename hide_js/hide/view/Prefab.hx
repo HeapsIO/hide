@@ -12,42 +12,6 @@ import hide.comp.cdb.DataFiles;
 
 
 
-class FiltersPopup extends hide.comp.Popup {
-	var editor:Prefab;
-	public function new(?parent:Element, editor:Prefab, filters:Map<String, Bool>, type:String) {
-		super(parent);
-		this.editor = editor;
-		element.addClass("settings-popup");
-		element.css("max-width", "300px");
-
-		var form_div = new Element("<div>").addClass("form-grid").appendTo(element);
-
-		{
-			for (typeid in filters.keys()) {
-				var on = filters[typeid];
-				var input = new Element('<input type="checkbox" id="$typeid" value="$typeid"/>');
-				if (on)
-					input.get(0).toggleAttribute("checked", true);
-
-				input.change((e) -> {
-					@:privateAccess editor.sceneFiltersChanged();
-					var on = !filters[typeid];
-					filters.set(typeid, on);
-
-					switch (type) {
-						case "Graphics":
-							@:privateAccess editor.applyGraphicsFilter(typeid, on);
-						case "Scene":
-							@:privateAccess editor.applySceneFilter(typeid, on);
-					}
-				});
-				form_div.append(input);
-				var nameCap = typeid.substr(0, 1).toUpperCase() + typeid.substr(1);
-				form_div.append(new Element('<label for="$typeid" class="left">$nameCap</label>'));
-			}
-		}
-	}
-}
 @:access(hide.view.Prefab)
 class PrefabSceneEditor extends hide.comp.SceneEditor {
 	var parent : Prefab;
@@ -533,8 +497,7 @@ class Prefab extends hide.view.FileView {
 
 				<hide-group>
 					<hide-button class="dropdown" onmenu={popup((e) -> new hide.comp.SceneEditor.ViewModePopup(e, renderer, sceneEditor))} label="View Modes"/>
-					<hide-button class="dropdown" onmenu={popup((e) -> new FiltersPopup(e, this, graphicsFilters, "Graphics"))} label="Graphics filters"/>
-					<hide-button class="dropdown" onmenu={popup((e) -> new FiltersPopup(e, this, sceneFilters, "Scene"))} label="Scene filters"/>
+					<hide-button class="dropdown" onmenu={(e) -> filtersMenu(cast e.currentTarget)} label="Filters"/>
 					<hide-button class="dropdown" onmenu={popup((e) -> new hide.comp.SceneEditor.RenderPropsPopup(e, this, sceneEditor, true))} label="Render props"/>
 				</hide-group>
 				<hide-button title="Help" onmenu={popup((e) -> new hide.comp.SceneEditor.HelpPopup(e, sceneEditor))} icon={HideRes.icon.question_mark}/>
@@ -608,6 +571,32 @@ class Prefab extends hide.view.FileView {
 				{checked: selfOnlyTransform, click: () -> selfOnlyTransform = !selfOnlyTransform, label:"Keep Child Transforms", tooltip: "Transforming an object via the gizmo will keep its children in place. Doesn't work for objects that have", stayOpen: true}
 			]
 		);
+	}
+
+	function filtersMenu(e: js.html.Element) {
+		var items : Array<hrt.ui.HuiMenu.MenuItem> = [];
+
+		function addCategory(label: String, filters: Map<String, Bool>, apply: (String, Bool) -> Void) {
+			items.push({label: label, isSeparator: true});
+			for (typeid in filters.keys()) {
+				items.push({
+					label: typeid.substr(0, 1).toUpperCase() + typeid.substr(1),
+					checked: filters[typeid],
+					stayOpen: true,
+					click: () -> {
+						sceneFiltersChanged();
+						var on = !filters[typeid];
+						filters.set(typeid, on);
+						apply(typeid, on);
+					},
+				});
+			}
+		}
+
+		addCategory("Graphics", graphicsFilters, applyGraphicsFilter);
+		addCategory("Scene", sceneFilters, applySceneFilter);
+
+		hide.comp.ContextMenu.createDropdown(e, items);
 	}
 
 	function resetCamera( top : Bool ) {
@@ -909,73 +898,6 @@ class Prefab extends hide.view.FileView {
 		for(f in filters) {
 			viewModes.set(f, false);
 		}
-	}
-
-	function filtersToMenuItem(filters : Map<String, Bool>, type : String) : Array<hrt.ui.HuiMenu.MenuItem> {
-		var content : Array<hrt.ui.HuiMenu.MenuItem> = [];
-		var initDone = false;
-		for(typeid in filters.keys()) {
-			if ( type == "View" ) {
-				content.push({label : typeid, click : function() {
-					var r = Std.downcast(scene.s3d.renderer, h3d.scene.pbr.Renderer);
-					if ( r == null )
-						return;
-					var slides = @:privateAccess r.slides;
-					if ( slides == null )
-						return;
-					switch(typeid) {
-						case "LIT":
-							r.displayMode = Pbr;
-						case "Full":
-							r.displayMode = Debug;
-							slides.shader.mode = Full;
-						case "Albedo":
-							r.displayMode = Debug;
-							slides.shader.mode = Albedo;
-						case "Normal":
-							r.displayMode = Debug;
-							slides.shader.mode = Normal;
-						case "Roughness":
-							r.displayMode = Debug;
-							slides.shader.mode = Roughness;
-						case "Metalness":
-							r.displayMode = Debug;
-							slides.shader.mode = Metalness;
-						case "Emissive":
-							r.displayMode = Debug;
-							slides.shader.mode = Emissive;
-						case "AO":
-							r.displayMode = Debug;
-							slides.shader.mode = AO;
-						case "Shadows":
-							r.displayMode = Debug;
-							slides.shader.mode = Shadow;
-						case "Performance":
-							r.displayMode = Performance;
-						case "Velocity":
-							r.displayMode = Performance;
-						default:
-					}
-				}
-				});
-			} else {
-				content.push({label : typeid, checked : filters[typeid], click : function() {
-					var on = !filters[typeid];
-					filters.set(typeid, on);
-				if(initDone)
-					switch (type){
-						case "Graphics":
-							applyGraphicsFilter(typeid, on);
-						case "Scene":
-							applySceneFilter(typeid, on);
-					}
-
-				content.find(function(item) return item.label == typeid).checked = on;
-				}});
-			}
-		}
-		initDone = true;
-		return content;
 	}
 
 	function onPrefabChange(p: PrefabElement, ?pname: String) {

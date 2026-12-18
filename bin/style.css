@@ -3970,6 +3970,7 @@ body.kit-sub-window.popup-sub-window {
 		position: absolute;
 		inset-block-start: 0;
 		inset-inline: 0;
+		padding-inline-end: 128px;
 		z-index: 1;
 		display: flex;
 		justify-content: space-between;
