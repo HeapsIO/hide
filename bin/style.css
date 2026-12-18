@@ -6904,7 +6904,7 @@ file-browser {
 		}
 	}
 
-	hide-content[hidden], hide-toolbar[hidden], .left[hidden], .right[hidden] {
+	hide-contents[hidden], hide-toolbar[hidden], .left[hidden], .right[hidden] {
 		display: none;
 	}
 

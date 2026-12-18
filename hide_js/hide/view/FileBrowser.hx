@@ -802,6 +802,22 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 			}
 		}, true);
 
+		browser.addEventListener("keydown", (e: js.html.KeyboardEvent) -> {
+			var searchFocused = search.hasFocus();
+			if (e.key != "Escape" || e.defaultPrevented || (searchString.length == 0 && !searchFocused))
+				return;
+
+			e.stopPropagation();
+			e.preventDefault();
+
+			if (searchString.length > 0)
+				search.setValue("");
+			if (searchFocused) {
+				var target = rightPanel.hidden ? fancyTree : fancyGallery;
+				target.element.get(0).focus();
+			}
+		});
+
 		fancyGallery?.remove();
 		fancyGallery = new hide.comp.FancyGallery<FileEntry>(null, new Element(galleryElement));
 		fancyGallery.getItems = () -> {
