@@ -4017,7 +4017,7 @@ body.kit-sub-window.popup-sub-window {
 
 	margin: 4px;
 	padding: 4px;
-	background-color: rgba(20,20,20,0.2);
+	background-color: rgba(20,20,20,0.5);
 	border-radius: var(--theme-border-radius);
 	color: var(--color-text);
 	font-variant-numeric: tabular-nums;
@@ -4030,6 +4030,9 @@ body.kit-sub-window.popup-sub-window {
 
 	> .value {
 		text-align: end;
+
+		/* Longest displayMetric value ("1 234 MB"), plus margin for wider prefixes */
+		min-inline-size: 9ch;
 	}
 }
 

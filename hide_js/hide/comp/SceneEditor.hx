@@ -1270,21 +1270,52 @@ class SceneEditor {
 		return endStr;
 	}
 
+	/**
+		Format `value` rounded as an int of at most `precision` digits, followed by the smallest SI prefix (one per power of `multiplier`) that fits.
+		Left padded so results of the same precision and unit have the same length.
+	**/
+	static public function displayMetric(value : Float, unit = "", precision = 4, multiplier = 1000) : String {
+		var prefixes = [" ", "k", "M", "G", "T", "P", "E"];
+
+		var abs = Math.abs(value);
+		var maxMantissa = Math.pow(10, precision);
+		var exp = 0;
+		var mantissa = Math.fround(abs);
+		while (mantissa >= maxMantissa && exp < prefixes.length - 1) {
+			exp++;
+			mantissa = Math.fround(abs / Math.pow(multiplier, exp));
+		}
+
+		var digits = Std.string(mantissa);
+		var str = value < 0 ? "-" : "";
+		for (i in 0...digits.length) {
+			if (i > 0 && (digits.length - i) % 3 == 0)
+				str += " ";
+			str += digits.charAt(i);
+		}
+
+		if (exp > 0 || unit != "")
+			str += " " + prefixes[exp] + unit;
+
+		var groupSpaces = Std.int((precision - 1) / 3);
+		return StringTools.lpad(str, " ", precision + groupSpaces + 2 + unit.length);
+	}
+
 	function updateStats() {
 		if( !statusText.hidden ) {
 			var memStats = scene.engine.mem.stats();
 
 
 			statusText.replaceChildren();
-			addStat("Scene objects", splitCentaines(scene.s3d.getObjectsCount()));
-			addStat("Interactives", splitCentaines(interactives.count()));
-			addStat("Interactives 2d", splitCentaines(interactives2d.count()));
-			addStat("Triangles", splitCentaines(Std.int(scene.engine.drawTriangles)));
-			addStat("Buffers", splitCentaines(memStats.bufferCount));
-			addStat("Textures", splitCentaines(memStats.textureCount));
 			addStat("FPS", '${Math.round(@:privateAccess scene.engine.realFps)}');
-			addStat("Draw Calls", splitCentaines(scene.engine.drawCalls));
-			addStat("V Ram", '${Std.int(memStats.totalMemory / (1024 * 1024))} Mb');
+			addStat("V Ram", displayMetric(memStats.totalMemory, "B", 4, 1024));
+			addStat("Buffers", displayMetric(memStats.bufferCount));
+			addStat("Textures", displayMetric(memStats.textureCount));
+			addStat("Triangles", displayMetric(scene.engine.drawTriangles));
+			addStat("Draw Calls", displayMetric(scene.engine.drawCalls));
+			addStat("Scene objects", displayMetric(scene.s3d.getObjectsCount()));
+			addStat("Interactives", displayMetric(interactives.count()));
+			addStat("Interactives 2d", displayMetric(interactives2d.count()));
 		}
 		haxe.Timer.delay(function() event.wait(0.5, updateStats), 0);
 	}
