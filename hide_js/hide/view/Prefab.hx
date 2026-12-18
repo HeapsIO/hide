@@ -64,18 +64,6 @@ class PrefabSceneEditor extends hide.comp.SceneEditor {
 	}
 
 
-	override function getViewportAxisTop() : Float {
-		if (parent.layoutToolbar == null)
-			return 0;
-
-		var canvas = scene.canvas.getBoundingClientRect();
-		var toolbar = parent.layoutToolbar.getBoundingClientRect();
-		// Over the inspector when the columns are shown
-		if (toolbar.left >= canvas.right)
-			return 0;
-		return Math.max(0, toolbar.bottom - canvas.top) * scene.s2d.height / canvas.height;
-	}
-
 	override function applySceneStyle(p:PrefabElement) {
 		parent.applySceneStyle(p);
 	}
@@ -460,6 +448,7 @@ class Prefab extends hide.view.FileView {
 			columnsToggle.title = '${visible ? "Hide" : "Show"} Tree & Props (${config.get("key.sceneeditor.toggleLayout")})';
 			columnsToggle.querySelector("hide-icon").style.transform = visible ? "" : "scaleX(-1)";
 		}
+		columnLayoutToggle?.style.display = visible ? null : "none";
 		ide.globalState.set("sceneEditor.colsVisible", visible);
 		@:privateAccess if( scene.window != null) scene.window.checkResize();
 	}

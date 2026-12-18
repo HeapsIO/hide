@@ -17,8 +17,7 @@ class ViewportAxis extends h2d.Object {
 	var backgroundColor : Int = 0;
 	var gizmo : h3d.scene.Object;
 
-	/** Polled on each sync, in parent scene pixels **/
-	public var getTop : () -> Float;
+	public var autoPos = true;
 
 	public function new(parentSceneCam : h3d.Camera, parentSceneCamCtrl : h3d.scene.CameraController, ?parent : h2d.Object) {
 		super(parent);
@@ -117,7 +116,8 @@ class ViewportAxis extends h2d.Object {
 	override function sync(ctx : h2d.RenderContext) {
 		super.sync(ctx);
 
-		setPosition(parentScene.width - 128, getTop != null ? getTop() : 0);
+		if (autoPos)
+			setPosition(parentScene.width - 128, 0);
 
 		s3d.camera.target = gizmo.getPosition();
 		s3d.camera.pos = parentSceneCam.getForward() * -10;

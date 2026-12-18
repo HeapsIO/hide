@@ -3950,6 +3950,7 @@ body.kit-sub-window.popup-sub-window {
 		inset-inline-end: 0;
 		z-index: 2;
 		--button-size: tiny;
+		padding: 1px;
 	}
 
 	> .scene-partition {

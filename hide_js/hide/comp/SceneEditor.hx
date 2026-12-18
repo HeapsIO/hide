@@ -1270,11 +1270,6 @@ class SceneEditor {
 		return endStr;
 	}
 
-	/** In s2d pixels **/
-	function getViewportAxisTop() : Float {
-		return 0;
-	}
-
 	function updateStats() {
 		if( !statusText.hidden ) {
 			var memStats = scene.engine.mem.stats();
@@ -1825,7 +1820,6 @@ class SceneEditor {
 		makeGuide2d();
 
 		viewportAxis = new hrt.tools.ViewportAxis(scene.s3d.camera, cameraController, scene.s2d);
-		viewportAxis.getTop = getViewportAxisTop;
 
 		for (callback in readyDelayed) {
 			callback();
