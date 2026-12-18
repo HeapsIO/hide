@@ -26,6 +26,19 @@ class FancySearch extends hide.comp.Component {
 
 		input = cast element.get(0).querySelector(".search-field");
 
+		var clearButton = hide.html.comp.Button.create();
+		clearButton.className = "clear-button transparent button-tiny";
+		clearButton.title = "Clear search";
+		clearButton.setAttribute("aria-label", "Clear search");
+		clearButton.icon = Std.string(HideRes.icon.close);
+		clearButton.onclick = (_) -> {
+			setValue("");
+			onClear();
+		}
+		element.get(0).append(clearButton);
+
+		input.addEventListener("input", refreshClearButton);
+
 		input.oninput = (e) -> {
 			function register(signature : Int) {
 				if (signature != currentRegisterSignature || input.value == "" || searchHistory[searchHistory.length - 1] == input.value)
@@ -59,15 +72,21 @@ class FancySearch extends hide.comp.Component {
 			if (up) {
 				searchIdx = Std.int(hxd.Math.max(0, searchIdx - 1));
 				input.value = searchHistory[searchIdx];
+				refreshClearButton();
 				onSearch(e.target.value, true);
 			}
 
 			if (down) {
 				searchIdx = Std.int(hxd.Math.min(searchIdx + 1, searchHistory.length));
 				input.value = searchIdx == searchHistory.length ? "" : searchHistory[searchIdx];
+				refreshClearButton();
 				onSearch(e.target.value, true);
 			}
 		}
+	}
+
+	function refreshClearButton() {
+		element.get(0).classList.toggle("has-search", input.value != "");
 	}
 
 	public function getValue() {
@@ -76,10 +95,16 @@ class FancySearch extends hide.comp.Component {
 
 	public function setValue(value: String) {
 		input.value = value;
+		refreshClearButton();
 		onSearch(value, true);
 	}
 
 	public dynamic function onSearch(search: String, enter: Bool) : Void {};
+
+	/** Called after the clear button emptied the search. Focuses the closest focusable ancestor by default. **/
+	public dynamic function onClear() : Void {
+		element.get(0).parentElement?.closest("[tabindex]")?.focus();
+	}
 
 	public function hasFocus() : Bool {
 		return js.Browser.document.activeElement ==  input;

@@ -792,6 +792,11 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 		});
 		resizeObserver.observe(leftPanel);
 
+		function focusContent() {
+			var target = rightPanel.hidden ? fancyTree : fancyGallery;
+			target.element.get(0).focus();
+		}
+
 		// Captured before the trees, which would open their own search bar
 		browser.addEventListener("keydown", (e: js.html.KeyboardEvent) -> {
 			if (hide.ui.Keys.matchJsEvent("search", e, ide.currentConfig)) {
@@ -812,11 +817,11 @@ class FileBrowser extends hide.ui.View<FileBrowserState> {
 
 			if (searchString.length > 0)
 				search.setValue("");
-			if (searchFocused) {
-				var target = rightPanel.hidden ? fancyTree : fancyGallery;
-				target.element.get(0).focus();
-			}
+			if (searchFocused)
+				focusContent();
 		});
+
+		search.onClear = focusContent;
 
 		fancyGallery?.remove();
 		fancyGallery = new hide.comp.FancyGallery<FileEntry>(null, new Element(galleryElement));

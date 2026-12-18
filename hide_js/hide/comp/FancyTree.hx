@@ -150,6 +150,7 @@ class FancyTree<TreeItem> extends hide.comp.Component {
 			currentSearch = search.toLowerCase();
 			queueRefresh(Search);
 		}
+		searchBar.onClear = () -> element.get(0).focus();
 
 		searchBarClosable.onClose = () -> {
 			onSearchClose();
