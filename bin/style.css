@@ -5559,6 +5559,13 @@ hide-popover {
 
 .radial-menu {
 	position: absolute;
+	inset: unset;
+	margin: 0;
+	padding: 0;
+	border: none;
+	background: transparent;
+	overflow: visible;
+	color: var(--color-text);
 	width: 500px;
 	height: 500px;
 	pointer-events: none;
