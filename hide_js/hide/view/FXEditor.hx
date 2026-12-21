@@ -846,6 +846,8 @@ class FXEditor extends hide.view.FileView {
 				t.addMarker(ev.name, frame, duration, 0x9B7CF2, Std.string(HideRes.icon.play), "SubFX");
 			else if (p is hrt.prefab.fx.AnimEvent)
 				t.addMarker(ev.name, frame, duration, 0x5FB8E2, Std.string(HideRes.icon.circle), "Event");
+			else if (p.type == "sound")
+				t.addMarker(ev.name, frame, duration, 0x7CC46A, Std.string(HideRes.icon.circle), "Event");
 			else
 				t.addMarker(ev.name, frame, duration, 0xE2AD52, Std.string(HideRes.icon.circle), "Event");
 		}
