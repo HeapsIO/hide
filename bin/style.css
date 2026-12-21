@@ -8055,6 +8055,10 @@ fancy-gallery-item {
 				overflow: hidden;
 				text-overflow: ellipsis;
 				color: oklch(0.6 0 0);
+
+				&:empty {
+					display: none;
+				}
 			}
 
 			.buttons {

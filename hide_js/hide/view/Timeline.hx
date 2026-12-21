@@ -38,6 +38,7 @@ typedef RowGroup = {
 
 typedef Marker = {
 	name : String,
+	?detail : String,
 	frame : Int,
 	?duration : Int,
 	?type : String,
@@ -399,12 +400,13 @@ class Timeline extends hide.ui.View<{}> {
 		refresh();
 	}
 
-	public function addMarker(name : String, frame : Int, duration : Int = 0, color : Int = 0xE2AD52, ?icon : String, ?type : String) {
-		var m : Marker = { name: name, frame: frame, duration: duration, color: color, icon: icon ?? Std.string(HideRes.icon.diamond), type: type };
+	public function addMarker(name : String, frame : Int, duration : Int = 0, color : Int = 0xE2AD52, ?icon : String, ?type : String, ?detail : String) {
+		var m : Marker = { name: name, detail: detail, frame: frame, duration: duration, color: color, icon: icon ?? Std.string(HideRes.icon.diamond), type: type };
 		hide.html.Html.create(
 			<div id="line" class="fx-track marker-line" style={type != null ? "--depth: 1" : ""}>
 				<hide-icon icon={m.icon}/>
-				<span id="label" class="name" ondblclick={() -> renameMarker(m, label)}>${name}</span>
+				<span id="label" class="name" ondblclick={() -> renameMarker(m, label)}>${m.name}</span>
+				<span class="type">${m.detail ?? ""}</span>
 			</div>
 		);
 		m.row = { name: name, content: line };
