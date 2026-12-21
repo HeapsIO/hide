@@ -13,14 +13,14 @@ class DetachablePanel extends hide.comp.Component {
 
 	var currentSide = Side.None;
 	public var defaultState = {
-		left : "20%",
-		right : "620px",
-		bottom : "20px",
+		left : "",
+		right : "",
 		top : "unset",
 		width : "unset",
 	};
 	public var minWidth = 300;
 	public var minBottom = 20;
+	var minHeight = 100;
 
 	public function new(?parent : Element, ?el : Element) {
 		super(parent, el);
@@ -68,6 +68,11 @@ class DetachablePanel extends hide.comp.Component {
 				if( newLeft + startState.width > js.Browser.window.innerWidth )
 					newLeft = Std.int(js.Browser.window.innerWidth) - startState.width;
 				el.style.left = newLeft + "px";
+
+				var newHeight = startState.height + startState.y - e.clientY;
+				if( newHeight < minHeight )
+					newHeight = minHeight;
+				el.style.setProperty("--height", newHeight + "px");
 			case Bottom:
 			case None:
 			}
@@ -121,22 +126,26 @@ class DetachablePanel extends hide.comp.Component {
 	}
 
 	function saveLayout() {
-		var toSave = element.css(["left", "right"]);
-		if( toSave != null )
-			displayState.set("detachedOffsets", toSave);
+		var el = element.get(0);
+		var style = js.Browser.window.getComputedStyle(el);
+		displayState.set("detachedOffsets", { left : style.left, right : style.right, height : el.style.getPropertyValue("--height") });
 	}
 
 	public function resetLayout() {
 		element.css(defaultState);
+		element.get(0).style.removeProperty("--height");
 		displayState.set("detachedOffsets", {});
 	}
 
 	public function setDetached(val) {
 		element.toggleClass("detached", val);
 		if( val ) {
-			var existingState = displayState.get("detachedOffsets");
-			if( existingState != null )
-				element.css(existingState);
+			var existingState : { ?left : String, ?right : String, ?height : String } = displayState.get("detachedOffsets");
+			if( existingState != null ) {
+				element.css({ left : existingState.left, right : existingState.right });
+				if( existingState.height != null )
+					element.get(0).style.setProperty("--height", existingState.height);
+			}
 		}
 	}
 }

@@ -549,6 +549,14 @@ input[type=checkbox] {
 	max-height: 100%;
 }
 
+.scene-partition {
+	anchor-scope: --scene-viewport;
+
+	> .heaps-scene {
+		anchor-name: --scene-viewport;
+	}
+}
+
 .scene-partition > .props-column {
 	.hide-toolbar {
 		padding-bottom: 4px;
@@ -620,10 +628,25 @@ input[type=checkbox] {
 
 	&.detachable-panel {
 		position: fixed;
-		bottom : 20px;
-		left: 20%;
-		right: 620px;
+		/* Kept inside its view : views are stacking contexts, other views would paint over it */
+		position-anchor: --scene-viewport;
+		bottom : calc(anchor(bottom, 0px) + 20px);
+		left: calc(anchor(left, 0px) + 20px);
+		right: calc(anchor(right, 0px) + 20px);
 		z-index: var(--popup-layer);
+
+		/* --height : set by dragging the top handle */
+		display: flex;
+		flex-direction: column;
+		height: var(--height, auto);
+		max-height: min(var(--height, 500px), calc(anchor-size(height, 100vh) - 40px));
+
+		> .is-cdb-editor {
+			flex: 1;
+			min-height: 0;
+			overflow: auto;
+			background: var(--theme-surface-0);
+		}
 
 		.splitter {
 			z-index : calc(var(--popup-layer) + 10);
