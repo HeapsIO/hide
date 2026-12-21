@@ -234,6 +234,7 @@ class Timeline extends hide.ui.View<{}> {
 		keys.register("undo", () -> onUndo());
 		keys.register("redo", () -> onRedo());
 		keys.register("view.refresh", () -> onRefresh());
+		keys.register("loopAnim", () -> onToggleLoop());
 		keys.register("delete", deleteSelection);
 		keys.register("selectAll", selectAll);
 		keys.register("playPause", () -> setPaused(!isPaused()));
@@ -381,6 +382,7 @@ class Timeline extends hide.ui.View<{}> {
 			onUndo = () -> {};
 			onRedo = () -> {};
 			onRefresh = () -> {};
+			onToggleLoop = () -> {};
 			onCurvesEdit = () -> {};
 			onCurvesChange = (_, _, _) -> {};
 			setHasFilter(false);
@@ -480,6 +482,7 @@ class Timeline extends hide.ui.View<{}> {
 	public dynamic function onUndo() {}
 	public dynamic function onRedo() {}
 	public dynamic function onRefresh() {}
+	public dynamic function onToggleLoop() {}
 	public dynamic function onMarkersChange(oldMarkers : Array<Marker>, newMarkers : Array<Marker>) {}
 	public dynamic function onCurvesEdit() {}
 	public dynamic function onCurvesChange(curves : Array<hrt.impl.Curve>, before : Array<Dynamic>, after : Array<Dynamic>) {}
