@@ -1818,6 +1818,72 @@ input[type=checkbox] {
 	min-width: 0;
 }
 
+.comparison-overlay {
+	--comparison-x: 50%;
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	pointer-events: none;
+
+	.comparison-line {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: var(--comparison-x);
+		width: 2px;
+		translate: -50% 0;
+		background: white;
+		box-shadow: 0 0 3px rgba(0, 0, 0, 0.8);
+	}
+
+	.comparison-handle {
+		position: absolute;
+		top: 50%;
+		left: var(--comparison-x);
+		translate: -50% -50%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 32px;
+		height: 32px;
+		border-radius: 50%;
+		background: white;
+		color: black;
+		box-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
+
+		hide-icon {
+			--icon-size: 14px;
+		}
+
+		.comparison-arrow-left {
+			rotate: 180deg;
+		}
+	}
+
+	.comparison-label {
+		position: absolute;
+		top: 10px;
+		padding: 2px 8px;
+		border-radius: 3px;
+		background: rgba(0, 0, 0, 0.6);
+		color: white;
+		font-size: 12px;
+		white-space: nowrap;
+	}
+
+	.comparison-label-left {
+		right: calc(100% - var(--comparison-x) + 10px);
+	}
+
+	.comparison-label-right {
+		left: calc(var(--comparison-x) + 10px);
+	}
+}
+
+.scene-area:has(.comparison-overlay:not([hidden])) canvas {
+	cursor: ew-resize;
+}
+
 /* Curve editor */
 :root { --timelineHeight: 20px; }
 .hide-curve-editor {

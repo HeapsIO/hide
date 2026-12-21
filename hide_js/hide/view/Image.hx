@@ -105,6 +105,8 @@ class Image extends FileView {
 	var rangeBoundMax = 1.;
 	var isDraggingRange = false;
 	var isDraggingRangeMin = false;
+	var comparisonFactor = 0.5;
+	var isDraggingComparison = false;
 
 	var sphere : h3d.scene.Mesh;
 	var shader : ImageViewerShader;
@@ -139,6 +141,7 @@ class Image extends FileView {
 	var rangeBar : js.html.Element;
 	var rangeMinInput : js.html.InputElement;
 	var rangeMaxInput : js.html.InputElement;
+	var comparisonOverlay : js.html.Element;
 
 	override function onDisplay() {
 		cleanUp();
@@ -150,8 +153,17 @@ class Image extends FileView {
 			<div class="flex vertical">
 				<div class="toolbar"></div>
 				<hide-split-container id="partition" class="image-partition">
-					<div class="scene-area">
+					<div class="scene-area" onpointerdown={(e) -> onComparisonPointerDown(e)} onpointermove={(e) -> onComparisonPointerMove(e)} onpointerup={() -> isDraggingComparison = false}>
 						<div class="heaps-scene"></div>
+						<div id="comparison-overlay" class="comparison-overlay">
+							<div class="comparison-line"/>
+							<div class="comparison-handle">
+								<hide-icon class="comparison-arrow-left" icon={HideRes.icon.chevron_right}/>
+								<hide-icon icon={HideRes.icon.chevron_right}/>
+							</div>
+							<label class="comparison-label comparison-label-left">Compressed</label>
+							<label class="comparison-label comparison-label-right">Raw</label>
+						</div>
 					</div>
 					<div id="properties" class="image-properties" anchor="next" size={globalState.get("propertiesSize") ?? PROPERTIES_DEFAULT_SIZE}>
 						<div class="section">
@@ -240,6 +252,7 @@ class Image extends FileView {
 		this.uncompressedWeight = uncompressedWeight;
 		this.compressedWeight = compressedWeight;
 		this.maxSize = maxSize;
+		this.comparisonOverlay = comparisonOverlay;
 
 		var formats = [for (f in @:privateAccess hxd.fs.Convert.CompressIMG.TEXCONV_FMT.keys()) f];
 		formats.sort(Reflect.compare);
@@ -257,6 +270,7 @@ class Image extends FileView {
 			this.viewMode = Compressed;
 
 		shader = new ImageViewerShader();
+		refreshViewMode();
 		tools = new hide.comp.Toolbar(null,element.find(".toolbar"));
 
 		tools.addSeparator();
@@ -498,8 +512,10 @@ class Image extends FileView {
 		shader.uncompressedTex = uncompressedTexture;
 
 		setTexture(compressedTexture);
-		if (!isCube)
+		if (!isCube) {
 			refreshZoom();
+			scene.onUpdate = (_) -> refreshComparisonOverlay();
+		}
 
 		sourceSize = getTextureMaxSize();
 		params = convertRuleToParams(getConvertRule());
@@ -660,8 +676,34 @@ class Image extends FileView {
 		shader.comparisonFactor = switch (viewMode) {
 			case Compressed: 1;
 			case Uncompressed: 0;
-			case Comparison: 0.5;
+			case Comparison: comparisonFactor;
 		}
+		comparisonOverlay.hidden = isCube || !viewMode.match(Comparison);
+	}
+
+	function onComparisonPointerDown(e : js.html.PointerEvent) {
+		if (comparisonOverlay.hidden || e.button != 0)
+			return;
+		var sceneArea : js.html.Element = cast e.currentTarget;
+		sceneArea.setPointerCapture(e.pointerId);
+		isDraggingComparison = true;
+	}
+
+	function onComparisonPointerMove(e : js.html.PointerEvent) {
+		if (!isDraggingComparison)
+			return;
+		var rect = comparisonOverlay.getBoundingClientRect();
+		var x = (e.clientX - rect.left) * scene.s2d.width / rect.width;
+		comparisonFactor = hxd.Math.clamp((x - root.x) / (bmp.tile.width * root.scaleX), 0, 1);
+		shader.comparisonFactor = comparisonFactor;
+	}
+
+	function refreshComparisonOverlay() {
+		if (comparisonOverlay.hidden)
+			return;
+		var scale = comparisonOverlay.offsetWidth / scene.s2d.width;
+		var x = (root.x + comparisonFactor * bmp.tile.width * root.scaleX) * scale;
+		comparisonOverlay.style.setProperty("--comparison-x", '${x}px');
 	}
 
 	function refreshFlip() {
