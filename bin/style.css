@@ -546,7 +546,7 @@ input[type=checkbox] {
 .scene-partition {
 	anchor-scope: --scene-viewport;
 
-	> .heaps-scene {
+	.heaps-scene {
 		anchor-name: --scene-viewport;
 	}
 }
