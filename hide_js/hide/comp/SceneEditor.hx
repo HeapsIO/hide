@@ -4969,7 +4969,7 @@ class SceneEditor {
 			beginRebuild();
 			for(i in 0...elements.length) {
 				elements[i].enabled = on ? enable : old[i];
-				onPrefabChange(elements[i]);
+				onPrefabChange(elements[i], "enabled");
 				queueRebuild(elements[i]);
 			}
 			endRebuild();

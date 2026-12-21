@@ -662,6 +662,19 @@ class FXEditor extends hide.view.FileView {
 
 		if (pname == "parameters")
 			refreshTimelineView();
+
+		if (pname == "enabled")
+			refreshTimelineView();
+	}
+
+	function isEnabledInHierarchy(p : PrefabElement) {
+		var cur = p;
+		while (cur != null) {
+			if (!cur.enabled)
+				return false;
+			cur = cur.parent;
+		}
+		return true;
 	}
 
 	function onSelect(elts : Array<PrefabElement>) {
@@ -759,7 +772,7 @@ class FXEditor extends hide.view.FileView {
 		var found : Array<hrt.prefab.fx.Event.IEvent> = [];
 		for (m in markers) {
 			for (p in all) {
-				if (!(p is hrt.prefab.fx.Event.IEvent))
+				if (!(p is hrt.prefab.fx.Event.IEvent) || !isEnabledInHierarchy(p))
 					continue;
 				var ev : hrt.prefab.fx.Event.IEvent = cast p;
 				if (ev.name == m.name && Math.round(ev.time * framerate) == m.frame && !found.contains(ev)) {
@@ -838,7 +851,7 @@ class FXEditor extends hide.view.FileView {
 
 		// Events
 		for (p in (cast data : PrefabElement).flatten()) {
-			if (!(p is hrt.prefab.fx.Event.IEvent) || !matchesFilter(p.name))
+			if (!(p is hrt.prefab.fx.Event.IEvent) || !matchesFilter(p.name) || !isEnabledInHierarchy(p))
 				continue;
 			var ev : hrt.prefab.fx.Event.IEvent = cast p;
 			var frame = Math.round(ev.time * t.framerate);
