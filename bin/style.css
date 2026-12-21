@@ -1818,28 +1818,6 @@ input[type=checkbox] {
 	min-width: 0;
 }
 
-.identifiers {
-	position: absolute;
-	left: 0;
-	right: 0;
-	bottom: 50px;
-
-	label {
-		position: absolute;
-		color: white;
-		font-weight: bold;
-		font-size: 30px;
-	}
-
-	:nth-child(1) {
-		left: 20px;
-	}
-
-	:nth-child(2) {
-		right:20px;
-	}
-}
-
 /* Curve editor */
 :root { --timelineHeight: 20px; }
 .hide-curve-editor {
