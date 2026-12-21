@@ -752,15 +752,6 @@ class Timeline extends hide.ui.View<{}> {
 		var x = sxFromEvent(e);
 		var y = syFromEvent(e);
 
-		for (k in selectedKeys) {
-			for (h in k.handles()) {
-				if (near(x, y, sx(k.time + h.dt), sy(k.value + h.dv), HIT_DISTANCE)) {
-					dragHandle(e, k, h);
-					return;
-				}
-			}
-		}
-
 		var key = getKeyAt(x, y);
 		if (key != null) {
 			if (e.shiftKey || e.ctrlKey) {
@@ -773,6 +764,12 @@ class Timeline extends hide.ui.View<{}> {
 			if (!selectedKeys.contains(key))
 				setSelection([], [key]);
 			dragKeys(e, key);
+			return;
+		}
+
+		var handle = getHandleAt(x, y);
+		if (handle != null) {
+			dragHandle(e, handle.key, handle.handle);
 			return;
 		}
 
@@ -1313,13 +1310,11 @@ class Timeline extends hide.ui.View<{}> {
 				var kx = sx(k.time);
 				var ky = sy(k.value);
 				var selected = selectedKeys.contains(k);
-				if (selected) {
-					for (h in k.handles()) {
-						var hx = sx(k.time + h.dt);
-						var hy = sy(k.value + h.dv);
-						svgElement(curvesSvg, "line", { x1: kx, y1: ky, x2: hx, y2: hy }, "tangent");
-						svgElement(curvesSvg, "circle", { cx: hx, cy: hy, r: handleSize }, "handle");
-					}
+				for (h in k.handles()) {
+					var hx = sx(k.time + h.dt);
+					var hy = sy(k.value + h.dv);
+					svgElement(curvesSvg, "line", { x1: kx, y1: ky, x2: hx, y2: hy }, "tangent");
+					svgElement(curvesSvg, "circle", { cx: hx, cy: hy, r: handleSize }, "handle");
 				}
 				var d = keySize;
 				var key = svgElement(curvesSvg, "polygon", { points: '${kx},${ky - d} ${kx + d},${ky} ${kx},${ky + d} ${kx - d},${ky}', fill: color }, "key");
@@ -1382,6 +1377,22 @@ class Timeline extends hide.ui.View<{}> {
 			for (k in c.data.keys) {
 				if (near(x, y, sx(k.time), sy(k.value), HIT_DISTANCE))
 					return k;
+			}
+		}
+		return null;
+	}
+
+	function getHandleAt(x : Float, y : Float) : { key : CurveKey, handle : CurveHandle } {
+		var i = curves.length - 1;
+		while (i >= 0) {
+			var c = curves[i--];
+			if (c.data == null)
+				continue;
+			for (k in c.data.keys) {
+				for (h in k.handles()) {
+					if (near(x, y, sx(k.time + h.dt), sy(k.value + h.dv), HIT_DISTANCE))
+						return { key: k, handle: h };
+				}
 			}
 		}
 		return null;
