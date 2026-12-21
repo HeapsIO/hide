@@ -232,6 +232,7 @@ class Timeline extends hide.ui.View<{}> {
 		keys.register("save", () -> onSave());
 		keys.register("undo", () -> onUndo());
 		keys.register("redo", () -> onRedo());
+		keys.register("view.refresh", () -> onRefresh());
 		keys.register("delete", deleteSelection);
 		keys.register("selectAll", selectAll);
 		keys.register("playPause", () -> setPaused(!isPaused()));
@@ -378,6 +379,7 @@ class Timeline extends hide.ui.View<{}> {
 			onMarkersChange = (_, _) -> {};
 			onUndo = () -> {};
 			onRedo = () -> {};
+			onRefresh = () -> {};
 			onCurvesEdit = () -> {};
 			onCurvesChange = (_, _, _) -> {};
 			setHasFilter(false);
@@ -475,6 +477,7 @@ class Timeline extends hide.ui.View<{}> {
 	public dynamic function onSave() {}
 	public dynamic function onUndo() {}
 	public dynamic function onRedo() {}
+	public dynamic function onRefresh() {}
 	public dynamic function onMarkersChange(oldMarkers : Array<Marker>, newMarkers : Array<Marker>) {}
 	public dynamic function onCurvesEdit() {}
 	public dynamic function onCurvesChange(curves : Array<hrt.impl.Curve>, before : Array<Dynamic>, after : Array<Dynamic>) {}

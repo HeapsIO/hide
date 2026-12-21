@@ -694,6 +694,7 @@ class FXEditor extends hide.view.FileView {
 		t.onSave = () -> save();
 		t.onUndo = () -> undo.undo();
 		t.onRedo = () -> undo.redo();
+		t.onRefresh = () -> rebuild();
 
 		t.onCurvesEdit = () -> forceTick = true;
 		t.onCurvesChange = (curves : Array<hrt.impl.Curve>, before : Array<Dynamic>, after : Array<Dynamic>) -> {

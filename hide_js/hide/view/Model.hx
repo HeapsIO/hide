@@ -2936,6 +2936,7 @@ class Model extends FileView {
 		t.onSave = () -> save();
 		t.onUndo = () -> undo.undo();
 		t.onRedo = () -> undo.redo();
+		t.onRefresh = () -> rebuild();
 
 		t.contextMenu = (frame : Int) -> {
 			var anim = obj?.currentAnimation;
