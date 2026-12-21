@@ -759,16 +759,13 @@ class Timeline extends hide.ui.View<{}> {
 
 		var key = getKeyAt(x, y);
 		if (key != null) {
-			if (e.shiftKey || e.ctrlKey) {
-				var sel = selectedKeys.copy();
-				if (!sel.remove(key))
-					sel.push(key);
-				setSelection(selectedMarkers, sel);
-				return;
-			}
-			if (!selectedKeys.contains(key))
+			var isAdditive = e.shiftKey || e.ctrlKey;
+			var isSelected = selectedKeys.contains(key);
+			if (isAdditive && !isSelected)
+				setSelection(selectedMarkers, selectedKeys.concat([key]));
+			else if (!isSelected)
 				setSelection([], [key]);
-			dragKeys(e, key);
+			dragKeys(e, key, isAdditive && isSelected);
 			return;
 		}
 
@@ -1448,7 +1445,7 @@ class Timeline extends hide.ui.View<{}> {
 		setSelection(selectedMarkers, []);
 	}
 
-	function dragKeys(e : PointerEvent, k : CurveKey) {
+	function dragKeys(e : PointerEvent, k : CurveKey, isDeselectOnClick : Bool) {
 		var keys = selectedKeys.copy();
 		var start = [for (key in keys) { time: key.time, value: key.value }];
 		var grabbedStart = start[keys.indexOf(k)];
@@ -1483,7 +1480,12 @@ class Timeline extends hide.ui.View<{}> {
 				key.value = start[j].value + dv;
 			}
 			updateCurvesEdit(edit);
-		}, (moved) -> if (moved) commitCurvesEdit(edit));
+		}, (moved) -> {
+			if (moved)
+				commitCurvesEdit(edit);
+			else if (isDeselectOnClick)
+				setSelection(selectedMarkers, selectedKeys.filter(key -> key != k));
+		});
 	}
 
 	function dragHandle(e : PointerEvent, k : CurveKey, h : CurveHandle) {
