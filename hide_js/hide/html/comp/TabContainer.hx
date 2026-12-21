@@ -11,6 +11,7 @@ import hrt.ui.HuiMenu.MenuItem;
 	Children with the `hidden` attribute have no tab. When the selected one gets hidden, the first visible one is selected.
 	With `auto-hide-empty`, it is hidden while it has no visible child, except during a tab drag it accepts.
 	Tabs can't be dragged unless a subclass overrides `canDragPane` and `canDropPane`.
+	With `fixed`, tabs can't be dragged, dropped nor closed.
 **/
 @:keep
 class TabContainer extends WebComponent {
@@ -23,6 +24,14 @@ class TabContainer extends WebComponent {
 	var view : SlotElement;
 	var selected : Element;
 	var observer : MutationObserver;
+
+	@:attr public var fixed : Bool;
+
+	function set_fixed(old : Bool, v : Bool) {
+		// Tabs are created by the first build, on connection
+		if (old != v && isConnected)
+			build();
+	}
 
 	public function new() {
 		super();
@@ -108,7 +117,7 @@ class TabContainer extends WebComponent {
 			tab.onauxclick = (e : MouseEvent) -> if (e.button == 1) close(pane);
 			tab.oncontextmenu = (e : MouseEvent) -> {
 				e.preventDefault();
-				var items = buildPaneMenu(pane);
+				var items = fixed ? [] : buildPaneMenu(pane);
 				if (items.length > 0)
 					hide.comp.ContextMenu.createFromEvent(e, items);
 			};
@@ -123,7 +132,7 @@ class TabContainer extends WebComponent {
 			};
 			tab.append(closeButton);
 
-			tab.draggable = canDragPane(pane);
+			tab.draggable = !fixed && canDragPane(pane);
 			tab.ondragstart = (e : DragEvent) -> {
 				e.dataTransfer.effectAllowed = "move";
 				e.dataTransfer.setData(DRAG_TYPE, "");
@@ -143,6 +152,10 @@ class TabContainer extends WebComponent {
 
 	/** Moves the selected pane to the front if its tab overflows **/
 	function revealSelected() {
+		// Building would select a pane again, e.g. the one being closed
+		if (selected == null)
+			return;
+
 		// Tabs are stale while child changes are pending
 		if (observer.takeRecords().length > 0) {
 			build();
@@ -204,12 +217,16 @@ class TabContainer extends WebComponent {
 	function onPaneVisibilityChanged(pane : Element, visible : Bool) {
 	}
 
+	function acceptsPane(pane : Element, from : TabContainer) {
+		return !fixed && canDropPane(pane, from);
+	}
+
 	function insertPane(pane : Element, before : Element) {
 		insertBefore(pane, before);
 	}
 
 	function canDrop(e : DragEvent) {
-		return dragged != null && e.dataTransfer.types.indexOf(DRAG_TYPE) >= 0 && canDropPane(dragged, dragSource);
+		return dragged != null && e.dataTransfer.types.indexOf(DRAG_TYPE) >= 0 && acceptsPane(dragged, dragSource);
 	}
 
 	/**
@@ -219,7 +236,7 @@ class TabContainer extends WebComponent {
 		if (!hasAttribute("auto-hide-empty"))
 			return;
 		var empty = !hasVisiblePanes();
-		var transient = empty && dragged != null && canDropPane(dragged, dragSource);
+		var transient = empty && dragged != null && acceptsPane(dragged, dragSource);
 		classList.toggle("transientDrop", transient);
 		if (empty && hidden == transient)
 			hidden = !transient;
@@ -271,27 +288,40 @@ class TabContainer extends WebComponent {
 	}
 
 	/**
-		Removes `pane` unless `canClosePane` returns false. Returns true if it was removed.
+		Removes `pane` unless fixed or `canClosePane` returns false. Returns true if it was removed.
 	**/
 	public function close(pane : Element) {
-		if (!canClosePane(pane))
+		if (fixed || !canClosePane(pane))
 			return false;
 
 		if (pane == selected)
 			select(pane.nextElementSibling ?? pane.previousElementSibling);
-		pane.remove();
+		closeInternal(pane);
 		return true;
 	}
 
+	/**
+		Removes `pane`, without checking `canClosePane` nor changing the selection.
+	**/
+	function closeInternal(pane : Element) {
+		pane.remove();
+	}
+
 	public function closeOthers(pane : Element) {
+		select(pane);
 		for (p in [for (i in 0...children.length) children[i]])
-			if (p != pane)
-				close(p);
+			if (p != pane && canClosePane(p))
+				closeInternal(p);
 	}
 
 	public function closeAll() {
+		select(null);
 		for (p in [for (i in 0...children.length) children[i]])
-			close(p);
+			if (canClosePane(p))
+				closeInternal(p);
+
+		// Panes kept by canClosePane
+		select(getFirstVisiblePane());
 	}
 
 	public function hasVisiblePanes() {

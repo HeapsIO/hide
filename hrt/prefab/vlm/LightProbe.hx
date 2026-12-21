@@ -97,6 +97,7 @@ typedef SharedProbeParams = {
 	var specSize : Int;
 	var sampleBits : Int;
 	var hdrMax : Float;
+	var loadTexture : String -> h3d.mat.Texture;
 }
 
 @:access(h3d.scene.pbr.Environment)
@@ -186,7 +187,7 @@ class SharedProbeEnv {
 	}
 
 	public function bake( save : Bool ) {
-		var src = hrt.prefab.Cache.get().modelCache.loadTexture(null, params.texturePath);
+		var src = params.loadTexture(params.texturePath);
 		if( src == null )
 			return;
 		if( pending == null )
@@ -736,7 +737,7 @@ class LightProbe extends Object3D {
 	}
 
 	function getSharedParams() : SharedProbeParams {
-		return { texturePath : texturePath, diffSize : diffSize, specSize : specSize, sampleBits : sampleBits, hdrMax : hdrMax };
+		return { texturePath : texturePath, diffSize : diffSize, specSize : specSize, sampleBits : sampleBits, hdrMax : hdrMax, loadTexture : (path) -> shared.loadTexture(path) };
 	}
 
 	function getBakedViewPath( diffuse : Bool ) : String {

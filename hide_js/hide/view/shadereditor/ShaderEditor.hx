@@ -162,7 +162,16 @@ class ShaderEditor extends hide.view.FileView implements GraphInterface.IGraphEd
 	var shaderGraph : hrt.shgraph.ShaderGraph;
 	// Not null when editing a subgraph
 	var subGraph : hrt.shgraph.ShaderSubGraph;
-	var currentGraph : hrt.shgraph.ShaderGraph.Graph;
+	var currentGraph(default, set) : hrt.shgraph.ShaderGraph.Graph;
+
+	function set_currentGraph(v) {
+		currentGraph = v;
+		if (v != null) {
+			vertexTabBtn?.toggleAttribute("checked", v.domain == Vertex);
+			fragmentTabBtn?.toggleAttribute("checked", v.domain == Fragment);
+		}
+		return currentGraph;
+	}
 
 	var compiledShader : hrt.prefab.Cache.ShaderDef;
 	var compiledShaderPreview : hrt.prefab.Cache.ShaderDef;
@@ -191,14 +200,16 @@ class ShaderEditor extends hide.view.FileView implements GraphInterface.IGraphEd
 	var variableList : hide.comp.FancyArray<ShaderGraphVariable>;
 	var outputList : hide.comp.FancyArray<SubGraphOutput>;
 
+	var fragmentTabBtn : hide.html.comp.Button;
+	var vertexTabBtn : hide.html.comp.Button;
+	var settingsBtn : hide.html.comp.Button;
+
 	var previewElem : Element;
 	var draggedParamId : Int;
 
 	var defaultLight : hrt.prefab.Light;
 
 	var queueReloadMesh = false;
-
-	var domainSelection : JQuery;
 
 	var isDisplayed = false;
 	var isLoaded = false;
@@ -214,6 +225,42 @@ class ShaderEditor extends hide.view.FileView implements GraphInterface.IGraphEd
 			return;
 
 		element.html("");
+		hide.html.Html.build(element,
+			<hide-panel-base>
+				<hide-split-container>
+					<hide-panel id="graph-panel">
+
+					</hide-panel>
+					<hide-panel-base id="properties-panel" anchor="next" size="270">
+						<hide-split-container direction="vertical">
+							<hide-tab-container fixed style="--min-panel-size: 200px">
+								<hide-panel label="Params" id="tab-params">
+									<hide-toolbar style="justify-content: flex-end">
+										<hide-button id="create-parameter-button" class="dropdown" label="New Param"/>
+									</hide-toolbar>
+									<fancy-array id="parameters-array" class="parameters" style="flex-grow: 1"></fancy-array>
+								</hide-panel>
+							</hide-tab-container>
+							<hide-tab-container fixed style="--min-panel-size: 200px">
+								<hide-panel label="Vars" id="tab-vars">
+									<hide-toolbar style="justify-content: flex-end">
+										<hide-button id="add-variable-button" class="dropdown" label="New Var"/>
+									</hide-toolbar>
+									<fancy-array id="variables-array" class="variables" style="flex-grow: 1"></fancy-array>
+								</hide-panel>
+								<hide-panel label="Outputs" id="tab-outputs">
+									<hide-toolbar style="justify-content: flex-end">
+										<hide-button id="add-output-button" class="dropdown" label="New Output"/>
+									</hide-toolbar>
+									<fancy-array id="outputs-array" class="outputs" style="flex-grow: 1"></fancy-array>
+								</hide-panel>
+							</hide-tab-container>
+						</hide-split-container>
+					</hide-panel-base>
+				</hide-split-container>
+			</hide-panel-base>
+		);
+
 		loadSettings();
 		element.addClass("shader-editor");
  		shaderGraph = Std.downcast(hide.Ide.inst.loadPrefab(state.path, null,  true), hrt.shgraph.ShaderGraph);
@@ -237,7 +284,7 @@ class ShaderEditor extends hide.view.FileView implements GraphInterface.IGraphEd
 
 		if (graphEditor != null)
 			graphEditor.remove();
-		graphEditor = new hide.view.GraphEditor(config, this, this.element);
+		graphEditor = new hide.view.GraphEditor(config, this, new Element(graphPanel));
 		graphEditor.onDisplay();
 		graphEditor.previewsScene.onRenderError = onPreviewRenderError;
 
@@ -342,78 +389,12 @@ class ShaderEditor extends hide.view.FileView implements GraphInterface.IGraphEd
 			}
 		};
 
-		var rightPannel = new Element(
-			'<div id="rightPanel">
-				<div class="hide-block flexible param-collapse" >
-					<h1 class="subtle-title">Parameters <fancy-button class="quieter btn-collapse"><div class="icon ico ico-chevron-down"></div></fancy-button></h1>
-
-					<to-collapse>
-					<fancy-array class="parameters merge-bottom" style="flex-grow: 1">
-
-					</fancy-array>
-					<fancy-button class="fancy-small createParameter merge-top"><div class="icon ico ico-plus"></div></fancy-button>
-					</to-collapse>
-				</div>
-
-
-				<div class="hide-block flexible var-collapse">
-					<h1 class="subtle-title">Variables <fancy-button class="quieter btn-collapse"><div class="icon ico ico-chevron-down"></div></fancy-button></h1 class="subtle-title">
-
-					<to-collapse>
-					<fancy-array class="variables merge-bottom" style="flex-grow: 1">
-					</fancy-array>
-					<fancy-button class="fancy-small add-variable merge-top"><div class="icon ico ico-plus"></div></fancy-button>
-					</to-collapse>
-				</div>
-
-				<div class="options-block hide-block">
-					<div>
-						Shader :
-						<select id="domainSelection"></select>
-					</div>
-					<div> Preview Alpha<input id="previewAlpha" type="checkbox" /></div>
-
-					<input id="centerView" type="button" value="Center Graph" />
-					<input id="debugMenu" type="button" value="Debug Menu"/>
-				</div>
-
-			</div>'
-		);
-
-		function collapse(name: String) {
-			var collapse = rightPannel.find("." + name);
-			function refresh() {
-				var state : Bool = fileState.get(name, false);
-				collapse.toggleClass("collapsed", state);
-			}
-			collapse.find(".btn-collapse").on("click", () -> {
-				fileState.set(name, !(fileState.get(name, false) : Bool));
-				refresh();
-			});
-
-			refresh();
-		}
-
-		collapse("param-collapse");
-		collapse("var-collapse");
+		// A subgraph has no domain : no variables to pass from the vertex to the fragment shader
+		tabVars.hidden = subGraph != null;
+		tabOutputs.hidden = subGraph == null;
 
 		if (subGraph != null) {
-			// A subgraph has no domain : no variables to pass from the vertex to the fragment shader
-			var variablesBlock : js.html.Element = rightPannel.get(0).querySelector(".var-collapse");
-			variablesBlock.style.display = "none";
-			rightPannel.get(0).querySelector("#domainSelection").parentElement.style.display = "none";
-
-			var outputsBlock = js.Browser.document.createDivElement();
-			outputsBlock.className = "hide-block flexible output-collapse";
-			outputsBlock.innerHTML = '<h1 class="subtle-title">Outputs <fancy-button class="quieter btn-collapse"><div class="icon ico ico-chevron-down"></div></fancy-button></h1>
-				<to-collapse>
-				<fancy-array class="outputs merge-bottom" style="flex-grow: 1"></fancy-array>
-				<fancy-button class="fancy-small add-output merge-top"><div class="icon ico ico-plus"></div></fancy-button>
-				</to-collapse>';
-			variablesBlock.after(outputsBlock);
-			collapse("output-collapse");
-
-			outputList = new hide.comp.FancyArray(null, new Element(outputsBlock.querySelector(".outputs")), "outputs", fileState);
+			outputList = new hide.comp.FancyArray(null, new Element(outputsArray), "outputs", fileState);
 			outputList.getItems = () -> subGraph.getSortedOutputs();
 			outputList.getItemName = (o: SubGraphOutput) -> o.name;
 			outputList.reorderItem = reorderOutput;
@@ -443,8 +424,7 @@ class ShaderEditor extends hide.view.FileView implements GraphInterface.IGraphEd
 			var createOutputMenu : Array<hrt.ui.HuiMenu.MenuItem> = [
 				for (t in outputTypes) { label: t.label, click: () -> createOutput(t.type) }
 			];
-			var addOutput = outputsBlock.querySelector(".add-output");
-			addOutput.onclick = (_) -> hide.comp.ContextMenu.createDropdown(addOutput, createOutputMenu);
+			addOutputButton.onclick = (_) -> hide.comp.ContextMenu.createDropdown(addOutputButton, createOutputMenu);
 			outputList.element.get(0).oncontextmenu = (e: js.html.MouseEvent) -> {
 				e.preventDefault();
 				e.stopPropagation();
@@ -456,7 +436,7 @@ class ShaderEditor extends hide.view.FileView implements GraphInterface.IGraphEd
 
 
 
-		variableList = new hide.comp.FancyArray(null, rightPannel.find(".variables"), "variables", fileState);
+		variableList = new hide.comp.FancyArray(null, new Element(variablesArray), "variables", fileState);
 
 		variableList.getItems = () -> shaderGraph.variables;
 		variableList.getItemName = (v: ShaderGraphVariable) -> v.name;
@@ -478,7 +458,6 @@ class ShaderEditor extends hide.view.FileView implements GraphInterface.IGraphEd
 
 		variableList.refresh();
 
-		var addVariable = rightPannel.find(".add-variable");
 		var createVariableMenu : Array<hrt.ui.HuiMenu.MenuItem> = [
 			{
 				label: "Int",
@@ -506,9 +485,7 @@ class ShaderEditor extends hide.view.FileView implements GraphInterface.IGraphEd
 			},
 		];
 
-		addVariable.on("click", (e) -> {
-			hide.comp.ContextMenu.createDropdown(addVariable.get(0), createVariableMenu);
-		});
+		addVariableButton.onclick = (_) -> hide.comp.ContextMenu.createDropdown(addVariableButton, createVariableMenu);
 
 		variableList.element.on("contextmenu", function(e) {
 			e.preventDefault();
@@ -517,33 +494,6 @@ class ShaderEditor extends hide.view.FileView implements GraphInterface.IGraphEd
 			vars.unshift({label:"New", isSeparator: true});
 			hide.comp.ContextMenu.createFromEvent(e.originalEvent, vars);
 		});
-
-		rightPannel.find("#centerView").click((e) -> graphEditor.centerView());
-
-		domainSelection = rightPannel.find("#domainSelection");
-		for (domain in haxe.EnumTools.getConstructors(hrt.shgraph.ShaderGraph.Domain)) {
-			domainSelection.append('<option value="$domain">$domain</option>');
-		};
-
-		domainSelection.val(haxe.EnumTools.EnumValueTools.getName(currentGraph.domain));
-
-		domainSelection.on("change", (e) -> {
-			var domainString : String = domainSelection.val();
-			var domain = haxe.EnumTools.createByName(hrt.shgraph.ShaderGraph.Domain, domainString);
-			setDomain(domain, true);
-		});
-
-		var previewAlpha = rightPannel.find("#previewAlpha");
-		previewAlpha.on("change", (e) -> {
-			previewSettings.previewAlpha = (cast previewAlpha[0]:Dynamic).checked;
-			savePreviewSettings();
-			bitmapToShader.clear();
-		});
-		(cast previewAlpha[0]:Dynamic).checked = previewSettings.previewAlpha;
-
-
-
-		rightPannel.appendTo(element);
 
 		var newParamCtxMenu : Array<hrt.ui.HuiMenu.MenuItem> = [
 			{ label : "Bool", click : () -> createParameter(HxslType.TBool) },
@@ -556,13 +506,10 @@ class ShaderEditor extends hide.view.FileView implements GraphInterface.IGraphEd
 		if (subGraph != null)
 			newParamCtxMenu.push({ label : "Generic", click : () -> createParameter(HxslType.TFloat, true) });
 
-		var createParameter = rightPannel.find(".createParameter");
-		createParameter.on("click", function(e) {
-			hide.comp.ContextMenu.createDropdown(createParameter.get(0), newParamCtxMenu);
-		});
+		createParameterButton.onclick = (_) -> hide.comp.ContextMenu.createDropdown(createParameterButton, newParamCtxMenu);
 
 
-		parametersList = new hide.comp.FancyArray(null, rightPannel.find(".parameters"), "parameters", fileState);
+		parametersList = new hide.comp.FancyArray(null, new Element(parametersArray), "parameters", fileState);
 		parametersList.element.on("contextmenu", function(e) {
 			e.preventDefault();
 			e.stopPropagation();
@@ -604,28 +551,62 @@ class ShaderEditor extends hide.view.FileView implements GraphInterface.IGraphEd
 
 		parametersList.refresh();
 
-		rightPannel.find("#debugMenu").click((e) -> {
-			hide.comp.ContextMenu.createDropdown(rightPannel.find("#debugMenu").get(0), [
-				{
-					label : "Print Preview Shader code to Console",
-					click: () -> trace(hxsl.Printer.shaderToString(shaderGraph.compile({previewDomain: currentGraph.domain, explicitVarNames: true}).shader.data, true))
-				},
-				{
-					label : "Print Complete Shader code to Console",
-					click: () -> trace(hxsl.Printer.shaderToString(shaderGraph.compile({explicitVarNames: true}).shader.data, true))
-				},
-				{
-					label : "Print Complete Shader code to Console (no ID)",
-					click: () -> trace(hxsl.Printer.shaderToString(shaderGraph.compile({explicitVarNames: true}).shader.data, false))
-				},
-			]);
-		});
-
 		graphEditor.onPreviewUpdate = onPreviewUpdate;
 		graphEditor.onNodePreviewUpdate = onNodePreviewUpdate;
 
+		hide.html.Html.build(graphEditor.sceneToolbar,
+			<parent>
+				<hide-group id="domain-group">
+					<hide-button id="vertex-tab" onclick={(e)->setDomain(Vertex, true)}>Vertex</hide-button>
+					<hide-button id="fragment-tab" onclick={(e)->setDomain(Fragment, true)}>Fragment</hide-button>
+				</hide-group>
+
+				<hide-button icon={HideRes.icon.settings} id="settings-button" onclick={(e) -> settingsDropDown(e)}/>
+			</parent>
+		);
+		this.fragmentTabBtn = fragmentTab;
+		this.vertexTabBtn = vertexTab;
+		this.settingsBtn = settingsButton;
+
+		// `hidden` is overridden by the group's :host display
+		if (subGraph != null)
+			domainGroup.remove();
+
+		currentGraph = currentGraph; // force refresh domain
+
+
+
 		if (subGraph == null)
 			initMeshPreview();
+	}
+
+	function settingsDropDown(e: js.html.MouseEvent) {
+		hide.comp.ContextMenu.createDropdown(settingsBtn, [
+			{
+				label: "Preview Alpha", stayOpen: true, checked: previewSettings.previewAlpha,
+				click: () -> {
+					previewSettings.previewAlpha = !previewSettings.previewAlpha;
+					savePreviewSettings();
+					bitmapToShader.clear();
+				}
+			},
+			{
+				label: "Debug", menu: [
+					{
+						label : "Print Preview Shader code to Console",
+						click: () -> trace(hxsl.Printer.shaderToString(shaderGraph.compile({previewDomain: currentGraph.domain, explicitVarNames: true}).shader.data, true))
+					},
+					{
+						label : "Print Complete Shader code to Console",
+						click: () -> trace(hxsl.Printer.shaderToString(shaderGraph.compile({explicitVarNames: true}).shader.data, true))
+					},
+					{
+						label : "Print Complete Shader code to Console (no ID)",
+						click: () -> trace(hxsl.Printer.shaderToString(shaderGraph.compile({explicitVarNames: true}).shader.data, false))
+					},
+				]
+			}
+		]);
 	}
 
 	function onDropEvent(event: hide.tools.DragAndDrop.DropEvent, dragData: hide.tools.DragAndDrop.DragData) {
@@ -744,7 +725,6 @@ class ShaderEditor extends hide.view.FileView implements GraphInterface.IGraphEd
 			var curr = !isUndo ? to : from;
 			currentGraph = shaderGraph.getGraph(curr);
 			currentGraph.resolveTypes();
-			domainSelection.val(haxe.EnumTools.EnumValueTools.getName(curr));
 			graphEditor.reload();
 			graphEditor.centerView();
 			fileState.set("currentGraph", haxe.EnumTools.EnumValueTools.getName(curr));

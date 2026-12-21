@@ -105,9 +105,10 @@ class Image extends FileView {
 	var rangeBoundMax = 1.;
 	var isDraggingRange = false;
 	var isDraggingRangeMin = false;
+	var comparisonFactor = 0.5;
+	var isDraggingComparison = false;
 
 	var sphere : h3d.scene.Mesh;
-	var interactive : h2d.Interactive;
 	var shader : ImageViewerShader;
 	var viewMode : ViewMode = Compressed;
 	var sourceSize : Int;
@@ -116,7 +117,6 @@ class Image extends FileView {
 	var root : h2d.Object;
 	var background : h2d.Bitmap;
 	var tools : hide.comp.Toolbar;
-	var sliderBmp : h2d.Graphics;
 	var formatSelect : js.html.SelectElement;
 	var alphaField : js.html.Element;
 	var alphaCheckbox : js.html.InputElement;
@@ -141,6 +141,7 @@ class Image extends FileView {
 	var rangeBar : js.html.Element;
 	var rangeMinInput : js.html.InputElement;
 	var rangeMaxInput : js.html.InputElement;
+	var comparisonOverlay : js.html.Element;
 
 	override function onDisplay() {
 		cleanUp();
@@ -152,11 +153,16 @@ class Image extends FileView {
 			<div class="flex vertical">
 				<div class="toolbar"></div>
 				<hide-split-container id="partition" class="image-partition">
-					<div class="scene-area">
+					<div class="scene-area" onpointerdown={(e) -> onComparisonPointerDown(e)} onpointermove={(e) -> onComparisonPointerMove(e)} onpointerup={() -> isDraggingComparison = false}>
 						<div class="heaps-scene"></div>
-						<div class="identifiers">
-							<label>Compressed</label>
-							<label>Uncompressed</label>
+						<div id="comparison-overlay" class="comparison-overlay">
+							<div class="comparison-line"/>
+							<div class="comparison-handle">
+								<hide-icon class="comparison-arrow-left" icon={HideRes.icon.chevron_right}/>
+								<hide-icon icon={HideRes.icon.chevron_right}/>
+							</div>
+							<label class="comparison-label comparison-label-left">Compressed</label>
+							<label class="comparison-label comparison-label-right">Raw</label>
 						</div>
 					</div>
 					<div id="properties" class="image-properties" anchor="next" size={globalState.get("propertiesSize") ?? PROPERTIES_DEFAULT_SIZE}>
@@ -246,6 +252,7 @@ class Image extends FileView {
 		this.uncompressedWeight = uncompressedWeight;
 		this.compressedWeight = compressedWeight;
 		this.maxSize = maxSize;
+		this.comparisonOverlay = comparisonOverlay;
 
 		var formats = [for (f in @:privateAccess hxd.fs.Convert.CompressIMG.TEXCONV_FMT.keys()) f];
 		formats.sort(Reflect.compare);
@@ -262,10 +269,8 @@ class Image extends FileView {
 		if (this.viewMode == null)
 			this.viewMode = Compressed;
 
-		var identifiers = element.find(".identifiers");
-		identifiers.css(this.viewMode.match(ViewMode.Comparison) ? {"visibility":"inherit"} : {"visibility":"hidden"});
-
 		shader = new ImageViewerShader();
+		refreshViewMode();
 		tools = new hide.comp.Toolbar(null,element.find(".toolbar"));
 
 		tools.addSeparator();
@@ -274,15 +279,7 @@ class Image extends FileView {
 			tools.element.find(".show-uncompressed").removeAttr("checked");
 			tools.element.find(".show-comparison").removeAttr("checked");
 
-			if (bmp != null) {
-				fileState.set("ViewMode", Compressed);
-				this.viewMode = Compressed;
-
-				var identifiers = element.find(".identifiers");
-				identifiers.css(this.viewMode.match(ViewMode.Comparison) ? {"visibility":"inherit"} : {"visibility":"hidden"});
-
-				applyShaderConfiguration();
-			}
+			setViewMode(Compressed);
 		}, this.viewMode.match(Compressed), null, None, false);
 		tgCompressed.element.addClass("show-compressed");
 
@@ -290,16 +287,7 @@ class Image extends FileView {
 			tools.element.find(".show-compressed").removeAttr("checked");
 			tools.element.find(".show-comparison").removeAttr("checked");
 
-			if (bmp != null) {
-				fileState.set("ViewMode", Uncompressed);
-				this.viewMode = Uncompressed;
-
-				var identifiers = element.find(".identifiers");
-				identifiers.css(this.viewMode.match(ViewMode.Comparison) ? {"visibility":"inherit"} : {"visibility":"hidden"});
-
-				applyShaderConfiguration();
-			}
-
+			setViewMode(Uncompressed);
 		}, this.viewMode.match(Uncompressed), null, None, false);
 		tgUncompressed.element.addClass("show-uncompressed");
 
@@ -307,16 +295,7 @@ class Image extends FileView {
 			tools.element.find(".show-uncompressed").removeAttr("checked");
 			tools.element.find(".show-compressed").removeAttr("checked");
 
-			if (bmp != null) {
-				fileState.set("ViewMode", Comparison);
-				this.viewMode = Comparison;
-
-				var identifiers = element.find(".identifiers");
-				identifiers.css(this.viewMode.match(ViewMode.Comparison) ? {"visibility":"inherit"} : {"visibility":"hidden"});
-
-				applyShaderConfiguration();
-			}
-
+			setViewMode(Comparison);
 		}, this.viewMode.match(Comparison), null, None, false);
 		tgComparison.element.addClass("show-comparison");
 
@@ -427,8 +406,6 @@ class Image extends FileView {
 			bmp.x = -Std.int(bmp.tile.width * bmp.scaleX) >> 1;
 			bmp.y = -Std.int(bmp.tile.height * bmp.scaleY) >> 1;
 		}
-
-		updateSliderVisual();
 	}
 
 	override function save() {
@@ -451,86 +428,9 @@ class Image extends FileView {
 		markSaved();
 	}
 
-
-	public function applyShaderConfiguration() {
-		switch (this.viewMode) {
-			case  Compressed:
-				{
-					shader.comparisonFactor = 1;
-
-					if (interactive != null)
-						interactive.remove();
-
-					if (sliderBmp != null)
-						sliderBmp.alpha = 0;
-				}
-
-			case Uncompressed:
-				{
-					shader.comparisonFactor = 0;
-
-					if (interactive != null)
-						interactive.remove();
-
-					if (sliderBmp != null)
-						sliderBmp.alpha = 0;
-				}
-
-			case Comparison:
-				{
-					if (sliderBmp == null)
-						drawSlider();
-					else
-						sliderBmp.alpha = 1;
-
-					bmp.addChild(sliderBmp);
-
-					var bounds = new h2d.col.Bounds();
-					sliderBmp.getSize(bounds);
-
-					if (interactive != null)
-						interactive.remove();
-
-					interactive = new h2d.Interactive(bmp.tile.width,bmp.tile.height,bmp);
-					interactive.propagateEvents = true;
-					interactive.x = bmp.tile.dx;
-					interactive.y = bmp.tile.dy;
-
-					sliderBmp.x = bmp.tile.width / 2.0 - bounds.width / 2.0;
-					shader.comparisonFactor = 0.5;
-					var clicked = false;
-
-					function updateSlider(e: hxd.Event) {
-						if (!clicked)
-							return;
-						sliderBmp.x = e.relX - (bounds.width * sliderBmp.scaleX) / 2.0;
-						shader.comparisonFactor = e.relX / interactive.width;
-					}
-
-					interactive.onPush = function (e) {
-						clicked = true;
-						updateSlider(e);
-					}
-
-					interactive.onRelease = function (e) {
-						clicked = false;
-					}
-
-					interactive.onMove = function (e) {
-						updateSlider(e);
-					};
-				}
-
-				default:
-					trace("Not implemented yet");
-		}
-	}
-
 	public function cleanUp() {
 		if (scene != null)
 			scene.dispose();
-
-		sliderBmp = null;
 
 		if (bmp != null && !bmp.tile.isDisposed())
 			bmp.tile.dispose();
@@ -539,7 +439,6 @@ class Image extends FileView {
 		sphere = null;
 		root = null;
 		background = null;
-		interactive = null;
 		shader = null;
 	}
 
@@ -590,31 +489,6 @@ class Image extends FileView {
 		return Math.round(number) / Math.pow(10, precision);
 	}
 
-	public function updateSliderVisual() {
-		var cam2d = Std.downcast(cam, hide.tools.CameraController2D);
-		if (cam2d != null && sliderBmp != null) {
-			var oldWidth = sliderBmp.getSize().width;
-			sliderBmp.scaleX = (1 / cam2d.getZoom()) * 2;
-			var offset = sliderBmp.getSize().width - oldWidth;
-			sliderBmp.x -= offset;
-		}
-
-		// todo : handle slider zoom for cam 3d
-	}
-
-	public function drawSlider() {
-		if (sliderBmp == null)
-			sliderBmp = new h2d.Graphics(root);
-
-		sliderBmp.clear();
-		sliderBmp.beginFill(0xFFFFFF, 1);
-		sliderBmp.drawRect(0,0,2, bmp.tile.height);
-		sliderBmp.endFill();
-
-		updateSliderVisual();
-	}
-
-
 	function onError() {
 		Ide.inst.quickError('Can\'t load texture with this compression parameters, original texture is loaded instead!');
 	}
@@ -638,8 +512,10 @@ class Image extends FileView {
 		shader.uncompressedTex = uncompressedTexture;
 
 		setTexture(compressedTexture);
-		if (!isCube)
+		if (!isCube) {
 			refreshZoom();
+			scene.onUpdate = (_) -> refreshComparisonOverlay();
+		}
 
 		sourceSize = getTextureMaxSize();
 		params = convertRuleToParams(getConvertRule());
@@ -687,7 +563,6 @@ class Image extends FileView {
 			} else {
 				shader.compressedTex = t;
 			}
-			drawSlider();
 		}
 
 		shader.mipLod = 0;
@@ -714,7 +589,7 @@ class Image extends FileView {
 
 		compressedWeight.textContent = '${@:privateAccess floatToStringPrecision(t.mem.memSize(t) / (1024 * 1024))} MB';
 
-		applyShaderConfiguration();
+		refreshViewMode();
 		onResize();
 	}
 
@@ -732,7 +607,6 @@ class Image extends FileView {
 	function refreshZoom() {
 		var cam2d : hide.tools.CameraController2D = cam;
 		zoomInput.value = Math.round(cam2d.getZoom() * 100) + "%";
-		updateSliderVisual();
 	}
 
 	function setMipLod(lod : Float) {
@@ -790,6 +664,46 @@ class Image extends FileView {
 	function toggleRangeLinear(button : js.html.Element) {
 		shader.isRangeLinear = !shader.isRangeLinear;
 		button.toggleAttribute("checked", shader.isRangeLinear);
+	}
+
+	function setViewMode(mode : ViewMode) {
+		viewMode = mode;
+		fileState.set("ViewMode", mode);
+		refreshViewMode();
+	}
+
+	function refreshViewMode() {
+		shader.comparisonFactor = switch (viewMode) {
+			case Compressed: 1;
+			case Uncompressed: 0;
+			case Comparison: comparisonFactor;
+		}
+		comparisonOverlay.hidden = isCube || !viewMode.match(Comparison);
+	}
+
+	function onComparisonPointerDown(e : js.html.PointerEvent) {
+		if (comparisonOverlay.hidden || e.button != 0)
+			return;
+		var sceneArea : js.html.Element = cast e.currentTarget;
+		sceneArea.setPointerCapture(e.pointerId);
+		isDraggingComparison = true;
+	}
+
+	function onComparisonPointerMove(e : js.html.PointerEvent) {
+		if (!isDraggingComparison)
+			return;
+		var rect = comparisonOverlay.getBoundingClientRect();
+		var x = (e.clientX - rect.left) * scene.s2d.width / rect.width;
+		comparisonFactor = hxd.Math.clamp((x - root.x) / (bmp.tile.width * root.scaleX), 0, 1);
+		shader.comparisonFactor = comparisonFactor;
+	}
+
+	function refreshComparisonOverlay() {
+		if (comparisonOverlay.hidden)
+			return;
+		var scale = comparisonOverlay.offsetWidth / scene.s2d.width;
+		var x = (root.x + comparisonFactor * bmp.tile.width * root.scaleX) * scale;
+		comparisonOverlay.style.setProperty("--comparison-x", '${x}px');
 	}
 
 	function refreshFlip() {

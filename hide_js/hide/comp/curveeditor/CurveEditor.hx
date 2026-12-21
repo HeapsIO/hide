@@ -600,7 +600,7 @@ class CurveEditor extends SVG {
 		(a key, the curve) is replaced when the svg is redrawn, and a menu closes once its element leaves the page
 	**/
 	function menu(e: js.html.MouseEvent, items: Array<hrt.ui.HuiMenu.MenuItem>) {
-		new hide.comp.ContextMenu(items, cast svg, null, { x: e.clientX, y: e.clientY });
+		new hide.comp.ContextMenu(items, cast svg, null, {object: hide.comp.Popup.AnchorObject.Point(e.clientX, e.clientY), directionX: StartInside, directionY: StartInside});
 	}
 
 	function editKey(k: hrt.impl.Curve.CurveKey, x: Float, y: Float) {

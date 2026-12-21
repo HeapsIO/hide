@@ -184,20 +184,15 @@ class View<T> extends hide.comp.Component {
 		});
 	}
 
+	/**
+		Rebuilds now if the view tab is shown, else when its container shows it.
+	**/
 	public final function rebuild() {
-		function checkRebuild() {
-			if( element == null || !needRebuild ) return;
-			if( !isActive() ) {
-				haxe.Timer.delay(checkRebuild,200);
-				return;
-			}
-			needRebuild = false;
-			onRebuild();
-		}
-		if( !needRebuild ) {
-			needRebuild = true;
-			checkRebuild();
-		}
+		needRebuild = true;
+		if( element == null || element[0].assignedSlot == null )
+			return;
+		needRebuild = false;
+		onRebuild();
 	}
 
 	function onRebuild() {
@@ -246,7 +241,7 @@ class View<T> extends hide.comp.Component {
 	function get_defaultOptions() return viewClasses.get(Type.getClassName(Type.getClass(this))).options;
 
 	public function isActive() {
-		return element != null && element[0].assignedSlot != null;
+		return element != null && element[0].assignedSlot != null && !needRebuild;
 	}
 
 	public function onActivate() {

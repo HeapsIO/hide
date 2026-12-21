@@ -2,12 +2,33 @@
 	display: grid;	position: relative;
 	overflow: hidden;
 	gap: 2px;
+	flex-grow: 1;
 
 	/* gap: var(--splitter-size, 4px); */
 }
 
 slot {
 	display: contents;
+}
+
+:host(:not([direction=vertical])) ::slotted(:first-child) {
+	border-top-right-radius: var(--theme-border-radius); 
+	border-bottom-right-radius: var(--theme-border-radius); 
+}
+
+:host([direction=vertical]) ::slotted(:first-child) {
+	border-bottom-left-radius: var(--theme-border-radius); 
+	border-bottom-right-radius: var(--theme-border-radius); 
+}
+
+:host(:not([direction=vertical])) ::slotted(:last-child) {
+	border-top-left-radius: var(--theme-border-radius); 
+	border-bottom-left-radius: var(--theme-border-radius); 
+}
+
+:host([direction=vertical]) ::slotted(:last-child) {
+	border-top-left-radius: var(--theme-border-radius); 
+	border-top-right-radius: var(--theme-border-radius); 
 }
 
 ::slotted([hidden]) {
@@ -22,7 +43,7 @@ slot {
 	--inner: calc((var(--hitbox) - var(--size)) / 2);
 
 	position: absolute;
-	z-index: 1;
+	z-index: 10;
 	top: 0;
 	bottom: 0;
 	left: var(--offset);
@@ -34,7 +55,7 @@ slot {
 		content: "";
 		position: absolute;
 		inset: 0 var(--inner);
-		background: var(--theme-crust);
+		/* background: var(--theme-crust); */
 	}
 
 	&:hover::before {

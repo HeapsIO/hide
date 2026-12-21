@@ -99,7 +99,7 @@ class TitleBar {
 			var wasOpen = false;
 			button.addEventListener("pointerdown", (_) -> wasOpen = currentButton == button);
 			button.addEventListener("click", (_) -> if( !wasOpen ) open(button, item));
-			button.addEventListener("mouseenter", (_) -> if( current != null && currentButton != button ) open(button, item));
+			button.addEventListener("popuppointerover", (_) -> if( current != null && currentButton != button ) open(button, item));
 		}
 	}
 

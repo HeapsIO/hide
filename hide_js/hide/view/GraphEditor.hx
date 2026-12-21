@@ -61,7 +61,8 @@ class GraphEditor extends hide.comp.Component {
 
 	var transformMatrix : Array<Float> = [1, 0, 0, 1, 0, 0];
 	var isPanning : Bool = false;
-	static var MAX_ZOOM = 2.0;
+	static var MAX_SCALE = 2.0;
+	static var MIN_SCALE = 0.1;
 	static var CENTER_OFFSET_Y = 0.1; // percent of height
 
 	// used for moving when mouse is close to borders
@@ -76,6 +77,8 @@ class GraphEditor extends hide.comp.Component {
 	var startRecSelection : h2d.col.Point;
 	var startClickDrag : h2d.col.Point = new h2d.col.Point();
 	var lastClickPan : h2d.col.Point;
+
+	public var sceneToolbar: hide.html.comp.Toolbar;
 
 	// used to build edge
 	static final NODE_TRIGGER_NEAR = 2000.0;
@@ -177,7 +180,10 @@ class GraphEditor extends hide.comp.Component {
 
 		// rectangle Selection
 		var rawheaps = heapsScene.get(0);
-		rawheaps.addEventListener("pointerdown", function(e) {
+		rawheaps.addEventListener("pointerdown", function(e : js.html.PointerEvent) {
+			// The pointer capture below would steal the click from the toolbar buttons
+			if (sceneToolbar?.contains(cast e.target))
+				return;
 
 			if (e.button == 0) {
 				startRecSelection = new Point(lX(e.clientX), lY(e.clientY));
@@ -284,18 +290,18 @@ class GraphEditor extends hide.comp.Component {
 		boxes = [];
 		outputsToInputs.clear();
 
-		var toolbar = new hide.comp.Toolbar(heapsScene);
-		toolbar.element.on("pointerdown", (e) -> e.stopPropagation());
-		toolbar.element.on("pointerup", (e) -> e.stopPropagation());
-		var toolsDefs = new Array<hide.comp.Toolbar.ToolDef>();
+		hide.html.Html.build(heapsScene[0],
+			<hide-toolbar class="floating" id="toolbar">
+				<hide-button icon={HideRes.icon.grid_snap} oncheck={(e, checked) -> snapToGrid = checked} checked title="Snap to Grid"/>
+				<hide-button icon={HideRes.icon.center_view} onclick={(e) -> centerView()} title="Center Graph"></hide-button>
+			</hide-toolbar>
+		);
 
-		toolsDefs.push({id: "snapToGrid", title: "Snap to grid", icon: "magnet", type : Toggle(setSnapToGrid), defaultValue: true});
-		toolbar.makeToolbar(toolsDefs,config, keys);
+		this.sceneToolbar = toolbar;
 
-		toolbar.refreshToggles();
 		updateMatrix();
 
-		haxe.Timer.delay(reloadInternal, 100);
+		reload();
 	}
 
 	override public function remove() {
@@ -338,6 +344,8 @@ class GraphEditor extends hide.comp.Component {
 	}
 
 	function reloadInternal() {
+		if (editorDisplay.element.width() < 16)
+			return;
 		reloadQueued = false;
 		boxesSelected.clear();
 		for (box in boxes) {
@@ -944,7 +952,7 @@ class GraphEditor extends hide.comp.Component {
 
 		transformMatrix[4] = - (centerX / count) * transformMatrix[0] + editorDisplay.element.width()/2;
 		transformMatrix[5] = - (centerY / count) * transformMatrix[3] + editorDisplay.element.height()/2;
-		clampView();
+		clampScale();
 		updateMatrix();
 	}
 
@@ -1880,10 +1888,10 @@ class GraphEditor extends hide.comp.Component {
 
 	function getGraphDims() {
 		if(!boxes.iterator().hasNext()) return {xMin : -1.0, yMin : -1.0, xMax : 1.0, yMax : 1.0, center : new IPoint(0,0)};
-		var xMin = 1000000.0;
-		var yMin = 1000000.0;
-		var xMax = -1000000.0;
-		var yMax = -1000000.0;
+		var xMin = hxd.Math.POSITIVE_INFINITY;
+		var yMin = hxd.Math.POSITIVE_INFINITY;
+		var xMax = hxd.Math.NEGATIVE_INFINITY;
+		var yMax = hxd.Math.NEGATIVE_INFINITY;
 		for (b in boxes) {
 			b.node.getPos(Box.tmpPoint);
 			var x = Box.tmpPoint.x;
@@ -1933,43 +1941,32 @@ class GraphEditor extends hide.comp.Component {
 		updateMatrix();
 	}
 
-	function clampView() {
-		if (boxes.iterator().hasNext()) return;
-		var dims = getGraphDims();
-
-		var width = editorDisplay.element.width();
-		var height = editorDisplay.element.height();
-		var scale = transformMatrix[0];
-
-		if( transformMatrix[4] + dims.xMin * scale > width )
-			transformMatrix[4] = width - dims.xMin * scale;
-		if( transformMatrix[4] + dims.xMax * scale < 0 )
-			transformMatrix[4] = -1 * dims.xMax * scale;
-		if( transformMatrix[5] + dims.yMin * scale > height )
-			transformMatrix[5] = height - dims.yMin * scale;
-		if( transformMatrix[5] + dims.yMax * scale < 0 )
-			transformMatrix[5] = -1 * dims.yMax * scale;
+	function clampScale() {
+		transformMatrix[0] = hxd.Math.clamp(transformMatrix[0], MIN_SCALE, MAX_SCALE);
+		transformMatrix[3] = hxd.Math.clamp(transformMatrix[3], MIN_SCALE, MAX_SCALE);
 	}
 
 	function updateMatrix() {
+		clampScale();
 		editorMatrix.attr({transform: 'matrix(${transformMatrix.join(' ')})'});
 	}
 
 	function zoom(scale : Float, x : Int, y : Int) {
-		if (scale > 1 && transformMatrix[0] > MAX_ZOOM) {
-			return;
-		}
-
+		var oldScale = transformMatrix[0];
 		transformMatrix[0] *= scale;
 		transformMatrix[3] *= scale;
+		clampScale();
+		if (transformMatrix[0] == oldScale)
+			return;
 
 		x -= Std.int(editorDisplay.element.offset().left);
 		y -= Std.int(editorDisplay.element.offset().top);
 
+		var scale = transformMatrix[0] / oldScale;
+
 		transformMatrix[4] = x - (x - transformMatrix[4]) * scale;
 		transformMatrix[5] = y - (y - transformMatrix[5]) * scale;
 
-		clampView();
 		updateMatrix();
 	}
 
@@ -1977,7 +1974,6 @@ class GraphEditor extends hide.comp.Component {
 		transformMatrix[4] += p.x;
 		transformMatrix[5] += p.y;
 
-		clampView();
 		updateMatrix();
 	}
 

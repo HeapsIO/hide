@@ -225,7 +225,7 @@ class Ide extends hide.tools.IdeData {
 			mouseY = e.y;
 		});
 		js.Browser.window.addEventListener("contextmenu", function(e : js.html.MouseEvent) {
-			if (e.defaultPrevented || js.Browser.document.querySelector(".context-menu2:popover-open") != null)
+			if (e.defaultPrevented || js.Browser.document.querySelector(".hide-context-menu:popover-open") != null)
 				return;
 			e.preventDefault();
 			hide.comp.ContextMenu.createFromEvent(e, [{ label : "Reload App", click : reload }]);
@@ -466,6 +466,7 @@ class Ide extends hide.tools.IdeData {
 		}
 
 		var initViews = [];
+		var selectedViews = [];
 		if( state != null ) {
 			var order : Array<hide.ui.View.DisplayPosition> = [Left, Center, Bottom, Right];
 			for( pos in order ) {
@@ -482,7 +483,8 @@ class Ide extends hide.tools.IdeData {
 					if( i == z.selected )
 						selected = view;
 				}
-				selected?.activate();
+				if( selected != null )
+					selectedViews.push(selected);
 			}
 		}
 		refreshZones();
@@ -495,6 +497,8 @@ class Ide extends hide.tools.IdeData {
 		initializing = false;
 		for( v in initViews )
 			initView(v);
+		for( v in selectedViews )
+			v.activate();
 		if( views.length == 0 ) {
 			if( !isProjectValid() )
 				open("hide.view.NoProject", {}, Center);
@@ -649,8 +653,9 @@ class Ide extends hide.tools.IdeData {
 		for( pos => zone in zones ) {
 			var views = [];
 			var selected = 0;
+			var selectedView = zone.getSelectedView();
 			for( i => v in zone.views ) {
-				if( v.isActive() )
+				if( v == selectedView )
 					selected = i;
 				views.push(v.state);
 			}
@@ -1715,10 +1720,11 @@ class Ide extends hide.tools.IdeData {
 		menu.get(0).querySelector(".layout .reset").addEventListener("click", (_) -> resetLayout());
 
 		menu.find(".capture-transparentBG").click(function(_) {
-					var currentView : hide.ui.View<Dynamic> = null;
-			for (v in views) {
-				if (v.isActive())
-					currentView = v;
+			var currentView = zones.get(Center).getSelectedView();
+
+			if (currentView == null) {
+				quickError("No active main view");
+				return;
 			}
 
 			var scene : hide.comp.Scene = null;
@@ -2016,8 +2022,8 @@ class Ide extends hide.tools.IdeData {
 		}
 
 		var view = addView(state, positionOverride ?? viewConfig.options.position);
-		view.activate();
 		initView(view);
+		view.activate();
 		if( onCreate != null ) onCreate(view);
 		if ( onOpen != null ) onOpen(view);
 	}

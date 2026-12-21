@@ -1,6 +1,110 @@
 package hide.view;
 
+typedef DebugRect = {left : Float, top : Float, right : Float, bottom : Float};
+
 class Gym extends hide.ui.View<{}> {
+	static final DEBUG_CONTAINER_SELECTOR = "hide-split-container, hide-tab-container, hide-panel-base, hide-panel, hide-panel-sub, hide-toolbar";
+	static inline var DEBUG_OUTLINE_STEP = 4;
+	static inline var DEBUG_OUTLINE_MIN_SIZE = 8;
+	static inline var DEBUG_LABEL_MARGIN = 2;
+
+	static function clearContainerOverlays(demo : js.html.Element) {
+		demo.querySelector(":scope > .gym-debug-overlays")?.remove();
+	}
+
+	/**
+		Rebuilds an overlay for each container : an edge touching its parent's outline is drawn inside it,
+		and the labels are moved right until they don't overlap.
+	**/
+	static function layoutContainerOverlays(demo : js.html.Element) {
+		clearContainerOverlays(demo);
+
+		var document = demo.ownerDocument;
+		var layer = document.createDivElement();
+		layer.classList.add("gym-debug-overlays");
+		demo.append(layer);
+
+		var demoRect = demo.getBoundingClientRect();
+		var insets = new js.lib.Map<js.html.Element, DebugRect>();
+		var placedLabels : Array<DebugRect> = [];
+
+		for (node in demo.querySelectorAll(DEBUG_CONTAINER_SELECTOR)) {
+			var container : js.html.Element = cast node;
+			var rect = container.getBoundingClientRect();
+			if (rect.width == 0 || rect.height == 0)
+				continue;
+
+			var inset = {top: 0.0, right: 0.0, bottom: 0.0, left: 0.0};
+			var parent = container.parentElement.closest(DEBUG_CONTAINER_SELECTOR);
+			var parentInset = parent != null ? insets.get(parent) : null;
+			if (parentInset != null) {
+				var parentRect = parent.getBoundingClientRect();
+				inset.top = Math.max(0, parentRect.top + parentInset.top + DEBUG_OUTLINE_STEP - rect.top);
+				inset.left = Math.max(0, parentRect.left + parentInset.left + DEBUG_OUTLINE_STEP - rect.left);
+				inset.bottom = Math.max(0, rect.bottom - (parentRect.bottom - parentInset.bottom - DEBUG_OUTLINE_STEP));
+				inset.right = Math.max(0, rect.right - (parentRect.right - parentInset.right - DEBUG_OUTLINE_STEP));
+			}
+
+			// Keep small containers visible
+			var maxVertical = Math.max(0, rect.height - DEBUG_OUTLINE_MIN_SIZE);
+			if (inset.top + inset.bottom > maxVertical) {
+				var scale = maxVertical / (inset.top + inset.bottom);
+				inset.top *= scale;
+				inset.bottom *= scale;
+			}
+			var maxHorizontal = Math.max(0, rect.width - DEBUG_OUTLINE_MIN_SIZE);
+			if (inset.left + inset.right > maxHorizontal) {
+				var scale = maxHorizontal / (inset.left + inset.right);
+				inset.left *= scale;
+				inset.right *= scale;
+			}
+
+			insets.set(container, inset);
+
+			var overlay = document.createDivElement();
+			overlay.classList.add("gym-debug-overlay");
+			overlay.dataset.container = container.localName;
+			layer.append(overlay);
+
+			var box = document.createDivElement();
+			box.classList.add("box");
+			var boxLeft = rect.left - demoRect.left + inset.left;
+			var boxTop = rect.top - demoRect.top + inset.top;
+			box.style.left = '${boxLeft}px';
+			box.style.top = '${boxTop}px';
+			box.style.width = '${rect.width - inset.left - inset.right}px';
+			box.style.height = '${rect.height - inset.top - inset.bottom}px';
+			overlay.append(box);
+
+			var labelElement = document.createDivElement();
+			labelElement.classList.add("label");
+			labelElement.textContent = container.localName;
+			overlay.append(labelElement);
+
+			var labelRect = labelElement.getBoundingClientRect();
+			var label : DebugRect = {left: boxLeft, top: boxTop, right: boxLeft + labelRect.width, bottom: boxTop + labelRect.height};
+
+			var overlapping = true;
+			while (overlapping) {
+				overlapping = false;
+				for (placed in placedLabels) {
+					if (label.left < placed.right + DEBUG_LABEL_MARGIN && placed.left < label.right + DEBUG_LABEL_MARGIN
+						&& label.top < placed.bottom + DEBUG_LABEL_MARGIN && placed.top < label.bottom + DEBUG_LABEL_MARGIN) {
+						var shift = placed.right + DEBUG_LABEL_MARGIN - label.left;
+						label.left += shift;
+						label.right += shift;
+						overlapping = true;
+						break;
+					}
+				}
+			}
+
+			placedLabels.push(label);
+			labelElement.style.left = '${label.left}px';
+			labelElement.style.top = '${label.top}px';
+		}
+	}
+
 	override function onDisplay() {
 		element.empty();
 		element.addClass("hide-gym");
@@ -401,29 +505,216 @@ class Gym extends hide.ui.View<{}> {
 
 		{
 			var toolbar = section(element, "Html");
-			hide.html.Html.build(toolbar.get(0),
-				<hide-split-container style="height: 500px">
-					<hide-tab-container anchor="previous" size="250">
-						<div label="Scene">Scene tree</div>
-						<div label="Files">Files</div>
-					</hide-tab-container>
-					<hide-split-container direction="vertical">
-						<hide-tab-container>
-							<div label="Viewport">
-								<button onclick={() -> logs.append(js.Browser.document.createDivElement())}>Add log tab</button>
-							</div>
+			var demos : Array<js.html.Element> = [];
+			var showContainers = false;
+
+			function buildDemo(parent : js.html.Element) {
+				hide.html.Html.build(parent,
+				<div class="gym-html-demo" id="demoRoot">
+					<hide-split-container>
+						<hide-tab-container anchor="previous" size="250">
+							<hide-panel label="Scene">Scene tree</hide-panel>
+							<hide-panel label="Files">Files</hide-panel>
 						</hide-tab-container>
-						<hide-tab-container id="logs" anchor="next" size="150">
-							for (i in 0...3)
-								<div label={'Log $i'}>Log content</div>
+						<hide-split-container direction="vertical">
+							// Note : we don't create a hide-panel-base here because
+							// we want the same background as the previous split container
+							// as this is the hide base layout
+							<hide-tab-container>
+								<hide-panel-base label="Viewport">
+									<hide-toolbar>
+										<hide-group>
+											<hide-button icon={HideRes.icon.edit}/>
+											<hide-button icon={HideRes.icon.clear}/>
+											<hide-button checked icon={HideRes.icon.stroke}/>
+										</hide-group>
+										<hide-button icon={HideRes.icon.settings}/>
+										<hide-button label="Options"/>
+									</hide-toolbar>
+									<hide-split-container>
+										<hide-panel>
+											<div class="html-gym-scene"></div>
+										</hide-panel>
+										<hide-tab-container fixed>
+											<hide-panel label="Tree">
+											</hide-panel>
+											<hide-panel label="Props">
+											</hide-panel>
+											<hide-panel label="Tab 3">
+											</hide-panel>
+										</hide-tab-container>
+										<hide-tab-container fixed>
+											<hide-panel label="Properties">
+												<hide-toolbar>
+													<hide-group>
+														<hide-button icon={HideRes.icon.edit}/>
+														<hide-button icon={HideRes.icon.clear}/>
+														<hide-button checked icon={HideRes.icon.stroke}/>
+													</hide-group>
+													<hide-button icon={HideRes.icon.settings}/>
+													<hide-button label="Options"/>
+												</hide-toolbar>
+											</hide-panel>
+										</hide-tab-container>
+									</hide-split-container>
+								</hide-panel-base>
+
+								////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+								<hide-panel-base label="Viewport 2">
+									<hide-split-container>
+										<hide-panel>
+											<div class="html-gym-scene">
+												<hide-toolbar class="floating">
+													<hide-group>
+														<hide-button icon={HideRes.icon.edit}/>
+														<hide-button icon={HideRes.icon.clear}/>
+														<hide-button checked icon={HideRes.icon.stroke}/>
+													</hide-group>
+													<hide-button icon={HideRes.icon.settings}/>
+													<hide-button label="Options"/>
+												</hide-toolbar>
+											</div>
+										</hide-panel>
+										<hide-tab-container fixed>
+											<hide-panel label="Tree">
+											</hide-panel>
+											<hide-panel label="Props">
+											</hide-panel>
+											<hide-panel label="Tab 3">
+											</hide-panel>
+										</hide-tab-container>
+										<hide-tab-container fixed>
+											<hide-panel label="Properties">
+												// <hide-toolbar>
+												// 	<hide-group>
+												// 		<hide-button icon={HideRes.icon.edit}/>
+												// 		<hide-button icon={HideRes.icon.clear}/>
+												// 		<hide-button checked icon={HideRes.icon.stroke}/>
+												// 	</hide-group>
+												// 	<hide-button icon={HideRes.icon.settings}/>
+												// 	<hide-button label="Options"/>
+												// </hide-toolbar>
+											</hide-panel>
+										</hide-tab-container>
+									</hide-split-container>
+								</hide-panel-base>
+
+
+							</hide-tab-container>
+							<hide-tab-container id="logs" anchor="next" size="150">
+								<hide-panel-base label={'Filebrowser'}>
+									<hide-toolbar>
+										<hide-group>
+											<hide-button icon={HideRes.icon.edit}/>
+											<hide-button icon={HideRes.icon.clear}/>
+											<hide-button checked icon={HideRes.icon.stroke}/>
+										</hide-group>
+										<hide-button icon={HideRes.icon.settings}/>
+										<hide-button label="Options"/>
+										<hide-group>
+											<hide-button class="transparent" icon={HideRes.icon.edit}/>
+											<hide-button class="transparent" icon={HideRes.icon.lock}/>
+											<hide-button class="transparent" icon={HideRes.icon.ruler}/>
+										</hide-group>
+									</hide-toolbar>
+									<hide-split-container>
+										<hide-panel>
+											<x-gym-example-comp>
+												<p>Scroll test</p>
+												<p>Omnis nesciunt placeat cupiditate. Voluptatem veniam dolore praesentium. Cumque totam fugiat nemo molestiae architecto ut ut laudantium. Ipsam reiciendis vero totam aut qui. Harum at quia ex ut quia.
+												Deleniti necessitatibus praesentium inventore numquam. Quis incidunt commodi odio cumque. Quia aperiam dicta iure in. Quos necessitatibus illum non. Eum illo sequi vero voluptas eaque et dolorem dolorem.
+												Et illo porro eum totam. Provident corrupti voluptatem deserunt. Sunt culpa minima distinctio eius ex. Necessitatibus voluptatem ab officia corrupti vero.
+												Officia vitae repellendus culpa labore aliquid iste molestias. Rem dolorem eos fugiat nobis. At in perspiciatis iste. Ducimus aperiam sint quaerat eius.
+												Et dolores quibusdam voluptate incidunt. Culpa repellendus sit inventore. Vel minima ipsam praesentium magnam aut facilis aut. Ducimus consequatur aspernatur eveniet quaerat et qui. Excepturi iusto deserunt deleniti.
+												Occaecati ullam totam sunt repellendus est aut nemo. Sit nihil repellat omnis ab sapiente rem vero dolorum. Consequatur ut voluptas distinctio illum ea enim libero magnam. Provident voluptatum et est voluptatibus quidem. Consectetur sunt vel deleniti.
+												Quaerat quos qui velit veniam dicta totam enim. Consequatur voluptatibus enim officia. Occaecati quis odio et vel quia est necessitatibus. Autem doloribus vitae ab iusto explicabo magni. Ut qui excepturi optio rerum ipsam.
+												Et tenetur maiores dignissimos velit quis. Iure quidem totam perferendis illo amet voluptatibus. Sunt assumenda minus vero consequuntur perferendis saepe ea. Aut incidunt id consequatur tempore atque repellat praesentium. Possimus placeat quae qui expedita quisquam eligendi. Debitis pariatur non eius eveniet quibusdam laudantium perspiciatis.
+												Ut qui consequatur qui maiores a fuga commodi occaecati. Voluptatem et sunt quia. Qui aut iusto qui delectus. Vel fugit explicabo aspernatur sapiente. Tempore ea sit non consequuntur. Necessitatibus rerum non explicabo dolorem.
+												Aut at sunt ut qui delectus. Quis ullam error voluptas commodi magni voluptatem sit. Nostrum et accusantium tempore voluptatem. Ex quidem inventore ipsam.</p>
+											</x-gym-example-comp>
+											
+											// example of a toolbar at the bottom
+											<hide-toolbar>
+												<hide-group>
+													<hide-button icon={HideRes.icon.edit}/>
+													<hide-button icon={HideRes.icon.clear}/>
+													<hide-button checked icon={HideRes.icon.stroke}/>
+												</hide-group>
+												<hide-button icon={HideRes.icon.settings}/>
+												<hide-button label="Options"/>
+											</hide-toolbar>
+										</hide-panel>
+										<hide-panel>
+											// empty panel for the split
+										</hide-panel>
+									</hide-split-container>
+								</hide-panel-base>
+							
+							
+								<hide-panel label={'Log'}>
+									<hide-toolbar>
+										<hide-group>
+											<hide-button icon={HideRes.icon.edit}/>
+											<hide-button icon={HideRes.icon.clear}/>
+											<hide-button checked icon={HideRes.icon.stroke}/>
+										</hide-group>
+										<hide-button icon={HideRes.icon.settings}/>
+										<hide-button label="Options"/>
+									</hide-toolbar>
+								</hide-panel>
+							</hide-tab-container>
+						</hide-split-container>
+						<hide-tab-container anchor="next" size="300">
+							<hide-panel label="Properties">Properties</hide-panel>
 						</hide-tab-container>
 					</hide-split-container>
-					<hide-tab-container anchor="next" size="300">
-						<div label="Properties">Properties</div>
-					</hide-tab-container>
-				</hide-split-container>
+				</div>
+				);
+
+				demoRoot.classList.toggle("show-containers", showContainers);
+				demos.push(demoRoot);
+
+				var resizeObserver = new hide.comp.ResizeObserver((_, _) -> {
+					if (demoRoot.classList.contains("show-containers"))
+						layoutContainerOverlays(demoRoot);
+				});
+				for (node in demoRoot.querySelectorAll(DEBUG_CONTAINER_SELECTOR))
+					resizeObserver.observe(cast node);
+			}
+
+			function toggleContainers(checked : Bool) {
+				showContainers = checked;
+				for (demo in demos) {
+					demo.classList.toggle("show-containers", checked);
+					if (checked)
+						layoutContainerOverlays(demo);
+					else
+						clearContainerOverlays(demo);
+				}
+			}
+
+			hide.html.Html.build(toolbar.get(0),
+				<hide-toolbar>
+					<hide-button id="openWindowButton" label="Open in window"/>
+					<hide-button label="Show containers" oncheck={(_, checked) -> toggleContainers(checked)}/>
+				</hide-toolbar>
 			);
+
+			openWindowButton.onclick = (_) -> {
+				var sub = new hide.comp.SubWindow(1280, 720);
+				sub.title = "Html demo";
+				sub.anchor = toolbar.get(0);
+				var content = js.Browser.document.createDivElement();
+				content.classList.add("hide-gym");
+				buildDemo(content);
+				sub.setContent(content);
+			};
+
+			buildDemo(toolbar.get(0));
 		}
+
+		//<hide-button onclick={() -> logs.append(js.Browser.document.createElement("hide-panel"))}>Add log tab</hide-button>
 
 		{
 			function buttons(parent : js.html.Element) {

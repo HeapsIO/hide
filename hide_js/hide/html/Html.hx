@@ -96,10 +96,21 @@ class Html {
 	#end
 
 	/**
+		List of hide tags that are accepted by the build macro without having a matching component (used for tags that are just used for styling without custom js needs)
+	**/
+	static final tagWhitelist : Map<String, Bool> = [
+		"hide-contents" => true,
+		"hide-panel" => true,
+		"hide-panel-base" => true,
+		"hide-panel-sub" => true,
+	];
+
+	/**
 		Creates a tree of elements from markup and appends it to `parent`. Nodes with an `id` are declared as typed locals.
-		`hide-*` tags create the web component `hide.html.comp.*`, other tags use `document.createElement`.
+		`hide-*` tags create the web component `hide.html.comp.*` if one exists, otherwise it errors if the tag is not registered inside tagWhitelist. These tags and non `hide-*` tags use `document.createElement`.
 		Attributes with a code value are set as properties when they start with `on` (event handlers), others with `setAttribute`, the value being converted to a string as in JS, or `toggleAttribute` for a `Bool`.
 		`$ident` / `${expr}` in a text appends the value, a `String` or a `js.html.Node`.
+		A `<parent>` root node stands for `parent` itself : its attributes are set on `parent` and its children appended to it.
 	**/
 	public static macro function build(parent : ExprOf<js.html.Element>, dml : Expr) : Expr {
 		return makeTree(parent, dml);
@@ -155,7 +166,7 @@ class Html {
 
 		var vars : Array<Var> = [];
 
-		function node(m : Markup) : Expr {
+		function node(m : Markup, isRoot = false) : Expr {
 			var p = makePos(m.pmin, m.pmax);
 			var tag = switch (m.kind) {
 				case Node(tag): tag;
@@ -165,12 +176,20 @@ class Html {
 				error("Arguments are not supported", m.pmin, m.pmax);
 			var type : ComplexType;
 			var create : Expr;
-			if (StringTools.startsWith(tag, "hide-")) {
-				var path = "hide.html.comp." + domkit.CssParser.cssToHaxe(tag.substr(5), false);
-				var t = try Context.getType(path) catch (_) error('Unknown web component $path', m.pmin, m.pmax);
-				type = Context.toComplexType(t);
+			var isHide = StringTools.startsWith(tag, "hide-");
+			var path = "hide.html.comp." + domkit.CssParser.cssToHaxe(tag.substr(5), false);
+			var component = isHide ? (try Context.getType(path) catch (_) null) : null;
+			if (tag == "parent") {
+				if (!isRoot || parent == null)
+					error("<parent> is only allowed as the root node of build", m.pmin, m.pmax);
+				type = macro : js.html.Element;
+				create = parent;
+			} else if (component != null) {
+				type = Context.toComplexType(component);
 				create = macro @:pos(p) $p{path.split(".")}.create();
 			} else {
+				if (isHide && !tagWhitelist.exists(tag))
+					error('Unknown web component $path', m.pmin, m.pmax);
 				type = nativeType(tag);
 				create = macro @:pos(p) (cast js.Browser.document.createElement($v{tag}) : $type);
 			}
@@ -226,11 +245,11 @@ class Html {
 			var parser = new MarkupParser();
 			parser.allowRawText = true;
 			var root = parser.parse(str, pinf.file, pinf.min).children[0];
-			var init = node(root);
+			var init = node(root, true);
 			if (parent == null && !Lambda.exists(root.attributes, a -> a.name == "id"))
 				error("The root must have an id", root.pmin, root.pmax);
 			// Declares the id variables in the caller scope, `_` builds the tree
-			var build = parent == null ? init : macro $parent.append($init);
+			var build = parent == null || root.kind.match(Node("parent")) ? init : macro $parent.append($init);
 			vars.push({name: "_", expr: macro {$build; true;}});
 		} catch (e : domkit.Error) {
 			Context.error(e.message, makePos(e.pmin, e.pmax));

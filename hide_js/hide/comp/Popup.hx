@@ -34,11 +34,21 @@ typedef Anchor = {
 	directionY: AnchorDirection,
 };
 
+@:structInit
+class PopupOptions {
+	/** Show a mouse blocker below the popup, closing it on click **/
+	public var mouseBlocker : Bool = true;
+	/** Move the popup in its own window when opened from a popup window **/
+	public var autoDetach : Bool = true;
+	/** Focus the popup on creation, and its parent on close **/
+	public var focus : Bool = true;
+}
+
 // Open a "popup" window that can be closed by
 // clicking outside of it. Usefull for medium size editors
 // that appears when clicking on an item
 class Popup extends Component {
-	var timer : haxe.Timer;
+	var disconnectObserver : js.html.MutationObserver;
 	var isSearchable:Bool;
 
 	/** Below the parent element when null **/
@@ -67,19 +77,21 @@ class Popup extends Component {
 		return v;
 	}
 
-	function onMouseDown(e : js.html.MouseEvent) {
-		originalTarget = e.target;
-	};
-
-	function onMouseUp(e : js.html.MouseEvent) {
-		var elem = new Element(originalTarget);
-		if (originalTarget != null && canCloseOnClickOutside() && onShouldCloseOnClick(e) && elem.closest(element).length == 0 && elem.closest(element).length == 0) {
-			close();
-		}
-		originalTarget = null;
+	function onMouseBlockerPointerDown(e : js.html.PointerEvent) {
+		pressedOnMouseBlocker = true;
+		// the pointerup and click reach the blocker even when released over the popup
+		mouseBlocker.setPointerCapture(e.pointerId);
 	}
 
-	var originalTarget : js.html.EventTarget;
+	function onMouseBlockerPointerUp(e : js.html.PointerEvent) {
+		if (pressedOnMouseBlocker && canCloseOnClickOutside() && onShouldCloseOnClick(e))
+			close();
+		pressedOnMouseBlocker = false;
+	}
+
+	var pressedOnMouseBlocker = false;
+	var popupOptions : PopupOptions;
+	var isOpen = false;
 
 	var subWindow : SubWindow;
 	var blurDismiss = false;
@@ -89,18 +101,26 @@ class Popup extends Component {
 	var childPopups : Array<Popup> = [];
 	var mouseBlocker : js.html.Element;
 
-	public function new(?parent:Element, isSearchable = false) {
+	public function new(?parent:Element, isSearchable = false, ?options: PopupOptions) {
 		// a popup opened from a popup window would be clipped by it
-		var autoDetach = getWindowPopup(parent?.get(0)?.ownerDocument.defaultView) != null;
+		if (options == null)
+			options = {};
+		var autoDetach = options.autoDetach && getWindowPopup(parent?.get(0)?.ownerDocument.defaultView) != null;
 	  	super(autoDetach ? null : parent,new Element("<div>"));
 
-		element.attr("tabindex", "-1").attr("popover", "auto").addClass("popup");
+		popupOptions = options;
+		element.attr("tabindex", "-1").attr("popover", "manual").addClass("popup");
 
 		element[0].addEventListener("dblclick", (e) -> {e.stopPropagation();});
 
-		// Prevent parent elements from e.preventDefault(), which would break the
-		// ESC to dismiss the popover behavior. Once detached, the ESC reaches SubWindow.onKeyDown
-		element[0].addEventListener("keydown", (e: js.html.KeyboardEvent) -> {if (subWindow == null) e.stopPropagation(); wasCancelled = wasCancelled || e.key == "Escape";});
+		// Prevent parent elements from handling the keys, and parent popups from closing on ESC.
+		// Once detached, the ESC reaches SubWindow.onKeyDown
+		element[0].addEventListener("keydown", (e: js.html.KeyboardEvent) -> {
+			if (subWindow == null) e.stopPropagation();
+			wasCancelled = wasCancelled || e.key == "Escape";
+			if (e.key == "Escape" && subWindow == null && !e.defaultPrevented)
+				close();
+		});
 
 		this.isSearchable = isSearchable;
 
@@ -115,21 +135,18 @@ class Popup extends Component {
 			detachParent = parent;
 			detach(true);
 		} else {
-			timer = new haxe.Timer(500);
-			timer.run = function() {
-				if( parent.closest("body").length == 0 ) {
-					close();
-				}
-			};
-
 			showPopover();
+
+			var parentElement = parent[0];
+			closeOnDisconnect(parentElement.ownerDocument, () -> !parentElement.isConnected || !element[0].isConnected);
 			element[0].addEventListener("toggle", onToggle);
 			reflow();
 		}
 
 		// Make sure our element is focused so the whole ESC to dismiss properly works
 		// (because our element steals inputs and prevent the event from escaping bellow it)
-		element[0].focus();
+		if (popupOptions.focus)
+			element[0].focus();
 	}
 
 	public function open() {
@@ -141,20 +158,26 @@ class Popup extends Component {
 
 	/**
 		Show the popup above a manual popover catching the mouse events of the page,
-		including the click that light dismisses the popup.
+		including the click that dismisses the popup.
 	**/
 	function showPopover() {
 		var el = element[0];
 		if (el.matches(":popover-open"))
 			return;
 
-		if (mouseBlocker == null)
-			createMouseBlocker(el.ownerDocument);
+		if (mouseBlocker == null && popupOptions.mouseBlocker) {
+			mouseBlocker = createMouseBlocker(el.ownerDocument, this);
+			mouseBlocker.addEventListener("pointerdown", onMouseBlockerPointerDown);
+			mouseBlocker.addEventListener("pointerup", onMouseBlockerPointerUp);
+		}
 
 		// a sibling, so that a click on it only dismisses the popups above its parent popup
-		el.before(mouseBlocker);
-		untyped mouseBlocker.showPopover();
+		if (mouseBlocker != null) {
+			el.before(mouseBlocker);
+			untyped mouseBlocker.showPopover();
+		}
 		untyped el.showPopover();
+		isOpen = true;
 
 		var win = el.ownerDocument.defaultView;
 		win.addEventListener("scroll", onAnchorMoved, true);
@@ -162,6 +185,16 @@ class Popup extends Component {
 		// direct call : observers run after layout, before paint, so the new position is painted in the same frame
 		resizeObserver = new ResizeObserver((_, _) -> reflowInternal());
 		observeResize();
+	}
+
+	/** Closes the popup when `isDisconnected` becomes true after a change in the tree of `doc` **/
+	function closeOnDisconnect(doc : js.html.HTMLDocument, isDisconnected : () -> Bool) {
+		disconnectObserver?.disconnect();
+		disconnectObserver = new js.html.MutationObserver((_, _) -> {
+			if (isDisconnected())
+				close();
+		});
+		disconnectObserver.observe(doc.body, {childList: true, subtree: true});
 	}
 
 	function stopFollow() {
@@ -186,12 +219,28 @@ class Popup extends Component {
 		reflow();
 	}
 
-	function createMouseBlocker(doc : js.html.HTMLDocument) {
-		mouseBlocker = doc.createDivElement();
+	public static function createMouseBlocker(doc : js.html.HTMLDocument, ?popup : Popup) : js.html.Element {
+		var mouseBlocker = doc.createDivElement();
 		mouseBlocker.className = "popup-mouse-blocker";
 		untyped mouseBlocker.popover = "manual";
 		for (type in ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "auxclick", "contextmenu", "wheel"])
 			mouseBlocker.addEventListener(type, (e : js.html.Event) -> e.stopPropagation());
+
+		// keeps the focus in the popup
+		mouseBlocker.addEventListener("mousedown", (e : js.html.Event) -> e.preventDefault());
+
+		// the blocker hides the hover from the elements below it : notify them with a bubbling "popuppointerover", detail is the popup
+		var hovered : js.html.Element = null;
+		mouseBlocker.addEventListener("pointermove", (e : js.html.PointerEvent) -> {
+			var hits = doc.elementsFromPoint(e.clientX, e.clientY);
+			var below = hits[0] == mouseBlocker ? hits[1] : null;
+			if (below == hovered)
+				return;
+			hovered = below;
+			below?.dispatchEvent(new js.html.CustomEvent("popuppointerover", {bubbles: true, detail: popup}));
+		});
+
+		return mouseBlocker;
 	}
 
 	function onToggle(e: Dynamic) {
@@ -199,11 +248,28 @@ class Popup extends Component {
 			wasCancelled = false;
 		}
 		if (e.newState == "closed") {
-			timer?.stop();
-			mouseBlocker?.remove();
+			// close() also gets the toggle event
+			if (!isOpen)
+				return;
+			isOpen = false;
+
+			disconnectObserver?.disconnect();
+			disconnectObserver = null;
+
+			// deferred : the click that closed the popup must not reach the page
+			var blocker = mouseBlocker;
+			if (blocker != null)
+				haxe.Timer.delay(() -> if (!isOpen) blocker.remove(), 0);
+
 			stopFollow();
+
+			// unlike auto popovers, manual popovers are not hidden with their parent popover
+			var openPopovers = element[0].querySelectorAll(":popover-open");
+			for (i in 0...openPopovers.length)
+				untyped openPopovers[i].hidePopover();
+
 			var parent = element[0].parentElement;
-			if (parent != null) {
+			if (parent != null && popupOptions.focus) {
 				// Focus our parent when closing the popup, it allows
 				// the ESC to dismiss the popup to properly work
 				// when we are interracting in a nested popup scenario
@@ -260,7 +326,7 @@ class Popup extends Component {
 		el.style.top = pos.y + "px";
 	}
 
-	function getAnchor() : Anchor {
+	public function getAnchor() : Anchor {
 		return anchor ?? { object: Element((detachParent ?? element.parent())[0]), directionX: StartInside, directionY: EndOutside };
 	}
 
@@ -350,12 +416,7 @@ class Popup extends Component {
 		detachParent ??= element.parent();
 
 		el.removeEventListener("toggle", onToggle);
-		timer?.stop();
-		timer = new haxe.Timer(500);
-		timer.run = () -> switch (getAnchor().object) {
-			case Element(e) if (e != null && !e.isConnected): close();
-			default:
-		};
+		isOpen = true;
 
 		mouseBlocker?.remove();
 		stopFollow();
@@ -370,6 +431,11 @@ class Popup extends Component {
 		}
 
 		var parentWindow = detachParent?.get(0)?.ownerDocument.defaultView ?? oldWindow;
+
+		closeOnDisconnect(parentWindow.document, () -> switch (getAnchor().object) {
+			case Element(e) if (e != null): !e.isConnected;
+			default: false;
+		});
 
 		function getAnchorScreenRect(a: Anchor) {
 			var r = getAnchorRect(a) ?? new js.html.DOMRect();
@@ -426,7 +492,7 @@ class Popup extends Component {
 			win.addEventListener("blur", (_) -> closeIfUnfocused());
 
 			// the click on the parent window that closes the popup must not reach its content
-			createMouseBlocker(parentWindow.document);
+			mouseBlocker = createMouseBlocker(parentWindow.document, this);
 			parentWindow.document.body.append(mouseBlocker);
 			untyped mouseBlocker.showPopover();
 

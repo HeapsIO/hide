@@ -47,12 +47,15 @@ class TabViewContainer extends TabContainer {
 		var view = getView(pane);
 		if (visible) {
 			hide.tools.CrashReport.log("show " + view);
-			haxe.Timer.delay(() -> if (view.container != null) view.onActivate(), 0);
+			if (@:privateAccess view.needRebuild)
+				view.rebuild();
 		} else
 			view.onHide();
 		if (id == DisplayPosition.Center)
 			@:privateAccess hide.Ide.inst.refreshZones();
 		@:privateAccess hide.Ide.inst.onLayoutChanged();
+		if (visible)
+			view.onActivate();
 	}
 
 	override function insertPane(pane : Element, before : Element) {
@@ -65,13 +68,11 @@ class TabViewContainer extends TabContainer {
 		super.insertPane(pane, before);
 	}
 
-	override public function close(pane : Element) {
-		if (!super.close(pane))
-			return false;
+	override function closeInternal(pane : Element) {
+		super.closeInternal(pane);
 		var view = getView(pane);
 		views.remove(view);
 		view.destroy();
-		return true;
 	}
 
 	static var _ = register(TabViewContainer, "hide-tab-view-container");

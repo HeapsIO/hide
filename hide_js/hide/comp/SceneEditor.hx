@@ -5926,7 +5926,7 @@ class SceneEditor {
 
 		var shModel = hrt.prefab.Prefab.getPrefabInfoByName("shader");
 		var graphModel = hrt.prefab.Prefab.getPrefabInfoByName("shgraph");
-		var custom = {
+		var custom : hrt.ui.HuiMenu.MenuItem = {
 			label : "Custom...",
 			click : function() {
 				ide.chooseFile(shModel.inf.fileSource.concat(graphModel.inf.fileSource).concat(["shgraph"]), function(path) {

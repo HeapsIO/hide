@@ -83,7 +83,7 @@ class Sao extends RendererFX {
 			r.ctx.engine.driver.beginEvent("SSAO");
 			if( sao == null ) sao = new h3d.pass.ScalableAO();
 			var ctx = r.ctx;
-			saoTex = r.allocTarget("sao",false, size); // TODO : R8
+			saoTex = r.allocTransientTarget("sao",false, size); // TODO : R8
 			var normal : hxsl.ChannelTexture = ctx.getGlobal("normalMap");
 			var depth : hxsl.ChannelTexture = ctx.getGlobal("depthMap");
 			var occlu : hxsl.ChannelTexture = ctx.getGlobal("occlusionMap");
@@ -114,7 +114,7 @@ class Sao extends RendererFX {
 			saoBlur.quality = blurQuality;
 			saoBlur.apply(ctx, saoTex);
 
-			var saoMerge = r.allocTarget("saoMerge",false, 1.0);
+			var saoMerge = r.allocTransientTarget("saoMerge",false, 1.0);
 			ctx.engine.pushTarget(saoMerge);
 			saoMergePass.shader.blendMode = blendMode == Min ? 1 : 0;
 			saoMergePass.shader.materialOcclusionIntensity = microIntensity;
@@ -123,9 +123,11 @@ class Sao extends RendererFX {
 			saoMergePass.shader.screenOcclusion = saoTex;
 			saoMergePass.render();
 			ctx.engine.popTarget();
+			r.releaseTransientTarget(saoTex);
 
 			saoCopy.pass.setColorChannel(occlu.channel);
 			saoCopy.apply(saoMerge, occlu.texture);
+			r.releaseTransientTarget(saoMerge);
 			ctx.engine.driver.endEvent();
 		}
 	}

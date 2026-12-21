@@ -339,10 +339,10 @@ class Macros {
 						var curClass = classType;
 						while(curClass != null) {
 							if (curClass.name == "Widget") {
-								block.push(macro $elementExpr.onValueChange = ${args.onAnyChange});
+								block.push(macro if (${args.onAnyChange} != null) $elementExpr.onValueChange = ${args.onAnyChange});
 								break;
 							} else if (curClass.name =="Button") {
-								block.push(macro $elementExpr.onClick = ${args.onAnyChange}.bind(false));
+								block.push(macro if (${args.onAnyChange} != null) $elementExpr.onClick = ${args.onAnyChange}.bind(false));
 								break;
 							}
 							curClass = curClass.superClass?.t.get();

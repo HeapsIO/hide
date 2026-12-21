@@ -27,7 +27,7 @@ typedef FilterFlags = haxe.EnumFlags<FilterFlag>;
 
 typedef TreeItemData<TreeItem> = {
 	element: js.html.Element,
-	?searchRanges: FancySearch.SearchRanges,
+	?searchRanges: hide.Search.SearchRanges,
 	item: TreeItem,
 	name: String,
 	nameCache: String,
@@ -107,7 +107,7 @@ class FancyTree<TreeItem> extends hide.comp.Component {
 	}
 
 	var searchBarClosable: hide.comp.FancyClosable = null;
-	var searchBar : hide.comp.FancySearch = null;
+	var searchBar : hide.html.comp.Search = null;
 
 	var flatData : Array<TreeItemData<TreeItem>>;
 
@@ -133,7 +133,7 @@ class FancyTree<TreeItem> extends hide.comp.Component {
 
 		var el = new Element('
 			<fancy-tree tabindex="-1">
-				<fancy-closable><fancy-search></fancy-search></fancy-closable>
+				<fancy-closable><hide-search></hide-search></fancy-closable>
 				<fancy-scroll>
 				<fancy-item-container>
 				</fancy-item-container>
@@ -145,11 +145,12 @@ class FancyTree<TreeItem> extends hide.comp.Component {
 
 		searchBarClosable = new FancyClosable(null, element.find("fancy-closable"));
 
-		searchBar = new FancySearch(null, element.find("fancy-search"));
+		searchBar = cast element.get(0).querySelector("hide-search");
 		searchBar.onSearch = (search, _) -> {
 			currentSearch = search.toLowerCase();
 			queueRefresh(Search);
 		}
+		searchBar.onClear = () -> element.get(0).focus();
 
 		searchBarClosable.onClose = () -> {
 			onSearchClose();
@@ -165,12 +166,12 @@ class FancyTree<TreeItem> extends hide.comp.Component {
 
 		scroll.onscroll = (e) -> queueRefresh();
 
-		fancyTree.onblur = (e: js.html.FocusEvent) -> {
-			if (!fancyTree.contains(cast e.relatedTarget)) {
+		fancyTree.addEventListener("focusout", (e: js.html.FocusEvent) -> {
+			if (!fancyTree.contains(cast e.relatedTarget) || searchBar?.contains(cast e.relatedTarget)) {
 				currentVisible = false;
 				currentItem = null;
 			}
-		}
+		});
 
 		fancyTree.onclick = (e) -> {
 			currentVisible = false;
@@ -504,6 +505,14 @@ class FancyTree<TreeItem> extends hide.comp.Component {
 		edit.element.focus();
 	}
 
+	/**
+		Filter the tree with a search bar owned by the caller
+	**/
+	public function setSearch(search: String) {
+		currentSearch = search.toLowerCase();
+		queueRefresh(Search);
+	}
+
 	function onSearchClose() {
 		element.get(0).focus();
 		currentSearch = "";
@@ -529,8 +538,8 @@ class FancyTree<TreeItem> extends hide.comp.Component {
 
 			onSearch();
 			searchBarClosable.toggleOpen(true);
-			searchBar.focus();
-			currentSearch = searchBar.getValue().toLowerCase();
+			searchBar.select();
+			currentSearch = searchBar.value.toLowerCase();
 			queueRefresh(Search);
 			return;
 		}
@@ -658,33 +667,29 @@ class FancyTree<TreeItem> extends hide.comp.Component {
 		if (flatData.length <= 0)
 			return;
 
+		if (searchBarClosable.isOpen() && searchBar.hasFocus()) {
+			searchBar.blur();
+			element.focus();
+		}
+
 		currentVisible = true;
 
 		var currentIndex = flatData.indexOf(currentItem);
 		if (currentIndex < 0) {
 			currentItem = flatData[0];
-
-			if (searchBarClosable.isOpen() && searchBar.hasFocus()) {
-				searchBar.blur();
-				element.focus();
-			}
 			return;
 		}
 
 		var nextIndex = currentIndex + delta;
 		if (nextIndex < 0) {
 			if (searchBarClosable.isOpen()) {
-				searchBar.focus();
+				searchBar.select();
+				currentItem = null;
+				currentVisible = false;
 				return;
 			}
 			else {
 				nextIndex = 0;
-			}
-		}
-		else {
-			if (searchBarClosable.isOpen() && searchBar.hasFocus()) {
-				searchBar.blur();
-				element.focus();
 			}
 		}
 
@@ -782,7 +787,7 @@ class FancyTree<TreeItem> extends hide.comp.Component {
 
 	public function filterRec(children: Array<TreeItemData<TreeItem>>, parentMatch: Bool = false) : Bool {
 		var anyVisible = false;
-		var searchQuery = FancySearch.createSearchQuery(currentSearch);
+		var searchQuery = hide.Search.createSearchQuery(currentSearch);
 		for (child in children) {
 			child.filterState = FilterFlags.ofInt(0);
 			child.searchRanges = null;
@@ -798,7 +803,7 @@ class FancyTree<TreeItem> extends hide.comp.Component {
 			if (currentSearch.length == 0) {
 				child.filterState |= Visible;
 			} else {
-				child.searchRanges = FancySearch.computeSearchRanges(child.name, searchQuery);
+				child.searchRanges = hide.Search.computeSearchRanges(child.name, searchQuery);
 				if (child.searchRanges != null) {
 					child.filterState |= MatchSearch;
 					child.filterState |= Visible;
