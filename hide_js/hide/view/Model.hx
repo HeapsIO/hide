@@ -364,50 +364,43 @@ class Model extends FileView {
 				<div id="toolbar"></div>
 				<hide-split-container id="partition" class="model-partition">
 					<div id="heaps-scene" class="heaps-scene"></div>
-					<hide-panel id="trees-panel" class="model-trees" anchor="next" size={globalState.get("treesSize") ?? TREES_DEFAULT_SIZE}>
-						<div class="hide-toolbar">
-							<div class="toolbar-label">
-								<div class="icon ico ico-sitemap"></div>
-								Scene
-							</div>
-						</div>
-						<div id="scene-tree" class="hide-scenetree"></div>
-						<div class="render-props-edition">
-							<div class="hide-toolbar">
-								<div class="toolbar-label">
-									<div class="icon ico ico-sun-o"></div>
-									Render props
-								</div>
-							</div>
-							<div id="render-props-tree" class="hide-scenetree"></div>
-						</div>
-					</hide-panel>
-					<div id="tabs" class="model-inspector" anchor="next" size={globalState.get("inspectorSize") ?? INSPECTOR_DEFAULT_SIZE}>
-						<div class="tab expand" name="Model" icon="sitemap">
+					<div id="trees-panel" class="model-trees" anchor="next" size={globalState.get("treesSize") ?? TREES_DEFAULT_SIZE}>
+						<hide-tab-container fixed>
+							<hide-panel label="Scene" icon={HideRes.icon.list.entry.path}>
+								<div id="scene-tree" class="hide-scenetree"></div>
+							</hide-panel>
+						</hide-tab-container>
+						<hide-tab-container fixed class="render-props-edition">
+							<hide-panel label="Render props" icon={HideRes.icon.world.entry.path}>
+								<div id="render-props-tree" class="hide-scenetree"></div>
+							</hide-panel>
+						</hide-tab-container>
+					</div>
+					<hide-tab-container fixed id="inspector" class="model-inspector" anchor="next" size={globalState.get("inspectorSize") ?? INSPECTOR_DEFAULT_SIZE}>
+						<hide-panel label="Model" icon={HideRes.icon.cube.entry.path}>
 							<div id="model-props" class="props hide-scroll"></div>
-						</div>
-						<div class="tab expand" name="Animation" icon="cog">
-							<div id="event-editor" class="event-editor"></div>
-						</div>
-						<div class="tab expand" name="Collision" icon="codepen">
-							<div class="hide-block">
-								<div class="props hide-scroll">
+						</hide-panel>
+						<hide-panel label="Animation" icon={HideRes.icon.play.entry.path}>
+							<div id="event-editor" class="event-editor hide-scroll"></div>
+						</hide-panel>
+						<hide-panel label="Collision" icon={HideRes.icon.diamond.entry.path}>
+							<div class="hide-block hide-scroll">
+								<div class="props">
 									<div class="collision-editor"></div>
 								</div>
 							</div>
-						</div>
-					</div>
+						</hide-panel>
+					</hide-tab-container>
 				</hide-split-container>
 			</div>
 		);
 
 		partition.addEventListener("split-resize", (_) -> {
 			globalState.set("treesSize", treesPanel.offsetWidth);
-			globalState.set("inspectorSize", tabs.offsetWidth);
+			globalState.set("inspectorSize", inspector.offsetWidth);
 		});
 
 		tools = new hide.comp.Toolbar(null, new Element(toolbar));
-		new hide.comp.Tabs(null, new Element(tabs));
 		eventList = new Element(eventEditor);
 
 		sceneEditor = new ModelSceneEditor(this);

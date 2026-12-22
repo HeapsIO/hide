@@ -7762,24 +7762,22 @@ fancy-gallery-item {
 .model-partition {
 	flex: 1;
 	min-height: 0;
+	background-color: var(--theme-crust);
 }
 
 .model-trees {
 	--min-panel-size: 200px;
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
 
-	.toolbar-label .icon {
-		margin-right: 4px;
+	hide-tab-container {
+		flex: 1;
+		min-height: 0;
 	}
 
 	.hide-scenetree {
 		min-height: 0;
-	}
-
-	.render-props-edition {
-		flex: 1;
-		min-height: 0;
-		display: flex;
-		flex-direction: column;
 	}
 }
 
