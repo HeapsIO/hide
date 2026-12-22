@@ -323,7 +323,6 @@ class Model extends FileView {
 	var obj : h3d.scene.Object;
 	var sceneEditor : ModelSceneEditor;
 	var tree : hide.comp.FancyTree<Dynamic>;
-	var eventList : Element;
 	var collisionList : hide.comp.FancyArray<CollisionSettings>;
 	var collisionSettings : Map<String, Array<CollisionSettings>>;
 
@@ -377,18 +376,8 @@ class Model extends FileView {
 						</hide-tab-container>
 					</div>
 					<hide-tab-container fixed id="inspector" class="model-inspector" anchor="next" size={globalState.get("inspectorSize") ?? INSPECTOR_DEFAULT_SIZE}>
-						<hide-panel label="Model" icon={HideRes.icon.cube.entry.path}>
+						<hide-panel label="Properties" icon={HideRes.icon.settings.entry.path}>
 							<div id="model-props" class="props hide-scroll"></div>
-						</hide-panel>
-						<hide-panel label="Animation" icon={HideRes.icon.play.entry.path}>
-							<div id="event-editor" class="event-editor hide-scroll"></div>
-						</hide-panel>
-						<hide-panel label="Collision" icon={HideRes.icon.diamond.entry.path}>
-							<div class="hide-block hide-scroll">
-								<div class="props">
-									<div class="collision-editor"></div>
-								</div>
-							</div>
 						</hide-panel>
 					</hide-tab-container>
 				</hide-split-container>
@@ -401,7 +390,6 @@ class Model extends FileView {
 		});
 
 		tools = new hide.comp.Toolbar(null, new Element(toolbar));
-		eventList = new Element(eventEditor);
 
 		sceneEditor = new ModelSceneEditor(this);
 		sceneEditor.onSceneReady = onSceneReady;
@@ -1079,9 +1067,9 @@ class Model extends FileView {
 
 			// Collision edition
 			var modelName = mesh.name;
-			var collisionEditor = element.find(".collision-editor");
-			new Element('<label class="title">Collision settings</label>').appendTo(collisionEditor);
-			collisionList = new hide.comp.FancyArray(collisionEditor, null, "Collision settings", fileState);
+			var collisionEl = new Element('<div class="group collision-editor" name="Collision"></div>');
+			properties.add(collisionEl);
+			collisionList = new hide.comp.FancyArray(collisionEl.children(".content"), null, "Collision settings", fileState);
 			collisionList.getItems = function() {
 				return collisionSettings.get(modelName);
 			};
@@ -2084,7 +2072,7 @@ class Model extends FileView {
 			onTreeSelectionChanged(selection);
 		};
 		tree.onSelectionCleared = () -> {
-			element.find(".collision-editor").empty();
+			element[0].querySelector(".collision-editor")?.remove();
 			var shouldRefresh = false;
 			for (k in shapesEditor.keys()) {
 				shapesEditor.get(k).remove();
@@ -2844,30 +2832,9 @@ class Model extends FileView {
 			@:privateAccess skin.prevAbsPosFrame = -1;
 		refreshTimelineView();
 		getTimeline()?.frameAll();
-		buildEventPanel();
 		modified = false;
 
 		fileState.set(KEY_ANIM_PLAYING, file);
-	}
-
-	function buildEventPanel(){
-		eventList.empty();
-		var events = @:privateAccess obj.currentAnimation?.events;
-		var fbxEventList = new Element('<div></div>');
-		fbxEventList.append(new Element('<div class="title"><label>Events</label></div>'));
-		function addEvent( n : String, f : Float, root : Element ){
-			var e = new Element('<div class="event"><span class="label">"$n"</span><span class="label">$f</span></div>');
-			root.append(e);
-		}
-		if(events != null) {
-			for( i in 0...events.length ) {
-				var el = events[i];
-				if( el == null || el.length == 0 ) continue;
-				for( e in el )
-					addEvent(e.name, i, fbxEventList);
-			}
-		}
-		eventList.append(fbxEventList);
 	}
 
 	function getTimeline() {
@@ -2928,7 +2895,6 @@ class Model extends FileView {
 						anim.removeEvent(m.frame, m.name);
 				}
 				refreshTimelineView();
-				buildEventPanel();
 			}
 			apply(false);
 			undo.change(Custom(apply));
@@ -2951,7 +2917,6 @@ class Model extends FileView {
 					e.name = to[i].name;
 				}
 				refreshTimelineView();
-				buildEventPanel();
 				getTimeline()?.selectMarkers(to);
 			}
 			moveEvents(oldMarkers, newMarkers);
@@ -2970,7 +2935,6 @@ class Model extends FileView {
 			else
 				anim.addEvent(frame, name);
 			refreshTimelineView();
-			buildEventPanel();
 		}
 		apply(false);
 		undo.change(Custom(apply));
