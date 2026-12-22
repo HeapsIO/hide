@@ -7768,6 +7768,159 @@ fancy-gallery-item {
 
 .model-inspector {
 	--min-panel-size: 250px;
+
+	.hide-properties {
+		padding: 0 0 20px;
+
+		.group {
+			margin-top: 0;
+
+			> .title {
+				--title-background: hsl(from #272727 h s calc(l + var(--level) * 3));
+				display: flex;
+				align-items: center;
+				gap: 5px;
+				padding: 3px 5px;
+				background-color: var(--title-background);
+				border-block: 1px solid hsl(from var(--title-background) h s calc(l + 4));
+				color: var(--theme-foreground);
+				font-size: 12px;
+				font-weight: bold;
+				text-align: left;
+
+				&:hover {
+					background-color: hsl(from var(--title-background) h s calc(l + 10));
+				}
+
+				&::before {
+					content: "";
+					width: 12px;
+					height: 12px;
+					background-color: currentColor;
+					mask: url("res/icons/svg/right_caret.svg") center / contain no-repeat;
+					transition: rotate 0.2s;
+				}
+			}
+
+			&.open > .title::before {
+				rotate: 90deg;
+			}
+
+			> .content {
+				box-sizing: border-box;
+				margin-bottom: 0;
+				padding: 4px 8px 8px;
+			}
+
+			.group {
+				margin-top: 4px;
+
+				> .title {
+					font-size: 11px;
+					font-weight: normal;
+				}
+			}
+		}
+
+		:is(dl, div):has(> dt) {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			min-height: 18px;
+			margin: 2px 0 0;
+		}
+
+		:is(dl, div):has(> dt):not(.group *) {
+			padding-inline: 8px;
+		}
+
+		dt {
+			flex: 0 0 90px;
+			width: auto;
+			margin: 0;
+			color: var(--theme-text);
+		}
+
+		dd {
+			flex: 1;
+			width: auto;
+			min-width: 0;
+			max-width: none;
+			margin: 0;
+			color: var(--theme-foreground);
+			font-size: 12px;
+		}
+
+		dd > input[type=range] {
+			box-sizing: border-box;
+			margin-inline: 0;
+		}
+
+		.hide-range {
+			display: flex;
+			align-items: center;
+			gap: 5px;
+
+			input[type=range] {
+				flex: 1;
+				min-width: 0;
+				margin-inline: 0;
+			}
+		}
+
+		.vector {
+			gap: 2px;
+		}
+
+		dd > :is(input:not([type=checkbox], [type=range]), select), .select, .select > .header, .vector > input {
+			box-sizing: border-box;
+			width: 100%;
+		}
+
+		:is(input:not([type=checkbox], [type=range], [type=button], .title-text), select), .select > .header {
+			box-sizing: border-box;
+			height: 22px;
+			padding: 0 5px;
+			background-color: var(--theme-widget-background);
+			border: 1px solid var(--theme-widget-border-color);
+			border-radius: var(--theme-border-radius);
+			color: var(--theme-widget-foreground);
+			font-size: 11px;
+
+			&:hover {
+				background-color: hsl(from var(--theme-widget-background) h s calc(l + 10));
+			}
+
+			&:focus {
+				outline: 1px solid var(--theme-accent);
+				outline-offset: -1px;
+			}
+		}
+
+		.select > .header {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+		}
+
+		input[type=button] {
+			box-sizing: border-box;
+			height: 22px;
+			background-color: var(--theme-widget-flat-background);
+			border: none;
+			border-radius: var(--theme-border-radius);
+			color: var(--theme-foreground);
+			font-size: 11px;
+
+			&:hover {
+				background-color: hsl(from var(--theme-widget-flat-background) h s calc(l + 10));
+			}
+		}
+
+		.lods-line {
+			width: 100%;
+		}
+	}
 }
 
 .model-view-mat-not-set {

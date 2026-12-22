@@ -765,21 +765,6 @@ class Model extends FileView {
 			colliderInfo += '<dt>Collider triangle</dt><dd>$colliderTriangle</dd>';
 		}
 		var e = properties.add(new Element('
-			<div class="group" name="Properties">
-				<dl>
-					<dt>X</dt><dd><input field="x"/></dd>
-					<dt>Y</dt><dd><input field="y"/></dd>
-					<dt>Z</dt><dd><input field="z"/></dd>
-					<dt>Attach</dt><dd><div class="follow">
-					<div class="select">
-						<div class="header">
-							<span class="label">-- None --</span>
-							<div class="icon ico ico-caret-right"></div>
-						</div>
-						<div class="dropdown"/>
-					</div></dd>
-				</dl>
-			</div>
 			<div class="group" name="Info">
 				<dl>
 					<dt>Objects</dt><dd>$objectCount</dd>
@@ -790,7 +775,7 @@ class Model extends FileView {
 					<dt>Vertexes</dt><dd>$vertexCount</dd>
 					<dt>Triangles</dt><dd>$triangleCount</dd>
 					' + vertexFormat + colliderInfo +
-					if (transform != null) {
+					(if (transform != null) {
 						var size : h3d.col.Point = roundVec(obj.getBounds().getSize());
 
 						size.x = hxd.Math.max(0, size.x);
@@ -825,10 +810,24 @@ class Model extends FileView {
 						<dt>Local Scale</dt><dd>X: ${scale.x}, Y: ${scale.y}, Z: ${scale.z}</dd>
 						<dt>Total Size</dt><dd>X: ${size.x}, Y: ${size.y}, Z: ${size.z}</dd>
 						${meshSize != null ? '<dt>Mesh Size</dt><dd>X: ${meshSize.x}, Y: ${meshSize.y}, Z: ${meshSize.z}</dd>' : ""}';
-					} else '' +
+					} else '') +
 				'</dl>
 			</div>
-
+			<div class="group" name="Properties">
+				<dl>
+					<dt>X</dt><dd><input field="x"/></dd>
+					<dt>Y</dt><dd><input field="y"/></dd>
+					<dt>Z</dt><dd><input field="z"/></dd>
+					<dt>Attach</dt><dd><div class="follow">
+					<div class="select">
+						<div class="header">
+							<span class="label">-- None --</span>
+							<div class="icon ico ico-caret-right"></div>
+						</div>
+						<div class="dropdown"/>
+					</div></dd>
+				</dl>
+			</div>
 		'),obj);
 
 		selectedMesh = mesh;
