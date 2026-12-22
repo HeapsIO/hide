@@ -471,8 +471,6 @@ class Prefab extends hide.view.FileView {
 					<hide-button title="Camera Settings" onmenu={popup((e) -> new hide.comp.CameraControllerEditor(sceneEditor, e))} icon={HideRes.icon.camera}/>
 				</hide-group>
 
-				<hide-button id="ruler" title="Ruler mode" oncheck={(_, v) -> sceneEditor.toggleRuler(v)} icon={HideRes.icon.ruler}/>
-
 				<hide-group>
 					<hide-button id="showViewportOverlays" title="Viewport Overlays" oncheck={(_, _) -> sceneEditor.updateViewportOverlays()} icon={HideRes.icon.visibility}/>
 					<hide-button class="small-dropdown" onmenu={popup((e) -> new hide.comp.SceneEditor.ViewportOverlaysPopup(e, sceneEditor))}></hide-button>
@@ -514,7 +512,7 @@ class Prefab extends hide.view.FileView {
 		}
 		refreshToggles(true);
 
-		for (b in [toggleSnap, ruler]) {
+		for (b in [toggleSnap]) {
 			var key = config.get("key.sceneeditor." + b.id);
 			if (key == null)
 				continue;
