@@ -357,50 +357,49 @@ class Model extends FileView {
 	override function onDisplay() {
 		animPicker = null;
 
-		element.html('
+		hide.html.Html.build(element[0],
 			<div class="flex vertical">
 				<div id="toolbar"></div>
 				<div class="flex-elt">
-					<div class="heaps-scene">
+					<div id="heaps-scene" class="heaps-scene">
 						<div class="hide-scroll hide-scene-layer">
-							<div class="tree"></div>
+							<div id="scene-tree" class="tree"></div>
 						</div>
 					</div>
-					<div class="tabs">
+					<div id="tabs" class="tabs">
 						<div class="tab expand" name="Model" icon="sitemap">
 							<div class="hide-block">
-							<div class="render-props-edition">
-								<div class="hide-toolbar">
-									<div class="toolbar-label">
-										<div class="icon ico ico-sun-o"></div>
-										Render props
+								<div class="render-props-edition">
+									<div class="hide-toolbar">
+										<div class="toolbar-label">
+											<div class="icon ico ico-sun-o"></div>
+											Render props
+										</div>
 									</div>
-								</div>
-								<div class="hide-scenetree"></div>
+									<div id="render-props-tree" class="hide-scenetree"></div>
 								</div>
 							</div>
-							<div class="props hide-scroll">
-							</div>
+							<div id="model-props" class="props hide-scroll"></div>
 						</div>
 						<div class="tab expand" name="Animation" icon="cog">
-							<div class="event-editor"> </div>
+							<div id="event-editor" class="event-editor"></div>
 						</div>
 						<div class="tab expand" name="Collision" icon="codepen">
 							<div class="hide-block">
-							<div class="props hide-scroll">
-								<div class="collision-editor">
+								<div class="props hide-scroll">
+									<div class="collision-editor"></div>
 								</div>
 							</div>
 						</div>
 					</div>
 				</div>
 			</div>
-		');
+		);
 
-		tools = new hide.comp.Toolbar(null, element.find("#toolbar"));
-		overlay = element.find(".hide-scene-layer .tree");
-		new hide.comp.Tabs(null, element.find(".tabs"));
-		eventList = element.find(".event-editor");
+		tools = new hide.comp.Toolbar(null, new Element(toolbar));
+		overlay = new Element(sceneTree);
+		new hide.comp.Tabs(null, new Element(tabs));
+		eventList = new Element(eventEditor);
 
 		sceneEditor = new ModelSceneEditor(this);
 		sceneEditor.onSceneReady = onSceneReady;
@@ -448,9 +447,9 @@ class Model extends FileView {
 			]);
 		});
 
-		element.find(".render-props-edition").find('.hide-scenetree').append(sceneEditor.renderPropsTree.element);
-		element.find(".props").first().append(sceneEditor.properties.element);
-		element.find(".heaps-scene").first().append(sceneEditor.scene.element);
+		renderPropsTree.append(sceneEditor.renderPropsTree.element[0]);
+		modelProps.append(sceneEditor.properties.element[0]);
+		heapsScene.append(sceneEditor.scene.element[0]);
 		sceneEditor.view.keys.register("sceneeditor.focus", {name: "Focus Selection", category: "Scene"},
 			function() {if (lastSelectedObject != null) refreshSelectionHighlight(lastSelectedObject);});
 		sceneEditor.renderPropsTree.element.addClass("small");
