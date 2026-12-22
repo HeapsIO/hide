@@ -930,7 +930,14 @@ class SceneEditor {
 	public var snapScaleStep = 1.0;
 	public var snapForceOnGrid = false;
 
-	public var localTransform = true;
+	@:isVar public var localTransform(get, set) : Bool = true;
+	function get_localTransform() return gizmo != null ? gizmo.isLocalTransform : localTransform;
+	function set_localTransform(v) {
+		if (gizmo != null)
+			gizmo.isLocalTransform = v;
+		return localTransform = v;
+	}
+
 	public var selfOnlyTransform = false;
 	public var cameraController : CameraControllerBase;
 	public var cameraController2D : hide.tools.CameraController2D;
@@ -1855,12 +1862,10 @@ class SceneEditor {
 	}
 
 	function onSceneReadyInternal() {
+		var isLocal = localTransform;
 		gizmo = new hrt.tools.Gizmo(scene.s3d);
-		view.keys.register("sceneeditor.selectionMode", gizmo.selectionMode);
-		view.keys.register("sceneeditor.translationMode", gizmo.translationMode);
-		view.keys.register("sceneeditor.rotationMode", gizmo.rotationMode);
-		view.keys.register("sceneeditor.scalingMode", gizmo.scalingMode);
-		view.keys.register("sceneeditor.switchMode", gizmo.switchMode);
+		gizmo.isLocalTransform = isLocal;
+		gizmo.bindHideKeys(view.keys);
 
 		statusText = js.Browser.document.createDivElement();
 		statusText.className = "scene-stats";
@@ -5583,7 +5588,6 @@ class SceneEditor {
 			if(!gizmo.isDragged) {
 				moveGizmoToSelection();
 			}
-			gizmo.isLocalTransform = localTransform;
 			gizmo.update(dt);
 		}
 		event.update(dt);

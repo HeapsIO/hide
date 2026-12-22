@@ -97,6 +97,10 @@ hide-icon, ::slotted(hide-icon) {
 	--button-background: var(--theme-accent-dimmed);
 }
 
+:host([hidden]) {
+	display: none;
+}
+
 :host([disabled]) {
 	opacity: 0.4;
 	pointer-events: none;

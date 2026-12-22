@@ -82,11 +82,37 @@ class Gizmo extends h3d.scene.Object {
 	#end
 
 	public var mode : EditMode = Translation;
-	public var isLocalTransform(default, set) : Bool = false;
+
+	#if editor
+	/** Stores `isLocalTransform` when set **/
+	public var state : hide.tools.EditorState;
+	#end
+
+	@:isVar public var isLocalTransform(get, set) : Bool = false;
+	function get_isLocalTransform() {
+		#if editor
+		if (state != null)
+			return state.get("localTransform", false);
+		#end
+		return isLocalTransform;
+	}
+
 	function set_isLocalTransform(v) {
-		if (v != isLocalTransform)
+		var changed = v != get_isLocalTransform();
+		isLocalTransform = v;
+
+		#if editor
+		if (state != null) {
+			if (v)
+				state.set("localTransform", v);
+			else
+				state.remove("localTransform");
+		}
+		#end
+
+		if (changed)
 			onChangeTransformSpace(v);
-		return isLocalTransform = v;
+		return v;
 	}
 
 	public var isDragged(default, null) : Bool = false;
@@ -247,6 +273,17 @@ class Gizmo extends h3d.scene.Object {
 		updateTransformSpace();
 		onChangeMode(mode);
 	}
+
+	#if editor
+	public function bindHideKeys(keys : hide.ui.Keys) {
+		keys.register("sceneeditor.selectionMode", selectionMode);
+		keys.register("sceneeditor.translationMode", translationMode);
+		keys.register("sceneeditor.rotationMode", rotationMode);
+		keys.register("sceneeditor.scalingMode", scalingMode);
+		keys.register("sceneeditor.switchMode", switchMode);
+		keys.register("sceneeditor.localTransformsToggle", () -> isLocalTransform = !isLocalTransform);
+	}
+	#end
 
 	public function updateTransformSpace() {
 		var localEuler = getGizmoLocalRotation();

@@ -162,9 +162,7 @@ class Prefab extends hide.view.FileView {
 	var matLibPath : String;
 	var renameMatsHistory : Array<Dynamic>;
 
-	@:state(projectState) var localTransform : Bool = false;
 	@:state(projectState) var selfOnlyTransform : Bool = false;
-	var localTransformToggle: hide.html.comp.Button;
 
 	var scene(get, null):  hide.comp.Scene;
 	function get_scene() return sceneEditor.scene;
@@ -445,6 +443,7 @@ class Prefab extends hide.view.FileView {
 		refreshGraphicsFilters();
 		refreshViewModes();
 		var gizmo = @:privateAccess sceneEditor.gizmo;
+		gizmo.state = projectState;
 
 		function popup(open : hide.Element -> hide.comp.Popup) {
 			var p : hide.comp.Popup = null;
@@ -460,17 +459,7 @@ class Prefab extends hide.view.FileView {
 		var renderer = Std.downcast(@:privateAccess scene.s3d.renderer, h3d.scene.pbr.Renderer);
 		hide.html.Html.build(sceneOverlayLeft,
 			<hide-toolbar class="floating">
-				<hide-group>
-					<hide-button id="selectionMode" title="Gizmo selection Mode" onclick={gizmo.selectionMode} icon={HideRes.icon.selection}/>
-					<hide-button id="translationMode" title="Gizmo translation Mode" onclick={gizmo.translationMode} icon={HideRes.icon.translation}/>
-					<hide-button id="rotationMode" title="Gizmo rotation Mode" onclick={gizmo.rotationMode} icon={HideRes.icon.rotation}/>
-					<hide-button id="scalingMode" title="Gizmo scaling Mode" onclick={gizmo.scalingMode} icon={HideRes.icon.scale}/>
-				</hide-group>
-
-				<hide-group>
-					<hide-button id="localTransformsToggle" title="Local transforms" oncheck={(_, v) -> localTransform = v}></hide-button>
-					<hide-button class="small-dropdown" onmenu={(e) -> transformMenu(cast e.currentTarget)}></hide-button>
-				</hide-group>
+				<hide-gizmo-tools gizmo={gizmo} onTransformMenu={transformMenu}/>
 
 				<hide-group>
 					<hide-button id="snapToGroundToggle" title="Snap to ground" oncheck={(_, v) -> sceneEditor.snapToGround = v} icon={HideRes.icon.snap_to_ground}></hide-button>
@@ -509,7 +498,6 @@ class Prefab extends hide.view.FileView {
 		);
 		layoutToolbar = viewLayoutToolbar;
 
-		localTransformToggle = localTransformsToggle;
 		columnLayoutToggle = columnLayout;
 		columnsToggle = columnsVisibility;
 		setColumnsVisible(!propsSplit.hidden);
@@ -526,7 +514,7 @@ class Prefab extends hide.view.FileView {
 		}
 		refreshToggles(true);
 
-		for (b in [selectionMode, translationMode, rotationMode, scalingMode, toggleSnap, localTransformsToggle, ruler]) {
+		for (b in [toggleSnap, ruler]) {
 			var key = config.get("key.sceneeditor." + b.id);
 			if (key == null)
 				continue;
@@ -539,16 +527,6 @@ class Prefab extends hide.view.FileView {
 		posToolTip.dropShadow = { dx : 1, dy : 1, color : 0, alpha : 0.5 };
 
 
-		var onSetGizmoMode = function(mode: hrt.tools.Gizmo.EditMode) {
-			selectionMode.toggleAttribute("checked", mode == Selection);
-			translationMode.toggleAttribute("checked", mode == Translation);
-			rotationMode.toggleAttribute("checked", mode == Rotation);
-			scalingMode.toggleAttribute("checked", mode == Scale);
-		};
-
-		gizmo.onChangeMode = onSetGizmoMode;
-		onSetGizmoMode(gizmo.mode);
-
 		initGraphicsFilters();
 
 		initSceneFilters();
@@ -559,12 +537,8 @@ class Prefab extends hide.view.FileView {
 		onActivate();
 	}
 
-	function transformMenu(e: js.html.Element) {
-		hide.comp.ContextMenu.createDropdown(
-			e, [
-				{checked: selfOnlyTransform, click: () -> selfOnlyTransform = !selfOnlyTransform, label:"Keep Child Transforms", tooltip: "Transforming an object via the gizmo will keep its children in place. Doesn't work for objects that have", stayOpen: true}
-			]
-		);
+	function transformMenu(items: Array<hrt.ui.HuiMenu.MenuItem>) {
+		items.push({checked: selfOnlyTransform, click: () -> selfOnlyTransform = !selfOnlyTransform, label:"Keep Child Transforms", tooltip: "Transforming an object via the gizmo will keep its children in place. Doesn't work for objects that have", stayOpen: true});
 	}
 
 	function filtersMenu(e: js.html.Element) {
@@ -761,12 +735,7 @@ class Prefab extends hide.view.FileView {
 			posToolTip.visible = false;
 		}
 
-		{
-			sceneEditor.localTransform = localTransform;
-			localTransformToggle.icon = localTransform ? HideRes.icon.cube.entry.path : HideRes.icon.prefab.object3d.entry.path;
-
-			sceneEditor.selfOnlyTransform = selfOnlyTransform;
-		}
+		sceneEditor.selfOnlyTransform = selfOnlyTransform;
 
 		// if( autoSync && (currentVersion != undo.currentID || lastSyncChange != properties.lastChange) ) {
 		// 	save();

@@ -108,7 +108,7 @@ class Html {
 	/**
 		Creates a tree of elements from markup and appends it to `parent`. Nodes with an `id` are declared as typed locals.
 		`hide-*` tags create the web component `hide.html.comp.*` if one exists, otherwise it errors if the tag is not registered inside tagWhitelist. These tags and non `hide-*` tags use `document.createElement`.
-		Attributes with a code value are set as properties when they start with `on` (event handlers), others with `setAttribute`, the value being converted to a string as in JS, or `toggleAttribute` for a `Bool`.
+		Attributes with a code value are set as properties when they start with `on` (event handlers) or name a var of the component that is not an `@:attr`, others with `setAttribute`, the value being converted to a string as in JS, or `toggleAttribute` for a `Bool`.
 		`$ident` / `${expr}` in a text appends the value, a `String` or a `js.html.Node`.
 		A `<parent>` root node stands for `parent` itself : its attributes are set on `parent` and its children appended to it.
 	**/
@@ -153,6 +153,20 @@ class Html {
 		}
 
 		var vars : Array<Var> = [];
+
+		function isComponentVar(component : Null<haxe.macro.Type>, name : String) {
+			var c = switch (component) {
+				case TInst(c, _): c.get();
+				default: return false;
+			}
+			while (c != null && !c.isExtern) {
+				var f = Lambda.find(c.fields.get(), f -> f.name == name);
+				if (f != null)
+					return !f.meta.has(":attr");
+				c = c.superClass?.t.get();
+			}
+			return false;
+		}
 
 		function node(m : Markup, isRoot = false) : Expr {
 			var p = makePos(m.pmin, m.pmax);
@@ -200,7 +214,7 @@ class Html {
 					case Code(e):
 						if (a.name == "id")
 							error("id must be a constant", a.pmin, a.pmax);
-						if (StringTools.startsWith(a.name, "on"))
+						if (StringTools.startsWith(a.name, "on") || isComponentVar(component, a.name))
 							exprs.push(macro @:pos(ap) $p{["__el", a.name]} = $e);
 						else
 							exprs.push(macro @:pos(ap) @:privateAccess hide.html.Html.setAttribute(__el, $v{a.name}, $e));
