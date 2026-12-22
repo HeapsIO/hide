@@ -18,25 +18,48 @@ class View<T> extends hide.comp.Component {
 	public var globalState : hide.tools.EditorState = new hide.tools.EditorState();
 	public var projectState : hide.tools.EditorState = new hide.tools.EditorState();
 
-	var container : hide.html.comp.TabViewContainer;
-	public var fullScreen(get,set) : Bool;
-	var contentWidth(get,never) : Int;
-	var contentHeight(get,never) : Int;
-	var watches : Array<{ keep : Bool, path : String, callb : Void -> Void }> = [];
-	public var keys(get,null) : Keys;
 	public var state(default, null) : T;
 	public var undo(get, never) : hide.ui.UndoHistory;
-
-	function get_undo() : hide.ui.UndoHistory {
-		return undoStack[undoStack.length-1];
+	function get_undo() : hide.ui.UndoHistory { return undoStack[undoStack.length-1]; }
+	public var viewClass(get, never) : String;
+	function get_viewClass() { return Type.getClassName(Type.getClass(this)); }
+	public var defaultOptions(get,never) : ViewOptions;
+	function get_defaultOptions() return viewClasses.get(Type.getClassName(Type.getClass(this))).options;
+	public var config(get, null) : Config.ReadOnlyConfig;
+	function get_config() {
+		if( config == null )
+			config = ide.currentConfig;
+		return config;
+	}
+	public var keys(get,null) : Keys;
+	function get_keys() {
+		if( keys == null ) {
+			keys = new Keys(null);
+			#if js
+			keys.register("view.fullScreen", function() fullScreen = !fullScreen);
+			keys.register("view.reopenLastClosedTab", function() ide.reopenLastClosedTab());
+			#end
+		}
+		return keys;
+	}
+	public var fullScreen(get,set) : Bool;
+	function get_fullScreen() return @:privateAccess ide.currentFullScreen == this;
+	function set_fullScreen(v) {
+		if( v )
+			activate();
+		if( v || fullScreen )
+			@:privateAccess ide.currentFullScreen = v ? this : null;
+		return v;
 	}
 
-	var undoStack: Array<UndoHistory> = [new hide.ui.UndoHistory()];
-
-	public var config(get, null) : Config.ReadOnlyConfig;
-	public var viewClass(get, never) : String;
-	public var defaultOptions(get,never) : ViewOptions;
+	var container : hide.html.comp.TabViewContainer;
+	var watches : Array<{ keep : Bool, path : String, callb : Void -> Void }> = [];
 	var needRebuild : Bool;
+	var undoStack: Array<UndoHistory> = [new hide.ui.UndoHistory()];
+	var contentWidth(get,never) : Int;
+	function get_contentWidth() return element[0].offsetWidth;
+	var contentHeight(get,never) : Int;
+	function get_contentHeight() return element[0].offsetHeight;
 
 	public function new(state:T) {
 		super(null,null);
@@ -63,33 +86,8 @@ class View<T> extends hide.comp.Component {
 			ide.fileWatcher.unregister(w.path, w.callb);
 	}
 
-	function get_config() {
-		if( config == null )
-			config = ide.currentConfig;
-		return config;
-	}
-
-	function get_keys() {
-		if( keys == null ) {
-			keys = new Keys(null);
-			#if js
-			keys.register("view.fullScreen", function() fullScreen = !fullScreen);
-			keys.register("view.reopenLastClosedTab", function() ide.reopenLastClosedTab());
-			#end
-		}
-		return keys;
-	}
-
 	public function getTitle() {
 		return viewClass.split(".").pop();
-	}
-
-	public function onBeforeClose() {
-		return true;
-	}
-
-	function get_viewClass() {
-		return Type.getClassName(Type.getClass(this));
 	}
 
 	/**
@@ -130,28 +128,6 @@ class View<T> extends hide.comp.Component {
 		var v : Dynamic = try haxe.Json.parse(electron.Clipboard.get()) catch( e : Dynamic ) null;
 		if( v != null && opts != null ) opts.ref = v.opts;
 		return v == null || v.type != type ? null : v.value;
-	}
-
-	function syncTitle() {
-		element[0].setAttribute("label", getTitle());
-	}
-
-	function isKeysLocked( e : js.jquery.Event ) {
-		var active = js.Browser.document.activeElement;
-		if( active == null || e.altKey )
-			return false;
-		while( active.shadowRoot?.activeElement != null )
-			active = active.shadowRoot.activeElement;
-		if( e.ctrlKey && e.keyCode != "A".code && e.keyCode != "C".code && e.keyCode != "V".code && e.keyCode != "X".code )
-			return false;
-		if( active.nodeName == "TEXTAREA" )
-			return true;
-		if( active.nodeName == "INPUT" ) {
-			var type = (""+active.getAttribute("type")).toLowerCase();
-			if( type == "text" || type == "null" || type == "number" || type == "password" || type == "date" || type == "search" )
-				return true;
-		}
-		return false;
 	}
 
 	public function processKeyEvent( e : js.jquery.Event ) {
@@ -195,6 +171,35 @@ class View<T> extends hide.comp.Component {
 		onRebuild();
 	}
 
+	/**
+		Returns false if `onBeforeClose` canceled it
+	**/
+	public function close() {
+		if( container != null )
+			return container.close(element[0]);
+		if( element != null ) {
+			element[0].remove();
+			destroy();
+		}
+		return true;
+	}
+
+	public function isActive() {
+		return element != null && element[0].assignedSlot != null && !needRebuild;
+	}
+
+	/**
+		Selects the view tab
+	**/
+	public function activate() {
+		if( container != null )
+			container.select(element[0]);
+	}
+
+	public function onBeforeClose() {
+		return true;
+	}
+
 	function onRebuild() {
 		for( w in watches.copy() )
 			if( !w.keep ) {
@@ -219,18 +224,43 @@ class View<T> extends hide.comp.Component {
 	function onHide() {
 	}
 
-	public function onResize() {
+	function onResize() {
 	}
 
-	public function onDrag(e : js.html.DragEvent) {
+	function onDrag(e : js.html.DragEvent) {
 		return false;
 	}
 
-	public function onDragEnd(e : js.html.DragEvent) {
+	function onDragEnd(e : js.html.DragEvent) {
 		return false;
 	}
 
-	public function onDrop(e : js.html.DragEvent) {
+	function onDrop(e : js.html.DragEvent) {
+		return false;
+	}
+
+	function onActivate() {
+	}
+
+	function syncTitle() {
+		element[0].setAttribute("label", getTitle());
+	}
+
+	function isKeysLocked( e : js.jquery.Event ) {
+		var active = js.Browser.document.activeElement;
+		if( active == null || e.altKey )
+			return false;
+		while( active.shadowRoot?.activeElement != null )
+			active = active.shadowRoot.activeElement;
+		if( e.ctrlKey && e.keyCode != "A".code && e.keyCode != "C".code && e.keyCode != "V".code && e.keyCode != "X".code )
+			return false;
+		if( active.nodeName == "TEXTAREA" )
+			return true;
+		if( active.nodeName == "INPUT" ) {
+			var type = (""+active.getAttribute("type")).toLowerCase();
+			if( type == "text" || type == "null" || type == "number" || type == "password" || type == "date" || type == "search" )
+				return true;
+		}
 		return false;
 	}
 
@@ -238,38 +268,8 @@ class View<T> extends hide.comp.Component {
 		return Type.getClassName(Type.getClass(this)) + (this.state == null ? "" : "("+haxe.Json.stringify(this.state)+")");
 	}
 
-	function get_defaultOptions() return viewClasses.get(Type.getClassName(Type.getClass(this))).options;
-
-	public function isActive() {
-		return element != null && element[0].assignedSlot != null && !needRebuild;
-	}
-
-	public function onActivate() {
-	}
-
-	/**
-		Selects the view tab
-	**/
-	public function activate() {
-		if( container != null )
-			container.select(element[0]);
-	}
-
 	function saveState() {
 		@:privateAccess ide.onLayoutChanged();
-	}
-
-	/**
-		Returns false if `onBeforeClose` canceled it
-	**/
-	public function close() {
-		if( container != null )
-			return container.close(element[0]);
-		if( element != null ) {
-			element[0].remove();
-			destroy();
-		}
-		return true;
 	}
 
 	function destroy() {
@@ -299,17 +299,6 @@ class View<T> extends hide.comp.Component {
 		];
 	}
 
-	function get_contentWidth() return element[0].offsetWidth;
-	function get_contentHeight() return element[0].offsetHeight;
-	function get_fullScreen() return @:privateAccess ide.currentFullScreen == this;
-	function set_fullScreen(v) {
-		if( v )
-			activate();
-		if( v || fullScreen )
-			@:privateAccess ide.currentFullScreen = v ? this : null;
-		return v;
-	}
-
 	public static var viewClasses = new Map<String,{ name : String, cl : Class<View<Dynamic>>, options : ViewOptions }>();
 	public static function register<T>( cl : Class<View<T>>, ?options : ViewOptions ) {
 		var name = Type.getClassName(cl);
@@ -324,5 +313,4 @@ class View<T> extends hide.comp.Component {
 	static function createView( name : String, state : Dynamic ) : View<Dynamic> {
 		return Type.createInstance(viewClasses.get(name).cl, [state]);
 	}
-
 }
