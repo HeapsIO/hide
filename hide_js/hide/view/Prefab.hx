@@ -298,87 +298,64 @@ class Prefab extends hide.view.FileView {
 			currentSign = ide.makeSignature(content);
 		}
 
-		element.html('
+		element.empty();
+		hide.html.Html.build(element[0],
 			<div class="flex vertical">
 				<div id="prefab-toolbar"></div>
 
-				<div class="scene-partition" style="display: flex; flex-direction: row; flex: 1; overflow: hidden;">
-					<div class="heaps-scene"></div>
-					<div class="tree-column">
-						<div class="flex vertical">
-							<div class="hide-toolbar">
-								<div class="toolbar-label">
-									<div class="icon ico ico-sitemap"></div>
-									Scene
-								</div>
-								<div class="button collapse-btn" title="Collapse all">
-									<div class="icon ico ico-reply-all"></div>
-								</div>
-
-								<div class="button combine-btn layout-btn" title="Toggle columns layout">
-									<div class="icon ico ico-compress"></div>
-								</div>
-								<div class="button separate-btn layout-btn" title="Toggle columns layout">
-									<div class="icon ico ico-expand"></div>
-								</div>
-
-								<div
-									class="button hide-cols-btn close-btn"
-									title="Hide Tree & Props (${config.get("key.sceneeditor.toggleLayout")})"
-								>
-									<div class="icon ico ico-chevron-right"></div>
-								</div>
-							</div>
-							<div class="hide-scenetree"></div>
-
-							<div class="render-props-edition">
-								<div class="hide-toolbar">
-									<div class="toolbar-label">
-										<div class="icon ico ico-sun-o"></div>
-										Render props
-									</div>
-								</div>
-								<div class="hide-scenetree"></div>
-							</div>
+				<div class="scene-partition prefab-partition">
+					<div id="heaps-scene" class="heaps-scene"></div>
+					<div id="tree-column" class="tree-column">
+						<div class="scene-tree-panel">
+							<hide-tab-container fixed>
+								<hide-panel label="Scene" icon={HideRes.icon.list.entry.path}>
+									<div id="scene-tree" class="hide-scenetree"></div>
+								</hide-panel>
+							</hide-tab-container>
+							<hide-toolbar class="small header-actions">
+								<hide-button class="collapse-btn" title="Collapse all" onclick={() -> sceneEditor.collapseTree()}><div class="ico ico-reply-all"></div></hide-button>
+							</hide-toolbar>
 						</div>
+						<hide-tab-container fixed class="render-props-edition">
+							<hide-panel label="Render props" icon={HideRes.icon.world.entry.path}>
+								<div id="render-props-tree" class="hide-scenetree"></div>
+							</hide-panel>
+						</hide-tab-container>
+						<hide-toolbar class="small header-actions">
+							<hide-button class="combine-btn" title="Toggle columns layout" onclick={() -> setCombine(!isCombined())}><div class="combine-icon ico"></div></hide-button>
+							<hide-button class="hide-cols-btn" title={'Hide Tree & Props (${config.get("key.sceneeditor.toggleLayout")})'} onclick={() -> hideColumns()}><div class="ico ico-chevron-right"></div></hide-button>
+						</hide-toolbar>
 					</div>
 
-					<div class="props-column" style="min-width: 320px">
-						<div class="hide-toolbar">
-							<div class="toolbar-label">
-								<div class="icon ico ico-sitemap"></div>
-								Properties
-							</div>
-						</div>
-							<div class="hide-scroll"></div>
+					<div id="props-column" class="props-column">
+						<hide-tab-container fixed>
+							<hide-panel label="Properties" icon={HideRes.icon.settings.entry.path}>
+								<div id="props-scroll" class="hide-scroll"></div>
+							</hide-panel>
+						</hide-tab-container>
 					</div>
 
-					<div
-						class="button show-cols-btn close-btn"
-						title="Show Tree & Props (${config.get("key.sceneeditor.toggleLayout")})"
-					>
-						<div class="icon ico ico-chevron-left"></div>
-					</div>
+					<hide-toolbar class="small header-actions show-cols-btn">
+						<hide-button title={'Show Tree & Props (${config.get("key.sceneeditor.toggleLayout")})'} onclick={() -> showColumns()}><div class="ico ico-chevron-left"></div></hide-button>
+					</hide-toolbar>
 				</div>
 			</div>
-		');
+		);
 
 		layerToolbar = new hide.comp.Toolbar(null,element.find(".layer-buttons"));
 		currentVersion = undo.currentID;
 
 		createEditor();
-		element.find(".hide-scenetree").first().append(sceneEditor.sceneTree.element);
-		element.find(".render-props-edition").find('.hide-scenetree').append(sceneEditor.renderPropsTree.element);
-		element.find(".hide-scroll").first().append(properties.element);
-		element.find(".heaps-scene").first().append(scene.element);
+		sceneTree.append(sceneEditor.sceneTree.element[0]);
+		renderPropsTree.append(sceneEditor.renderPropsTree.element[0]);
+		propsScroll.append(properties.element[0]);
+		heapsScene.append(scene.element[0]);
 
-		var treeColumn = element.find(".tree-column").first();
-		resizablePanel = new hide.comp.ResizablePanel(Horizontal, treeColumn);
+		resizablePanel = new hide.comp.ResizablePanel(Horizontal, new Element(treeColumn));
 		resizablePanel.displayState.setParent(globalState, "treeColumn");
 		resizablePanel.onResize = () -> @:privateAccess if( scene.window != null) scene.window.checkResize();
 
-		var propsColumn = element.find(".props-column").first();
-		var resizablePanel2 = new hide.comp.ResizablePanel(Horizontal, propsColumn);
+		var resizablePanel2 = new hide.comp.ResizablePanel(Horizontal, new Element(propsColumn));
 		resizablePanel2.displayState.setParent(globalState, "propsColunm");
 		resizablePanel2.onResize = () -> @:privateAccess if( scene.window != null) scene.window.checkResize();
 
@@ -387,15 +364,6 @@ class Prefab extends hide.view.FileView {
 		sceneEditor.renderPropsTree.element.addClass("small");
 
 		refreshColLayout();
-		element.find(".combine-btn").first().click((_) -> setCombine(true));
-		element.find(".separate-btn").first().click((_) -> setCombine(false));
-
-		element.find(".show-cols-btn").first().click(showColumns);
-		element.find(".hide-cols-btn").first().click(hideColumns);
-
-		element.find(".collapse-btn").click(function(e) {
-			sceneEditor.collapseTree();
-		});
 
 		var rpEditionvisible = Ide.inst.currentConfig.get("sceneeditor.renderprops.edit", false);
 		setRenderPropsEditionVisibility(rpEditionvisible);
@@ -420,7 +388,7 @@ class Prefab extends hide.view.FileView {
 	}
 
 	function refreshColLayout() {
-		setCombine(ide.globalState.get("sceneEditor.colsCombined", false));
+		setCombine(isCombined());
 
 		if( ide.globalState.get("sceneEditor.colsVisible", true) )
 			showColumns();
@@ -478,20 +446,23 @@ class Prefab extends hide.view.FileView {
 		@:privateAccess if( scene.window != null) scene.window.checkResize();
 	}
 
+	function isCombined() : Bool {
+		return ide.globalState.get("sceneEditor.colsCombined", false);
+	}
+
 	function setCombine(val) {
 		var fullscene = element.find(".scene-partition").first();
 		var props = element.find(".props-column").first();
 		fullscene.toggleClass("reduced-columns", val);
 		if( val ) {
-			element.find(".hide-scenetree").first().parent().append(props);
-			element.find(".combine-btn").first().hide();
-			element.find(".separate-btn").first().show();
+			element.find(".tree-column").first().append(props);
 			resizablePanel.setSize();
 		} else {
 			fullscene.append(props);
-			element.find(".combine-btn").first().show();
-			element.find(".separate-btn").first().hide();
 		}
+		var icon = element[0].querySelector(".combine-icon");
+		icon.classList.toggle("ico-expand", val);
+		icon.classList.toggle("ico-compress", !val);
 		ide.globalState.set("sceneEditor.colsCombined", val);
 		@:privateAccess if( scene.window != null) scene.window.checkResize();
 	}
@@ -1041,14 +1012,8 @@ class Prefab extends hide.view.FileView {
 	}
 
 	public function setRenderPropsEditionVisibility(visible : Bool) {
-		var renderPropsEditionEl = this.element.find('.render-props-edition');
-
-		if (!visible) {
-			renderPropsEditionEl.css({ display : 'none' });
-			return;
-		}
-
-		renderPropsEditionEl.css({ display : 'block' });
+		var renderPropsSection = element[0].querySelector(".render-props-edition");
+		renderPropsSection.style.display = visible ? "" : "none";
 	}
 
 	function getDisplayColor(p: PrefabElement) : Null<Int> {

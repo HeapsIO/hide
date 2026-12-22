@@ -465,6 +465,7 @@ class Model extends FileView {
 		@:privateAccess hxd.fmt.hmd.Library.defaultModelConfigs.clear();
 
 		sceneEditor.delayReady(() -> {
+			tree.expandAll();
 			var root = @:privateAccess tree.rootData;
 			if (root.length > 0) {
 				tree.selectItem(root[0].item);

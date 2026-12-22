@@ -550,25 +550,58 @@ input[type=checkbox] {
 	}
 }
 
-.scene-partition > .props-column {
-	.hide-toolbar {
-		padding-bottom: 4px;
-	}
-}
+.prefab-partition {
+	position: relative;
+	display: flex;
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+	background-color: var(--theme-crust);
 
-
-.scene-partition.reduced-columns {
-	.hide-scenetree {
-		max-height: 40%;
-	}
 	.tree-column {
-		min-width: 322px;
-		max-width: 1402px;
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
 	}
 
-	.props-column {
-		max-height: 60%;
-		padding-bottom: 36px;
+	.scene-tree-panel {
+		position: relative;
+		display: flex;
+	}
+
+	.scene-tree-panel, .render-props-edition {
+		flex: 2;
+		min-height: 0;
+	}
+
+	.hide-scenetree {
+		min-height: 0;
+	}
+
+	.header-actions {
+		position: absolute;
+		top: 0;
+		right: 0;
+		height: 28px;
+		box-sizing: border-box;
+		background: none;
+	}
+
+	&.reduced-columns {
+		.scene-tree-panel > .header-actions {
+			right: 52px;
+		}
+
+		.tree-column {
+			min-width: 322px;
+			max-width: 1402px;
+		}
+
+		.props-column {
+			flex: 3;
+			width: auto !important;
+			min-height: 0;
+		}
 	}
 }
 
@@ -798,16 +831,10 @@ input[type=checkbox] {
 	flex-direction: column;
 }
 
-.scene-partition .hide-toolbar .button, .scene-partition .show-cols-btn {
+.scene-partition .hide-toolbar .button {
 	min-width : 16px !important;
 	height : 16px !important;
 	font-size: 12px !important;
-}
-
-.scene-partition .show-cols-btn {
-	position: absolute;
-	margin-top: 2px;
-	right: 0px;
 }
 
 .hide-toolbar {
@@ -817,16 +844,6 @@ input[type=checkbox] {
 	padding-bottom: 2px;
 	background-color : rgb(34,34,34);
 	display: inline-flex;
-
-	.layout-btn {
-		position: absolute;
-		right: 26px;
-	}
-
-	.close-btn {
-		position: absolute;
-		right: 0px;
-	}
 
 	.v-separator {
 		border-left: 1px solid #444;
@@ -870,7 +887,7 @@ input[type=checkbox] {
 
 }
 
-.hide-toolbar :is(.button, .toggle), .scene-partition .show-cols-btn, .hide-button, .hide-toggle {
+.hide-toolbar :is(.button, .toggle), .hide-button, .hide-toggle {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -888,13 +905,13 @@ input[type=checkbox] {
 	vertical-align: middle;
 }
 
-.hide-toolbar :is(.button, .toggle), .scene-partition .show-cols-btn {
+.hide-toolbar :is(.button, .toggle) {
 	margin-left: 1px;
 	margin-right: 1px;
 }
 
 /* not nested : nesting under a selector list would raise .hide-button specificity */
-.hide-toolbar :is(.button, .toggle):hover, .scene-partition .show-cols-btn:hover, .hide-button:hover, .hide-toggle:hover {
+.hide-toolbar :is(.button, .toggle):hover, .hide-button:hover, .hide-toggle:hover {
 	color : white;
 	border-color : white;
 	background-color : #666;
@@ -1297,14 +1314,8 @@ input[type=checkbox] {
 .props-column {
 	display: flex;
 	flex-direction: column;
-	height : 100%;
-	background-color: #111;
+	min-width: 320px;
 	width: 320px;
-
-	.hide-toolbar {
-		width: 100%;
-		vertical-align: middle;
-	}
 }
 
 .hide-properties {
