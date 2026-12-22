@@ -542,13 +542,6 @@ input[type=checkbox] {
 	border-radius: 5px;
 }
 
-.hide-scene-layer {
-	width:auto;
-	position: absolute;
-	z-index: var(--default-layer);
-	max-height: 100%;
-}
-
 .scene-partition {
 	anchor-scope: --scene-viewport;
 
@@ -698,7 +691,7 @@ input[type=checkbox] {
 	border-radius: 3px;
 }
 
-.hide-scenetree, .hide-scene-layer {
+.hide-scenetree {
 	fancy-tree-item {
 		&.editorOnly {
 			color: rgb(2, 174, 218);
@@ -7173,18 +7166,6 @@ fancy-tree {
 		top: 0px;
 	}
 
-	&.overlay {
-		background-color: transparent;
-		fancy-scroll {
-			fancy-tree-item {
-				--background: rgba(0,0,0,0);
-				&:hover {
-					--background: #222;
-					color: #e2e2e2;
-				}
-			}
-		}
- 	}
 }
 
 fancy-drag-drop-thumbnail fancy-tree-item {
@@ -7775,6 +7756,35 @@ fancy-gallery-item {
 		margin-left: 0.2em;
 		font-size: 0.8em;
 	}
+}
+
+/* Model view */
+.model-partition {
+	flex: 1;
+	min-height: 0;
+}
+
+.model-trees {
+	--min-panel-size: 200px;
+
+	.toolbar-label .icon {
+		margin-right: 4px;
+	}
+
+	.hide-scenetree {
+		min-height: 0;
+	}
+
+	.render-props-edition {
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+	}
+}
+
+.model-inspector {
+	--min-panel-size: 250px;
 }
 
 .model-view-mat-not-set {

@@ -316,12 +316,13 @@ class ModelSceneEditor extends hide.comp.SceneEditor {
 class Model extends FileView {
 	static var KEY_ANIM_PLAYING = "AnimationPlaying";
 	static var KEY_PREVIEW_MODEL = "AnimPreviewModel";
+	static var TREES_DEFAULT_SIZE = 300;
+	static var INSPECTOR_DEFAULT_SIZE = 320;
 
 	var tools : hide.comp.Toolbar;
 	var obj : h3d.scene.Object;
 	var sceneEditor : ModelSceneEditor;
 	var tree : hide.comp.FancyTree<Dynamic>;
-	var overlay : Element;
 	var eventList : Element;
 	var collisionList : hide.comp.FancyArray<CollisionSettings>;
 	var collisionSettings : Map<String, Array<CollisionSettings>>;
@@ -356,29 +357,33 @@ class Model extends FileView {
 
 	override function onDisplay() {
 		animPicker = null;
+		buildTree();
 
 		hide.html.Html.build(element[0],
 			<div class="flex vertical">
 				<div id="toolbar"></div>
-				<div class="flex-elt">
-					<div id="heaps-scene" class="heaps-scene">
-						<div class="hide-scroll hide-scene-layer">
-							<div id="scene-tree" class="tree"></div>
+				<hide-split-container id="partition" class="model-partition">
+					<div id="heaps-scene" class="heaps-scene"></div>
+					<hide-panel id="trees-panel" class="model-trees" anchor="next" size={globalState.get("treesSize") ?? TREES_DEFAULT_SIZE}>
+						<div class="hide-toolbar">
+							<div class="toolbar-label">
+								<div class="icon ico ico-sitemap"></div>
+								Scene
+							</div>
 						</div>
-					</div>
-					<div id="tabs" class="tabs">
-						<div class="tab expand" name="Model" icon="sitemap">
-							<div class="hide-block">
-								<div class="render-props-edition">
-									<div class="hide-toolbar">
-										<div class="toolbar-label">
-											<div class="icon ico ico-sun-o"></div>
-											Render props
-										</div>
-									</div>
-									<div id="render-props-tree" class="hide-scenetree"></div>
+						<div id="scene-tree" class="hide-scenetree"></div>
+						<div class="render-props-edition">
+							<div class="hide-toolbar">
+								<div class="toolbar-label">
+									<div class="icon ico ico-sun-o"></div>
+									Render props
 								</div>
 							</div>
+							<div id="render-props-tree" class="hide-scenetree"></div>
+						</div>
+					</hide-panel>
+					<div id="tabs" class="model-inspector" anchor="next" size={globalState.get("inspectorSize") ?? INSPECTOR_DEFAULT_SIZE}>
+						<div class="tab expand" name="Model" icon="sitemap">
 							<div id="model-props" class="props hide-scroll"></div>
 						</div>
 						<div class="tab expand" name="Animation" icon="cog">
@@ -392,12 +397,16 @@ class Model extends FileView {
 							</div>
 						</div>
 					</div>
-				</div>
+				</hide-split-container>
 			</div>
 		);
 
+		partition.addEventListener("split-resize", (_) -> {
+			globalState.set("treesSize", treesPanel.offsetWidth);
+			globalState.set("inspectorSize", tabs.offsetWidth);
+		});
+
 		tools = new hide.comp.Toolbar(null, new Element(toolbar));
-		overlay = new Element(sceneTree);
 		new hide.comp.Tabs(null, new Element(tabs));
 		eventList = new Element(eventEditor);
 
@@ -408,7 +417,7 @@ class Model extends FileView {
 		sceneEditor.onRefresh = onRefresh;
 		sceneEditor.onUpdate = onUpdate;
 		sceneEditor.onSelectionChanged = function(elts : Array<hrt.prefab.Prefab>, ?mode : hide.comp.SceneEditor.SelectMode = Default) {
-			if (tree != null) tree.clearSelection();
+			tree.clearSelection();
 			refreshSelectionHighlight(null);
 		}
 		sceneEditor.view.keys = new hide.ui.Keys(null); // Remove SceneEditor Shortcuts
@@ -447,6 +456,7 @@ class Model extends FileView {
 			]);
 		});
 
+		sceneTree.append(tree.element[0]);
 		renderPropsTree.append(sceneEditor.renderPropsTree.element[0]);
 		modelProps.append(sceneEditor.properties.element[0]);
 		heapsScene.append(sceneEditor.scene.element[0]);
@@ -1997,100 +2007,9 @@ class Model extends FileView {
 		}
 	}
 
-	function onRefresh() {
-		sceneEditor.loadCam3D();
-
-		// Remove current instancied render props
-		sceneEditor.root3d.removeChildren();
-
-		// Remove current library to create a new one with the actual render prop
-		root = new hrt.prefab.Prefab(null, null);
-		for (c in @:privateAccess sceneEditor.sceneData.children.copy())
-			@:privateAccess c.remove();
-
-		if (sceneEditor.renderPropsRoot != null) {
-			@:privateAccess sceneEditor.removeInstance(sceneEditor.renderPropsRoot);
-			sceneEditor.renderPropsRoot = null;
-		}
-
-		@:privateAccess sceneEditor.queueRefreshRenderProps();
-
-		if (sceneEditor.renderPropsRoot != null && sceneEditor.renderPropsRoot.source != null)
-			root.addChild(sceneEditor.renderPropsRoot);
-
-		// Create default render props if no render props has been created yet
-		var r = root.getOpt(hrt.prefab.RenderProps, true);
-		if( r == null && sceneEditor.renderPropsRoot == null) {
-			var def = new hrt.prefab.Object3D(root, null);
-			def.name = "Default Ligthing";
-			var render = new hrt.prefab.RenderProps(def, null);
-			render.name = "renderer";
-			var l = new hrt.prefab.Light(def, null);
-			l.name = "sunLight";
-			l.kind = Directional;
-			l.power = 1.5;
-			var q = new h3d.Quat();
-			q.initDirection(new h3d.Vector(-0.28,0.83,-0.47));
-			var a = q.toEuler();
-			l.rotationX = Math.round(a.x * 180 / Math.PI);
-			l.rotationY = Math.round(a.y * 180 / Math.PI);
-			l.rotationZ = Math.round(a.z * 180 / Math.PI);
-			l.shadows.mode = Dynamic;
-			l.shadows.size = 1024;
-
-			def.make(new hrt.prefab.ContextShared());
-
-			r = render;
-			r.applyProps(scene.s3d.renderer);
-		}
-
-		plight = root.find(hrt.prefab.Light);
-		if( plight != null ) {
-			this.light = hrt.prefab.Object3D.getLocal3d(plight);
-
-			if (this.light != null)
-				lightDirection = this.light.getLocalDirection();
-		}
-
-		if (obj != null) {
-			for (m in this.obj.getMeshes()) {
-				if(m.primitive.buffer != null && !m.primitive.buffer.isDisposed())
-					m.primitive.buffer.dispose();
-			}
-
-			obj.remove();
-
-			if (obj.isMesh()) {
-				if (obj.toMesh().primitive?.buffer != null) {
-					obj.toMesh().primitive.buffer.dispose();
-				}
-			}
-		}
-
-		scene.setCurrent();
-		animOnly = @:privateAccess scene.loadHMD(state.path, false, true).header.models.length == 0;
-		if (animOnly) {
-			previewModel ??= loadPreviewModel();
-			obj = previewModel != null ? scene.loadModel(previewModel, true, true) : new h3d.scene.Object();
-		} else
-			obj = scene.loadModel(state.path, true);
-		this.sceneEditor.root3d.addChild(obj);
-		refreshCollisionSettings();
-
-		var autoHide : Array<String> = config.get("scene.autoHide");
-
-		function hidePropsRec( obj : h3d.scene.Object ) {
-			for(n in autoHide)
-				if(obj.name != null && obj.name.indexOf(n) == 0)
-					obj.visible = false;
-			for( o in obj )
-				hidePropsRec(o);
-		}
-		hidePropsRec(obj);
-
-		if( tree != null ) tree.remove();
-		tree = new hide.comp.FancyTree<Dynamic>(overlay);
-		tree.element.addClass("overlay");
+	function buildTree() {
+		tree = new hide.comp.FancyTree<Dynamic>(null);
+		tree.element.addClass("small");
 		tree.getChildren = (item: Dynamic) -> {
 			if (item == null)
 				return obj.name == null ? @:privateAccess obj.children : [obj];
@@ -2244,8 +2163,6 @@ class Model extends FileView {
 			});
 			return buttons;
 		}
-		tree.rebuildTree();
-		tree.openItem(obj, true);
 
 		tree.applyStyle = (item: Dynamic, elt : js.html.Element) -> {
 			if (hide.Ide.inst.currentConfig.get("highlightUnsetMats") ?? false) {
@@ -2256,6 +2173,102 @@ class Model extends FileView {
 				}
 			}
 		}
+	}
+
+	function onRefresh() {
+		sceneEditor.loadCam3D();
+
+		// Remove current instancied render props
+		sceneEditor.root3d.removeChildren();
+
+		// Remove current library to create a new one with the actual render prop
+		root = new hrt.prefab.Prefab(null, null);
+		for (c in @:privateAccess sceneEditor.sceneData.children.copy())
+			@:privateAccess c.remove();
+
+		if (sceneEditor.renderPropsRoot != null) {
+			@:privateAccess sceneEditor.removeInstance(sceneEditor.renderPropsRoot);
+			sceneEditor.renderPropsRoot = null;
+		}
+
+		@:privateAccess sceneEditor.queueRefreshRenderProps();
+
+		if (sceneEditor.renderPropsRoot != null && sceneEditor.renderPropsRoot.source != null)
+			root.addChild(sceneEditor.renderPropsRoot);
+
+		// Create default render props if no render props has been created yet
+		var r = root.getOpt(hrt.prefab.RenderProps, true);
+		if( r == null && sceneEditor.renderPropsRoot == null) {
+			var def = new hrt.prefab.Object3D(root, null);
+			def.name = "Default Ligthing";
+			var render = new hrt.prefab.RenderProps(def, null);
+			render.name = "renderer";
+			var l = new hrt.prefab.Light(def, null);
+			l.name = "sunLight";
+			l.kind = Directional;
+			l.power = 1.5;
+			var q = new h3d.Quat();
+			q.initDirection(new h3d.Vector(-0.28,0.83,-0.47));
+			var a = q.toEuler();
+			l.rotationX = Math.round(a.x * 180 / Math.PI);
+			l.rotationY = Math.round(a.y * 180 / Math.PI);
+			l.rotationZ = Math.round(a.z * 180 / Math.PI);
+			l.shadows.mode = Dynamic;
+			l.shadows.size = 1024;
+
+			def.make(new hrt.prefab.ContextShared());
+
+			r = render;
+			r.applyProps(scene.s3d.renderer);
+		}
+
+		plight = root.find(hrt.prefab.Light);
+		if( plight != null ) {
+			this.light = hrt.prefab.Object3D.getLocal3d(plight);
+
+			if (this.light != null)
+				lightDirection = this.light.getLocalDirection();
+		}
+
+		if (obj != null) {
+			for (m in this.obj.getMeshes()) {
+				if(m.primitive.buffer != null && !m.primitive.buffer.isDisposed())
+					m.primitive.buffer.dispose();
+			}
+
+			obj.remove();
+
+			if (obj.isMesh()) {
+				if (obj.toMesh().primitive?.buffer != null) {
+					obj.toMesh().primitive.buffer.dispose();
+				}
+			}
+		}
+
+		scene.setCurrent();
+		animOnly = @:privateAccess scene.loadHMD(state.path, false, true).header.models.length == 0;
+		if (animOnly) {
+			previewModel ??= loadPreviewModel();
+			obj = previewModel != null ? scene.loadModel(previewModel, true, true) : new h3d.scene.Object();
+		} else
+			obj = scene.loadModel(state.path, true);
+		this.sceneEditor.root3d.addChild(obj);
+		refreshCollisionSettings();
+
+		var autoHide : Array<String> = config.get("scene.autoHide");
+
+		function hidePropsRec( obj : h3d.scene.Object ) {
+			for(n in autoHide)
+				if(obj.name != null && obj.name.indexOf(n) == 0)
+					obj.visible = false;
+			for( o in obj )
+				hidePropsRec(o);
+		}
+		hidePropsRec(obj);
+
+		@:privateAccess tree.selection.clear();
+		tree.rebuildTree();
+		tree.openItem(obj, true);
 
 		tools.clear();
 		var a = fileState.get(KEY_ANIM_PLAYING);
@@ -3014,14 +3027,8 @@ class Model extends FileView {
 	public function setRenderPropsEditionVisibility(visible : Bool) {
 		if (element == null)
 			return;
-		var renderPropsEditionEl = this.element.find('.render-props-edition');
-
-		if (!visible) {
-			renderPropsEditionEl.css({ display : 'none' });
-			return;
-		}
-
-		renderPropsEditionEl.css({ display : 'block' });
+		var renderPropsSection = element[0].querySelector(".render-props-edition");
+		renderPropsSection.style.display = visible ? "" : "none";
 	}
 
 	static var _ = Extension.registerExtension(Model,["hmd","fbx"],{ icon : "cube", name: "Model" });
