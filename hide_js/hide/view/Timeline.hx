@@ -160,12 +160,12 @@ class Timeline extends hide.ui.View<{}> {
 				<hide-toolbar id="toolbar">
 					<hide-group>
 						<hide-button id="start-button" title="Go to start (Ctrl + Space)" icon={HideRes.icon.fast_rewind} onclick={() -> setTime(0.)}/>
-						<hide-button id="previous-button" title="Previous frame" icon={HideRes.icon.skip_previous} onclick={() -> setTime(Math.max(getTime() - frameToTime(1), 0.))}/>
-						<hide-button id="play-button" title="Play / Pause" icon={HideRes.icon.play} onclick={() -> setPaused(!isPaused())}/>
-						<hide-button id="next-button" title="Next frame" icon={HideRes.icon.skip_next} onclick={() -> setTime(Math.min(getTime() + frameToTime(1), duration))}/>
+						<hide-button id="previous-button" title="Previous frame (Left)" icon={HideRes.icon.skip_previous} onclick={goToPreviousFrame}/>
+						<hide-button id="play-button" title="Play / Pause (Space)" icon={HideRes.icon.play} onclick={() -> setPaused(!isPaused())}/>
+						<hide-button id="next-button" title="Next frame (Right)" icon={HideRes.icon.skip_next} onclick={goToNextFrame}/>
 						<hide-button id="end-button" title="Go to end (End)" icon={HideRes.icon.fast_forward} onclick={() -> setTime(duration)}/>
 					</hide-group>
-					<hide-button id="speed-button" title="Playback speed (click: faster, right click: slower)" onclick={() -> changeSpeed(1)} oncontextmenu={(e : MouseEvent) -> { e.preventDefault(); changeSpeed(-1); }}/>
+					<hide-button id="speed-button" title="Playback speed (click / NumPad+: faster, right click / NumPad-: slower)" onclick={() -> changeSpeed(1)} oncontextmenu={(e : MouseEvent) -> { e.preventDefault(); changeSpeed(-1); }}/>
 					<hide-button title="Frame all (F)" icon={HideRes.icon.fullscreen} onclick={frameAll}/>
 					<hide-button title="Settings" icon={HideRes.icon.settings} onclick={(e : MouseEvent) -> openSettings(cast e.currentTarget)}/>
 					<hide-button title="Help" icon={HideRes.icon.question_mark} onclick={(e : MouseEvent) -> openHelp(cast e.currentTarget)}/>
@@ -241,6 +241,10 @@ class Timeline extends hide.ui.View<{}> {
 		keys.register("timeline.switchUnit", switchUnit);
 		keys.register("timeline.goToStart", () -> setTime(0.));
 		keys.register("timeline.goToEnd", () -> setTime(duration));
+		keys.register("timeline.previousFrame", goToPreviousFrame);
+		keys.register("timeline.nextFrame", goToNextFrame);
+		keys.register("timeline.speedUp", () -> changeSpeed(1));
+		keys.register("timeline.speedDown", () -> changeSpeed(-1));
 		keys.register("sceneeditor.focus", frameAll);
 
 		refresh();
@@ -564,6 +568,8 @@ class Timeline extends hide.ui.View<{}> {
 			{ label: "Seek", keys: "Click on the ruler" },
 			{ label: "Go to start", keys: "Ctrl + Space" },
 			{ label: "Go to end", keys: "End" },
+			{ label: "Previous / next frame", keys: "Left / Right" },
+			{ label: "Playback speed", keys: "NumPad+ / NumPad-" },
 			{ label: "Pan", keys: "Middle / right drag" },
 			{ label: "Zoom", keys: "Wheel (Shift: values only, Ctrl: time only)" },
 			{ label: "Frame all", keys: "F" },
@@ -576,6 +582,14 @@ class Timeline extends hide.ui.View<{}> {
 			items.push({ label: "Move keys", keys: "Drag (Ctrl: snap, Shift: lock time, Alt: lock value)" });
 		}
 		hide.comp.ContextMenu.createDropdown(button, items);
+	}
+
+	function goToPreviousFrame() {
+		setTime(Math.max(getTime() - frameToTime(1), 0.));
+	}
+
+	function goToNextFrame() {
+		setTime(Math.min(getTime() + frameToTime(1), duration));
 	}
 
 	function changeSpeed(direction : Int) {
