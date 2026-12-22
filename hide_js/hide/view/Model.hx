@@ -321,7 +321,6 @@ class Model extends FileView {
 	var obj : h3d.scene.Object;
 	var sceneEditor : ModelSceneEditor;
 	var tree : hide.comp.FancyTree<Dynamic>;
-	var tabs : hide.comp.Tabs;
 	var overlay : Element;
 	var eventList : Element;
 	var collisionList : hide.comp.FancyArray<CollisionSettings>;
@@ -341,7 +340,6 @@ class Model extends FileView {
 	var timeline : Timeline;
 	var cameraMove : Void -> Void;
 	var scene(get,never) : hide.comp.Scene;
-	var rootPath : String;
 	var root : hrt.prefab.Prefab;
 	var selectedAxes : h3d.scene.Object;
 	var showSelectionAxes : Bool = false;
@@ -401,12 +399,9 @@ class Model extends FileView {
 
 		tools = new hide.comp.Toolbar(null, element.find("#toolbar"));
 		overlay = element.find(".hide-scene-layer .tree");
-		tabs = new hide.comp.Tabs(null, element.find(".tabs"));
+		new hide.comp.Tabs(null, element.find(".tabs"));
 		eventList = element.find(".event-editor");
 
-		var def = new hrt.prefab.Prefab(null, null);
-		new hrt.prefab.RenderProps(def, null).name = "renderer";
-		var l = new hrt.prefab.Light(def, null);
 		sceneEditor = new ModelSceneEditor(this);
 		sceneEditor.onSceneReady = onSceneReady;
 
@@ -453,13 +448,11 @@ class Model extends FileView {
 			]);
 		});
 
-		element.find(".hide-scene-tree").first().append(sceneEditor.sceneTree.element);
 		element.find(".render-props-edition").find('.hide-scenetree').append(sceneEditor.renderPropsTree.element);
 		element.find(".props").first().append(sceneEditor.properties.element);
 		element.find(".heaps-scene").first().append(sceneEditor.scene.element);
 		sceneEditor.view.keys.register("sceneeditor.focus", {name: "Focus Selection", category: "Scene"},
 			function() {if (lastSelectedObject != null) refreshSelectionHighlight(lastSelectedObject);});
-		sceneEditor.sceneTree.element.addClass("small");
 		sceneEditor.renderPropsTree.element.addClass("small");
 
 		var rpEditionvisible = Ide.inst.currentConfig.get("sceneeditor.renderprops.edit", false);
@@ -652,8 +645,6 @@ class Model extends FileView {
 	var selectedMesh : h3d.scene.Mesh = null;
 	var dynamicJointsScope : String = null;
 	var dynamicJointsConfFolder : String = null;
-	var selectedCount = 0;
-	var selectedElements : Array<Dynamic>;
 
 	function onTreeSelectionChanged(elts : Array<Dynamic>) {
 		function canMultiEdit<T>(cl : Class<T>) {
@@ -665,7 +656,6 @@ class Model extends FileView {
 		}
 
 		refreshSelectionHighlight(null);
-		selectedElements = elts;
 
 		collisionList?.remove();
 		collisionList = null;
@@ -2199,7 +2189,6 @@ class Model extends FileView {
 		function ctxMenu(item : Dynamic, event : js.html.MouseEvent) {
 			var item = item;
 			var menuItems : Array<hrt.ui.HuiMenu.MenuItem> = [
-				{ label : "Merge selected", enabled : false /*canMergeElements(selectedElements)*/, click: () -> mergeModels(cast selectedElements) },
 				{ label : "Merge all meshes", enabled : true, click: () -> mergeModels(cast [for (m in obj.findAll(o -> Std.downcast(o, h3d.scene.Mesh))) m]) },
 				{ label : "Copy Name", enabled : true, click: () ->  {
 					trace(item);
@@ -2448,25 +2437,6 @@ class Model extends FileView {
 		}
 	}
 
-
-	function canMergeElements(objects : Array<Dynamic>) {
-		if (objects == null || objects.length <= 1)
-			return false;
-
-		var format : hxd.BufferFormat = null;
-		for (o in objects) {
-			var m = Std.downcast(o, h3d.scene.Mesh);
-			if (m == null)
-				return false;
-			if (format == null)
-				format = m.primitive.buffer.format;
-			if (format != m.primitive.buffer.format)
-				return false;
-		}
-
-		return true;
-	}
-
 	function mergeModels(models : Array<h3d.scene.Object>) {
 		var relFilePath = ".tmp/tmp.hmd";
 		var tmpFilePath = ide.resourceDir + '/$relFilePath';
@@ -2567,7 +2537,6 @@ class Model extends FileView {
 				var d2 = hxd.fmt.fbx.Writer.getPrimitiveInfos(p2, newFormat, lodIdx);
 
 				var vertexCount = Std.int((d1.vertexBuffer.length + d2.vertexBuffer.length) / d1.vertexFormat.stride);
-				var indexCount = d1.indexesBuffer.length + d2.indexesBuffer.length;
 
 				var g = new hxd.fmt.hmd.Data.Geometry();
 				g.bounds = new h3d.col.Bounds();
