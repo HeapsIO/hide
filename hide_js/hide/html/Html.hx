@@ -113,6 +113,18 @@ class Html {
 		A `<parent>` root node stands for `parent` itself : its attributes are set on `parent` and its children appended to it.
 	**/
 	public static macro function build(parent : ExprOf<js.html.Element>, dml : Expr) : Expr {
+		return makeTree(parent, dml);
+	}
+
+	/**
+		Same as `build`, without appending the tree: its root must have an `id`, the local holding the root element.
+	**/
+	public static macro function create(dml : Expr) : Expr {
+		return makeTree(null, dml);
+	}
+
+	#if macro
+	static function makeTree(parent : Null<Expr>, dml : Expr) : Expr {
 		var str = switch (dml.expr) {
 			case EMeta({name: ":markup"}, {expr: EConst(CString(s))}): s;
 			default: Context.error("Markup expected", dml.pos);
@@ -168,8 +180,8 @@ class Html {
 			var path = "hide.html.comp." + domkit.CssParser.cssToHaxe(tag.substr(5), false);
 			var component = isHide ? (try Context.getType(path) catch (_) null) : null;
 			if (tag == "parent") {
-				if (!isRoot)
-					error("<parent> is only allowed as the root node", m.pmin, m.pmax);
+				if (!isRoot || parent == null)
+					error("<parent> is only allowed as the root node of build", m.pmin, m.pmax);
 				type = macro : js.html.Element;
 				create = parent;
 			} else if (component != null) {
@@ -234,12 +246,15 @@ class Html {
 			parser.allowRawText = true;
 			var root = parser.parse(str, pinf.file, pinf.min).children[0];
 			var init = node(root, true);
+			if (parent == null && !Lambda.exists(root.attributes, a -> a.name == "id"))
+				error("The root must have an id", root.pmin, root.pmax);
 			// Declares the id variables in the caller scope, `_` builds the tree
-			var build = root.kind.match(Node("parent")) ? init : macro $parent.append($init);
+			var build = parent == null || root.kind.match(Node("parent")) ? init : macro $parent.append($init);
 			vars.push({name: "_", expr: macro {$build; true;}});
 		} catch (e : domkit.Error) {
 			Context.error(e.message, makePos(e.pmin, e.pmax));
 		}
 		return {expr: EVars(vars), pos: dml.pos};
 	}
+	#end
 }

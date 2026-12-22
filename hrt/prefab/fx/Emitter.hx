@@ -1,10 +1,9 @@
 package hrt.prefab.fx;
 import hrt.impl.Gradient;
 import hrt.prefab.l3d.Polygon;
-import hrt.prefab.Curve;
 import hrt.prefab.fx.Value;
 import hrt.prefab.fx.Evaluator;
-import hrt.prefab.fx.EmitterMacros.param;
+import hrt.prefab.fx.EmitterParam;
 
 #if editor
 import hide.prefab.HideProps;
@@ -51,6 +50,8 @@ enum EmitShape {
 	Box;
 	Cylinder;
 	Dome;
+	Point;
+	Line;
 }
 
 enum Orientation {
@@ -62,7 +63,6 @@ enum Orientation {
 
 enum EmitType {
 	Infinity;
-	InfinityRandom;
 	Duration;
 	Burst;
 	BurstDuration;
@@ -73,33 +73,23 @@ enum SubEmitterKind {
 	Follow;
 }
 
-@:publicFields
-class InstanceDef {
-	var localSpeed: Value;
-	var worldSpeed: Value;
-	var orbitSpeed: Value;
-	var orbitSpeedOverTime: Value;
-	var acceleration: Value;
-	var worldAcceleration: Value;
-	var localOffset: Value;
-	var pivot: Value;
-	var scale: Value;
-	var scaleOverTime: Value;
-	var stretch: Value;
-	var stretchVelocity: Value;
-	var rotation: Value;
-	var dampen: Value;
-	var maxVelocity : Value;
-	public function new() { }
+enum ParticleColorMode {
+	None;
+	Colors;
+	Gradient;
 }
 
 typedef PartArray = #if (hl_ver >= version("1.14.0")) hl.CArray<ParticleInstance> #else Array<ParticleInstance> #end;
+// a struct is boxed at each write in an Array (or a haxe.ds.Vector), not in a NativeArray
+typedef TrailRefs = #if hl hl.NativeArray<hrt.prefab.l3d.Trails.TrailHead> #else Array<hrt.prefab.l3d.Trails.TrailHead> #end;
+typedef MatArray = #if (hl_ver >= version("1.14.0")) hl.CArray<SMatrix3x4> #else Array<SMatrix3x4> #end;
 typedef Single = #if (hl_ver >= version("1.13.0")) hl.F32 #else Float #end;
 
 @:publicFields @:struct
 class ParticleInstance {
-	var prev : ParticleInstance;
-	var next : ParticleInstance;
+	// use indices to avoid pointers and GC scans
+	var prev : Int;
+	var next : Int;
 
 	var x : Single;
 	var y : Single;
@@ -108,33 +98,28 @@ class ParticleInstance {
 	var scaleY : Single;
 	var scaleZ : Single;
 
-	var trail : hrt.prefab.l3d.Trails.TrailHead;
-	var trailGeneration : Int = 0;
-
-	var subEmitters : Array<EmitterObject> = null;
-
 	#if (hl_ver >= version("1.13.0"))
 	@:packed var speedAccumulation(default, never) : SVector3;
+	@:packed var rotationAccumulation(default, never) : SVector3;
 	@:packed var qRot(default, never) : SVector4;
-	@:packed var absPos(default, never) : SMatrix4;  // Needed for sortZ
-	@:packed var emitOrientation(default, never) : SMatrix3;
+	@:packed var emitOrientation(default, never) : SVector4;  // rotation at emission
 	#else
 	var speedAccumulation(default, never) = new SVector3();
+	var rotationAccumulation(default, never) = new SVector3();
 	var qRot(default, never) = new SVector4();
-	var absPos(default, never) = new SMatrix4();
-	var emitOrientation(default, never) = new SMatrix3();
+	var emitOrientation(default, never) = new SVector4();
 	#end
 
-	var colorMult : Int;
 	var idx : Int;
-	var startFrame : hxd.impl.UInt16;
 	var life : Single;
 	var lifeTime : Single;
 	var random : Single;
 	var distToCam : Single;
 	var startTime : Single;
+	var startFrame : hxd.impl.UInt16;
 
 	inline static var REMOVED_IDX : Int = -1;
+	inline static var NONE : Int = -1;
 
 	function new() { }
 
@@ -147,11 +132,10 @@ class ParticleInstance {
 		scaleZ = p.scaleZ;
 
 		speedAccumulation.load(p.speedAccumulation.toVector());
+		rotationAccumulation.load(p.rotationAccumulation.toVector());
 		qRot.load(p.qRot.toVector());
-		absPos.load(p.absPos.toMatrix());
-		emitOrientation.load(p.emitOrientation.toMatrix());
+		emitOrientation.load(p.emitOrientation.toVector());
 
-		colorMult = p.colorMult;
 		idx = p.idx;
 		startFrame = p.startFrame;
 		life = p.life;
@@ -161,29 +145,6 @@ class ParticleInstance {
 		startTime = p.startTime;
 		prev = p.prev;
 		next = p.next;
-		trail = p.trail;
-		trailGeneration = p.trailGeneration;
-		subEmitters = p.subEmitters;
-	}
-
-	function clear(emitter: EmitterObject = null) {
-		if (subEmitters != null) {
-			for (sub in subEmitters) {
-				if( emitter != null ) {
-					emitter.subEmitters = emitter.subEmitters ?? [];
-					emitter.subEmitters.push(sub);
-					sub.enable = false;
-				} else {
-					sub.remove();
-				}
-			}
-			subEmitters = null;
-		}
-		if( trail != null && emitter != null && emitter.trails != null ) {
-			@:privateAccess emitter.trails.disposeTrail(trail);
-			trail = null;
-		}
-		idx = REMOVED_IDX;
 	}
 
 	function init(idx: Int, emitter: EmitterObject) {
@@ -194,23 +155,15 @@ class ParticleInstance {
 		scaleY = 1.0;
 		scaleZ = 1.0;
 
-		colorMult = -1;
 		if(this.idx != REMOVED_IDX) emitter.error();
 		this.idx = idx;
 		speedAccumulation.load(new h3d.Vector());
+		rotationAccumulation.load(new h3d.Vector());
 		life = 0;
 		lifeTime = 0;
 		startFrame = 0;
 		random = emitter.random.rand();
-
-		if (emitter.trails != null) {
-			trail = emitter.trails.allocTrail();
-			trailGeneration = trail.generation;
-		}
 	}
-
-	static var tmpMat = new h3d.Matrix();
-	static var tmpMat2 = new h3d.Matrix();
 
 	inline function add( v1 : h3d.Vector, v2 : h3d.Vector4 ) {
 		v1.x += v2.x;
@@ -243,14 +196,15 @@ class ParticleInstance {
 		scaleZ = z;
 	}
 
-	function updateAbsPos(emitter: EmitterObject) {
+	function updateAbsPos(emitter: EmitterObject, out: SMatrix3x4) {
+		var prefab = emitter.prefab;
 		var v = new h3d.Vector4();
-		var absPos = tmpMat;
-		var localMat = tmpMat2;
+		static var absPos = h3d.Matrix.I();
+		static var localMat = h3d.Matrix.I();
 
-		switch( emitter.alignMode ) {
+		switch( prefab.alignMode ) {
 			case Screen|Axis:
-				if ( emitter.followRotation ) {
+				if ( prefab.followRotation ) {
 					inline qRot.toQuat().toMatrix(absPos);
 					absPos.multiply(emitter.screenRot, absPos);
 				} else
@@ -284,34 +238,53 @@ class ParticleInstance {
 		absPos._31 *= sz;
 		absPos._32 *= sz;
 		absPos._33 *= sz;
-		absPos._41 = x;
-		absPos._42 = y;
-		absPos._43 = z;
-		absPos.multiply3x4inline(absPos, emitter.parentTransform);
 
 		var t = hxd.Math.clamp(life / lifeTime, 0.0, 1.0);
 
 		var evaluator = emitter.evaluator;
 
-		//SCALE
-		var def = emitter.instDef;
-		evaluator.getFastVec(idx, def.stretch, t, v);
-		v.scale3(evaluator.getFast(idx, def.scale, t));
-		v.scale3(evaluator.getFast(idx, def.scaleOverTime, emitter.curTime));
+		// Offset in particle orientation, affects actual position (subemitters, trails)
+		var pos = new h3d.Vector(x, y, z);
+		if(evaluator.getPartOffset(idx, t, v)) {
+			var o = new h3d.Vector(v.x, v.y, v.z);
+			if(emitter.baseEmitMat != null)
+				o.transform3x3(emitter.baseEmitMat);
+			o.x *= sx;
+			o.y *= sy;
+			o.z *= sz;
+			static var rot = h3d.Matrix.I();
+			inline qRot.toQuat().toMatrix(rot);
+			o.transform3x3(rot);
+			pos.x += o.x;
+			pos.y += o.y;
+			pos.z += o.z;
+		}
+		absPos.setPosition(pos);
+		absPos.multiply3x4inline(absPos, emitter.parentTransform);
+
+		// Scale
+		evaluator.getPartStretch(idx, t, v);
+		v.scale3(evaluator.getPartScale(idx, t));
+		v.scale3(emitter.curScaleMultiplier);
 		localMat.initScale(v.x, v.y, v.z);
 
 
-		// PIVOT
-		if(def.pivot != VZero) {
-			evaluator.getFastVec(idx, def.pivot, t, v);
+		// Pivot
+		if(evaluator.getPartPivot(idx, t, v)) {
 			localMat.tx = v.x * localMat._11;
 			localMat.ty = v.y * localMat._22;
 			localMat.tz = v.z * localMat._33;
 		}
 
-		// ROTATION
-		if(def.rotation != VZero) {
-			evaluator.getFastVec(idx, def.rotation, t, v);
+		// Rotation
+		var hasRotation = evaluator.getPartRotation(idx, t, v);
+		if(evaluator.partRotationSpeed != VZero) {
+			v.x += rotationAccumulation.x;
+			v.y += rotationAccumulation.y;
+			v.z += rotationAccumulation.z;
+			hasRotation = true;
+		}
+		if(hasRotation) {
 			v.scale3(Math.PI / 180.0);
 			if(v.x == 0 && v.y == 0)  // optim: most rotations are around Z only, >2x faster
 				EmitterHelper.rotateZ(localMat, v.z);
@@ -319,9 +292,8 @@ class ParticleInstance {
 				localMat.rotate(v.x, v.y, v.z);
 		}
 
-		//OFFSET
-		if(def.localOffset != VZero) {
-			evaluator.getFastVec(idx, def.localOffset, t, v);
+		// Screen offset, in the frame of the alignment
+		if(evaluator.getPartScreenOffset(idx, t, v)) {
 			localMat.tx += v.x;
 			localMat.ty += v.y;
 			localMat.tz += v.z;
@@ -331,45 +303,40 @@ class ParticleInstance {
 			localMat.multiply(emitter.baseEmitMat, localMat);
 
 		absPos.multiply(localMat, absPos);
-		this.absPos.load(absPos);
+		out.load(absPos);
 	}
 
-	function update(emitter : EmitterObject, scene: h3d.scene.Scene, dt : Float) {
+	function update(emitter : EmitterObject, dt : Float, absPos : SMatrix3x4) {
 		var v = new h3d.Vector4();
 
 		var t = hxd.Math.clamp(life / lifeTime, 0.0, 1.0);
 		var speed = new h3d.Vector();
 		speed.set(0,0,0);
 
-		var def = emitter.instDef;
+		var prefab = emitter.prefab;
 		var evaluator = emitter.evaluator;
-		var emitOrientation = emitOrientation.toMatrix();
 		var speedAccumulation = this.speedAccumulation.toVector();
 
 		if( life == 0 ) {
-			// START LOCAL SPEED
-			evaluator.getFastVec(idx, emitter.startSpeed, emitter.curTime, v);
-			v.transform3x3(emitOrientation);
+			// local speed
+			evaluator.getStartSpeed(idx, emitter.curTime, v);
+			emitOrientation.rotate(v);
 			add(speedAccumulation, v);
-			// START WORLD SPEED
-			evaluator.getFastVec(idx, emitter.startWorldSpeed, emitter.curTime, v);
+			// world speed
+			evaluator.getStartWorldSpeed(idx, emitter.curTime, v);
 			v.transform3x3(emitter.invTransform);
 			add(speedAccumulation, v);
 		}
 
-		// ACCELERATION
-		if(def.acceleration != VZero) {
-			evaluator.getFastVec(idx, def.acceleration, t, v);
+		if(evaluator.getPartAcceleration(idx, t, v)) {
 			v.scale3(dt);
-			v.transform3x3(emitOrientation);
+			emitOrientation.rotate(v);
 			add(speedAccumulation, v);
 		}
 
-		// WORLD ACCELERATION
-		if(def.worldAcceleration != VZero) {
-			evaluator.getFastVec(idx, def.worldAcceleration, t, v);
+		if(evaluator.getPartWorldAcceleration(idx, t, v)) {
 			v.scale3(dt);
-			if(emitter.simulationSpace == Local)
+			if(prefab.simulationSpace == Local)
 				v.transform3x3(emitter.invTransform);
 			add(speedAccumulation, v);
 		}
@@ -378,32 +345,25 @@ class ParticleInstance {
 		speed.y += speedAccumulation.y;
 		speed.z += speedAccumulation.z;
 
-		// SPEED
-		if(def.localSpeed != VZero) {
-			evaluator.getFastVec(idx, def.localSpeed, t, v);
-			v.transform3x3(emitOrientation);
+		if(evaluator.getPartSpeed(idx, t, v)) {
+			emitOrientation.rotate(v);
 			add(speed, v);
 		}
 
-		// DAMPEN
-		if (def.dampen != VZero) {
-			var dampen = evaluator.getFast(idx, def.dampen, t);
+		if (evaluator.partDampen != VZero) {
+			var dampen = evaluator.getPartDampen(idx, t);
 			var scale = Math.exp(dampen* -dt);
 			speedAccumulation.scale(scale);
 		}
 
-
-		// WORLD SPEED
-		if(def.worldSpeed != VZero) {
-			evaluator.getFastVec(idx, def.worldSpeed, t, v);
-			if(emitter.simulationSpace == Local)
+		if(evaluator.getPartWorldSpeed(idx, t, v)) {
+			if(prefab.simulationSpace == Local)
 				v.transform3x3(emitter.invTransform);
 			add(speed, v);
 		}
 
-		// MAX VELOCITY
-		if (def.maxVelocity != VZero) {
-			var maxVel = evaluator.getFast(idx, def.maxVelocity, t);
+		if (evaluator.partMaxSpeed != VZero) {
+			var maxVel = evaluator.getPartMaxSpeed(idx, t);
 			var curVelSq = speed.lengthSq();
 			if (maxVel * maxVel < curVelSq) {
 				speed.normalize();
@@ -411,16 +371,14 @@ class ParticleInstance {
 			}
 		}
 
-		if(emitter.simulationSpace == World) {
+		if(prefab.simulationSpace == World) {
 			speed.x *= emitter.worldScale.x;
 			speed.y *= emitter.worldScale.y;
 			speed.z *= emitter.worldScale.z;
 		}
 
-		// STRETCH VELOCITY
-		if (def.stretchVelocity != VZero) {
-			var s = evaluator.getFast(idx, def.stretchVelocity, t);
-			var absPos = this.absPos;
+		if (evaluator.partStretchVelocity != VZero) {
+			var s = evaluator.getPartStretchVelocity(idx, t);
 			var sx = hxd.Math.abs(speed.x * absPos._11 + speed.y * absPos._12 + speed.z * absPos._13);
 			sx = hxd.Math.min(sx, 0.25);
 
@@ -439,19 +397,19 @@ class ParticleInstance {
 		y += speed.y * dt;
 		z += speed.z * dt;
 
-		if(def.orbitSpeed != VZero) {
-			evaluator.getFastVec(idx, def.orbitSpeed, t, v);
+		if(evaluator.getPartOrbitSpeed(idx, t, v)) {
 
-			var factorOverTime = evaluator.getFast(idx, def.orbitSpeedOverTime, emitter.curTime);
-			v.scale3(factorOverTime);
+			var factorOverTime = emitter.curOrbitSpeedMultiplier;
+			v.scale3(factorOverTime * (Math.PI / 180.0));
 
-			tmpMat.initRotation(v.x * dt, v.y * dt, v.z * dt);
+			static var rot = h3d.Matrix.I();
+			rot.initRotation(v.x * dt, v.y * dt, v.z * dt);
 
 			// Rotate in emitter space and convert back to particle space
 			var prevPos = getPosition();
 			var pos = prevPos.clone();
 			pos.transform(emitter.orbitToEmitter);
-			pos.transform3x3(tmpMat);
+			pos.transform3x3(rot);
 			pos.transform(emitter.orbitFromEmitter);
 			x = pos.x;
 			y = pos.y;
@@ -465,17 +423,23 @@ class ParticleInstance {
 			speed.z += delta.z;
 		}
 
-		// COLLISION
-		if(emitter.useCollision) {
+		if(evaluator.partRotationSpeed != VZero) {
+			evaluator.getPartRotationSpeed(idx, t, v);
+			rotationAccumulation.x += v.x * dt;
+			rotationAccumulation.y += v.y * dt;
+			rotationAccumulation.z += v.z * dt;
+		}
+
+		if(prefab.useCollision) {
 			var plane = emitter.collisionPlane;
 			var dist = plane.distance(getPosition());
 			if(dist < 0) {
-				var k = emitter.killOnCollision;
+				var k = prefab.killOnCollision;
 				if(k > 0 && (k >= 1 || emitter.random.rand() < k))
 					life = lifeTime;
 				var n = plane.getNormal();
 				var vn = speedAccumulation.dot(n);
-				var e = vn < 0 ? 1 + emitter.elasticity : 1;
+				var e = vn < 0 ? 1 + prefab.elasticity : 1;
 				if(vn < 0) {
 					speedAccumulation.x -= n.x * vn * e;
 					speedAccumulation.y -= n.y * vn * e;
@@ -490,44 +454,45 @@ class ParticleInstance {
 		this.speedAccumulation.load(speedAccumulation);
 
 
-		if((emitter.emitOrientation == Speed || emitter.alignMode == Speed || emitter.alignMode == ScreenSpeed || emitter.alignMode == AxisSpeed) && speed.lengthSq() > 0.01) {
+		if((prefab.emitOrientation == Speed || prefab.alignMode == Speed || prefab.alignMode == ScreenSpeed || prefab.alignMode == AxisSpeed) && speed.lengthSq() > 0.01) {
 			var q = qRot.toQuat();
 			inline q.initDirection(speed);
 			this.qRot.loadQuat(q);
 		}
-
-		if (subEmitters != null) {
-			this.updateAbsPos(emitter);
-			for (sub in subEmitters) {
-				var abs = this.absPos.getPosition();
-				sub.setPosition(abs.x - scene.x, abs.y - scene.y, abs.z - scene.z);
-				sub.tick(dt, true);
-
-				#if editor
-				if (emitter.debugGraphics.visible) {
-					emitter.debugGraphics.lineStyle(0,0xFF00FF);
-					emitter.debugGraphics.drawPointCross(sub.x, sub.y, sub.z, 0.05);
-				}
-				#end
-			}
-		}
 	}
 }
+
+@:build(hrt.prefab.fx.EmitterMacros.buildEvaluator("hrt.prefab.fx.Emitter"))
+class EmitterEvaluator extends Evaluator {}
 
 @:access(hrt.prefab.Prefab)
 @:allow(hrt.prefab.fx.ParticleInstance)
 @:allow(hrt.prefab.fx.Emitter)
 class EmitterObject extends h3d.scene.Object {
 
-	public var instDef : InstanceDef;
+	public var prefab : Emitter;
+
+	// Game overrides
+	public var emitScale : Float = 1.0;
+	public var lifeTimeScale : Float = 1.0;
 
 	public var particles : PartArray;
 	public var particlesCount : Int;
-	public var listHead : ParticleInstance;
-	// the particles added at the head of the list since the last depth sort
-	var newInstances = 0;
+	public var listHead : Int = ParticleInstance.NONE;
+	var partSize : Int;
+	
+	// particle buffers recycled between emitters, by power of 2 size
+	static var partPool : Map<Int, Array<PartArray>> = [];
+	// store temp transforms outside ParticleInstance (between updateParticles and updateMeshBatch), for smaller partPool
+	static var partAbsPos : MatArray;
+	static var partAbsPosSize = 0;
+
+	// rare per-particle refs, outside of ParticleInstance to avoid GC scans
+	var partTrails : TrailRefs;  // as long as `particles`, null until the first trail
+	var partSubEmitters : Array<Array<EmitterObject>>;  // Follow sub-emitters
+	
 	public var batch : h3d.scene.MeshBatch;
-	public var customAnims : Array<BaseFX.CustomAnimation>;
+	public var paramAnims : Array<BaseFX.ParamAnimation>;
 
 	public var isSubEmitter : Bool = false;
 	public var relativeScenePosition : Bool = false;
@@ -537,7 +502,6 @@ class EmitterObject extends h3d.scene.Object {
 	public var scene : h3d.scene.Scene;
 
 	public var catchupSpeed = 4; // Use larger ticks when catching-up to save calculations
-	public var totalBurstCount : Int = 0; // Keep track of burst count
 	var burstTime = 0.0; // Separate from curTime, which can jump
 	#if !editor
 	public var maxCatchupWindow = 0.5; // How many seconds max to simulate when catching up
@@ -558,81 +522,17 @@ class EmitterObject extends h3d.scene.Object {
 	}
 	#end
 
-	public var emitterPrefab : Emitter;
 	public var parentNonEmitter : h3d.scene.Object;
 
-	// RANDOM
-	public var seedGroup = 0;
-	// OBJECTS
+	// made from the children of the prefab
 	public var particleTemplate : hrt.prefab.Object3D;
 	public var subEmitterTemplates : Array<Emitter>;
-	public var subEmitters : Array<EmitterObject>;
-	public var subEmitterKind : SubEmitterKind;
+	public var orphanSubEmitters : Array<EmitterObject>;
 	public var trails : hrt.prefab.l3d.Trails.TrailObj;
 	public var trailsTemplate : hrt.prefab.l3d.Trails;
-	// LIFE
-	public var lifeTime = 2.0;
-	public var lifeTimeRand = 0.0;
-	public var speedFactor = 1.0;
-	public var warmUpTime = 0.0;
-	public var delay = 0.0;
-	// EMIT PARAMS
-	public var emitOrientation : Orientation = Forward;
-	public var simulationSpace : SimulationSpace = Local;
-	public var particleScaling : ParticleScaling = Parent;
-	public var emitType : EmitType = Infinity;
-	public var burstCount : Int = 1;
-	public var burstParticleCount : Value;
-	public var burstDelay : Float = 1.0;
-	public var emitDuration : Float = 1.0;
-	public var emitRate : Value;
-	public var emitRateMin : Value;
-	public var emitRateMax : Value;
-	public var emitRateChangeDelay : Float = 1.0;
-	public var emitRateChangeDelayStart : Float = 0.0;
-	public var emitRateCurrent : Float = Math.NaN;
-	public var emitRatePrevious : Float = Math.NaN;
-	public var emitRateTarget : Float = Math.NaN;
-	public var emitScale : Float = 1.0;
-	public var maxCount = 20;
-	public var sortMode : SortMode = None;
-	public var followRotation = false;
-	public var applyMeshTransform = false;
-	public var startSpeed: Value;
-	public var startWorldSpeed: Value;
 
-	// EMIT SHAPE
-	public var emitShape : EmitShape = Cylinder;
-	public var emitAngle : Value;
-	public var emitRad1 : Float = 1.0;
-	public var emitRad2 : Float = 1.0;
-	public var emitSurface : Bool = false;
-	public var emitDomeCut : Float = 0.5;
-	public var emitDomeFlip : Bool = false;
-	// ANIMATION
-	public var spriteSheet : String;
-	public var frameCount : Int = 0;
-	public var frameDivisionX : Int = 1;
-	public var frameDivisionY : Int = 1;
-	public var animationSpeed : Float = 1;
-	public var animationLoop : Bool = true;
-	public var animationUseSourceUVs : Bool = true;
-	public var animationBlendBetweenFrames : Bool = true;
-
-	// ALIGNMENT
-	public var alignMode : AlignMode;
-	public var alignLockAxis : AlignLockAxis;
-	// COLLISION
-	public var elasticity : Float = 1.0;
-	public var killOnCollision : Float = 0.0;
-	public var useCollision : Bool = false;
+	// Ground Collision
 	var collisionPlane : h3d.col.Plane;
-	// RANDOM COLOR
-	public var useRandomColor : Bool = false;
-	public var useRandomGradient : Bool = false;
-	public var randomColor1 : h3d.Vector;
-	public var randomColor2 : h3d.Vector;
-	public var randomGradient : GradientData;
 
 	public var invTransform = new h3d.Matrix();
 	public var screenRot = new h3d.Matrix();
@@ -647,12 +547,17 @@ class EmitterObject extends h3d.scene.Object {
 	var subEmitterSeed = 0;
 	var emitCount = 0;
 	var emitTarget = 0.0;
+	var totalBurstCount = 0;
+	var nextBurstTime = 0.0;
 	var curTime = 0.0;
-	var evaluator : Evaluator;
+	var curScaleMultiplier = 1.0;
+	var curOrbitSpeedMultiplier = 1.0;
+	
+	public var evaluator : EmitterEvaluator;
+
 	var numInstances = 0;
 	var baseEmitterShader : hrt.shader.BaseEmitter = null;
 	var animatedTextureShader : h3d.shader.AnimatedTexture = null;
-	var colorMultShader : h3d.shader.ColorMult = null;
 
 	var parentTransform = new h3d.Matrix();
 	var orbitToEmitter = new h3d.Matrix();
@@ -682,16 +587,6 @@ class EmitterObject extends h3d.scene.Object {
 		return emitter;
 	}
 
-	function getParentFX() : hrt.prefab.fx.FX.FXAnimation {
-		var p = parent;
-		while (p != null) {
-			var anim = Std.downcast(p, hrt.prefab.fx.FX.FXAnimation);
-			if( anim != null ) return anim;
-			p = p.parent;
-		}
-		return null;
-	}
-
 	override function onAdd() {
 		super.onAdd();
 		scene = getScene();
@@ -703,7 +598,10 @@ class EmitterObject extends h3d.scene.Object {
 	}
 
 	function init(prefab: Emitter) {
-		this.emitterPrefab = prefab;
+		this.prefab = prefab;
+		var anim = hrt.prefab.fx.FX.FXAnimation.getParent(this);
+		if(anim != null)
+			evaluator.parameters = @:privateAccess anim.evaluator.parameters;
 
 		updateParentNonEmitter();
 
@@ -739,9 +637,10 @@ class EmitterObject extends h3d.scene.Object {
 				meshPrimitive = Std.downcast(mesh.primitive, h3d.prim.MeshPrimitive);
 				meshMaterial = mesh.material;
 				var absPos = mesh.getAbsPos();
-				tmpMat.initInverse(baseEmitMat);
-				meshTransform.multiply(absPos, tmpMat);
-				if (applyMeshTransform)
+				static var invEmitMat = h3d.Matrix.I();
+				invEmitMat.initInverse(baseEmitMat);
+				meshTransform.multiply(absPos, invEmitMat);
+				if (prefab.applyMeshTransform)
 					baseEmitMat.load(absPos);
 				mesh.remove();
 			}
@@ -753,7 +652,7 @@ class EmitterObject extends h3d.scene.Object {
 		}
 
 		if (meshPrimitive == null ) {
-			var shape : Shape = Quad(0);
+			var shape : Shape = Quad;
 			var cache = Polygon.getPrimCache();
 			meshPrimitive = cache.get(shape);
 			if(meshPrimitive == null) {
@@ -786,27 +685,27 @@ class EmitterObject extends h3d.scene.Object {
 			}
 
 			// Setup mats
-			var materials = findRec(emitterPrefab, hrt.prefab.Material);
+			var materials = findRec(prefab, hrt.prefab.Material);
 			for( mat in materials )
 				@:privateAccess mat.makeInstance();
 
 			// Setup shaders
-			customAnims = [];
-			var shaders = findRec(emitterPrefab, hrt.prefab.Shader);
-			for( shader in shaders ) {
-				@:privateAccess shader.makeShaderInstance();
-				hrt.prefab.fx.BaseFX.BaseFXTools.getCustomAnimations(shader, customAnims, batch);
-			}
+			var anims = @:privateAccess prefab.animData;
+			var reuseAnims = #if (editor || editor_hl) false #else anims != null #end; // in the editor, the shaders may have been edited
+			if( !reuseAnims )
+				@:privateAccess prefab.animData = anims = hrt.prefab.fx.BaseFX.AnimData.ofShaders(findRec(prefab, hrt.prefab.Shader), true);
+			paramAnims = anims.bindShaders(evaluator, batch);
 
 			// Animated textures animations
-			var frameCount = frameCount == 0 ? frameDivisionX * frameDivisionY : frameCount;
-			if( frameCount > 1 && spriteSheet != null ) {
-				var tex = hxd.res.Loader.currentInstance.load(spriteSheet).toTexture();
-				animatedTextureShader = new h3d.shader.AnimatedTexture(tex, frameDivisionX, frameDivisionY, frameCount, frameCount * animationSpeed / lifeTime);
-				animatedTextureShader.useSourceUVs = animationUseSourceUVs;
+			var frameCount = prefab.frameCount == 0 ? prefab.frameDivisionX * prefab.frameDivisionY : prefab.frameCount;
+			if( frameCount > 1 && prefab.spriteSheet != null ) {
+				var tex = hxd.res.Loader.currentInstance.load(prefab.spriteSheet).toTexture();
+				var meanLifeTime = evaluator.getMean(evaluator.lifeTime, 0);
+				animatedTextureShader = new h3d.shader.AnimatedTexture(tex, prefab.frameDivisionX, prefab.frameDivisionY, frameCount, frameCount * prefab.animationCycles / meanLifeTime);
+				animatedTextureShader.useSourceUVs = prefab.animationUseSourceUVs;
 				animatedTextureShader.startTime = @:privateAccess scene?.renderer.ctx.globalTime ?? 0.0;
-				animatedTextureShader.loop = animationLoop;
-				animatedTextureShader.blendBetweenFrames = animationBlendBetweenFrames;
+				animatedTextureShader.loop = prefab.animationLoop;
+				animatedTextureShader.blendBetweenFrames = prefab.animationBlendBetweenFrames;
 				animatedTextureShader.setPriority(1);
 				batch.material.mainPass.addShader(animatedTextureShader);
 			}
@@ -816,9 +715,25 @@ class EmitterObject extends h3d.scene.Object {
 			baseEmitterShader.meshTransformInverse.initInverse(meshTransform);
 			batch.material.mainPass.addShader(baseEmitterShader);
 
-			if(useRandomColor) {
-				colorMultShader = new h3d.shader.ColorMult();
-				batch.material.mainPass.addShader(colorMultShader);
+			var s = baseEmitterShader;
+			if( prefab.randomColorMode != ParticleColorMode.None ) {
+				s.randomMode = prefab.randomColorMode;
+				s.randomColor1.setColor(prefab.randomColor1);
+				s.randomColor2.setColor(prefab.randomColor2);
+				if( prefab.randomColorMode == ParticleColorMode.Gradient )
+					s.randomGradient = hrt.impl.Gradient.textureFromData(prefab.randomGradient, false);
+			}
+			if( prefab.fadeColorMode != ParticleColorMode.None ) {
+				s.fadeMode = prefab.fadeColorMode;
+				s.fadeColor1.setColor(prefab.fadeColor1);
+				s.fadeColor2.setColor(prefab.fadeColor2);
+				if( prefab.fadeColorMode == ParticleColorMode.Gradient )
+					s.fadeGradient = hrt.impl.Gradient.textureFromData(prefab.fadeGradient, false);
+			}
+			if( prefab.fadeIn > 0 || prefab.fadeOut > 0 ) {
+				s.alphaFade = true;
+				s.fadeIn = prefab.fadeIn;
+				s.fadeOut = prefab.fadeOut;
 			}
 
 		}
@@ -826,23 +741,17 @@ class EmitterObject extends h3d.scene.Object {
 		// Dispose previous particles
 		if(particles != null) {
 			for(i in 0...particlesCount) {
-				particles[i].clear(this);
+				clearInstance(i);
 			}
+			disposeParticles();
 		}
 
-		if(trails != null && trails.numTrails != maxCount) {
+		if(trails != null && trails.numTrails != prefab.maxCount) {
 			trails.remove();
 			trails = null;
 		}
 
-		particles = #if (hl_ver >= version("1.14.0")) hl.CArray.alloc(ParticleInstance, maxCount) #else [for(i in 0...maxCount) new ParticleInstance()] #end;
-		particlesCount = maxCount;
-		evaluator = new Evaluator();
-
-		var anim = getParentFX();
-		if(anim != null)
-			evaluator.parameters = @:privateAccess anim.evaluator.parameters;
-
+		particlesCount = prefab.maxCount;
 		reset();
 	}
 
@@ -855,18 +764,20 @@ class EmitterObject extends h3d.scene.Object {
 	}
 
 	override function onRemove() {
-		if (subEmitters != null) {
-			for (sub in subEmitters) {
+		if (orphanSubEmitters != null) {
+			for (sub in orphanSubEmitters) {
 				sub.remove();
 			}
-			subEmitters = null;
+			orphanSubEmitters = null;
 		}
 
 		for (i in 0...numInstances) {
-			particles[i].clear(this);
+			clearInstance(i);
 		}
 		numInstances = 0;
-		listHead = null;
+		listHead = ParticleInstance.NONE;
+		if(particles != null)
+			disposeParticles();
 
 		#if editor
 		debugGraphics.remove();
@@ -879,6 +790,7 @@ class EmitterObject extends h3d.scene.Object {
 
 	public function softReset() {
 		totalBurstCount = 0;
+		nextBurstTime = 0;
 		burstTime = 0;
 		enable = true;
 	}
@@ -887,22 +799,22 @@ class EmitterObject extends h3d.scene.Object {
 		softReset();
 		random.init(randomSeed);
 		numInstances = 0;
-		curTime = -delay;
+		curTime = -prefab.delay;
 		warmUpDone = false;
 		emitCount = 0;
 		emitTarget = 0;
-		listHead = null;
+		listHead = ParticleInstance.NONE;
 
 		if(particles != null) {
 			for(i in 0...particlesCount) {
-				particles[i].clear(this);
+				clearInstance(i);
 			}
 		}
 
-		if(subEmitters != null) {
-			for( s in subEmitters )
+		if(orphanSubEmitters != null) {
+			for( s in orphanSubEmitters )
 				s.remove();
-			subEmitters = null;
+			orphanSubEmitters = null;
 		}
 
 		if (trails != null) {
@@ -919,7 +831,7 @@ class EmitterObject extends h3d.scene.Object {
 			obj = obj.parent;
 		}
 		trace('curTime: $curTime, numInstances: $numInstances, emitCount: $emitCount');
-		var fx = getParentFX();
+		var fx = hrt.prefab.fx.FX.FXAnimation.getParent(this);
 		if(fx != null)
 			trace("parent fx: " + fx.prefab.name);
 		throw (kind != null ? kind : "emitter error") + ' ($path)';
@@ -933,29 +845,29 @@ class EmitterObject extends h3d.scene.Object {
 	}
 
 	function doCheckList() {
-		var p = listHead;
-		var tail = null;
+		var i = listHead;
+		var tail = ParticleInstance.NONE;
 		var count = 0;
-		while(p != null) {
+		while(i != ParticleInstance.NONE) {
 			++count;
+			var p = particles[i];
 			if(p.idx == ParticleInstance.REMOVED_IDX)
 				error();
-			var n = p.next;
-			if(n != null)
-				if(n.prev != p) error();
-			if(p.next != null)
-				p = p.next;
+			if(p.next != ParticleInstance.NONE) {
+				if(particles[p.next].prev != i) error();
+				i = p.next;
+			}
 			else {
-				tail = p;
+				tail = i;
 				break;
 			}
 		}
 		if(count != numInstances) error();
-		p = tail;
+		i = tail;
 		count = 0;
-		while(p != null) {
+		while(i != ParticleInstance.NONE) {
 			++count;
-			p = p.prev;
+			i = particles[i].prev;
 		}
 		if(count != numInstances) error();
 	}
@@ -963,18 +875,70 @@ class EmitterObject extends h3d.scene.Object {
 	inline function checkList() { }
 	#end
 
+	function allocParticles() {
+		var size = hxd.Math.nextPOT(particlesCount);
+		var free = partPool.get(size);
+		particles = free != null && free.length > 0 ? free.pop() : #if (hl_ver >= version("1.14.0")) hl.CArray.alloc(ParticleInstance, size) #else [for(i in 0...size) new ParticleInstance()] #end;
+		partSize = size;
+		for(i in 0...particlesCount)
+			particles[i].idx = ParticleInstance.REMOVED_IDX;
+	}
+
+	function allocAbsPos() {
+		if(particlesCount <= partAbsPosSize)
+			return;
+		var size = hxd.Math.nextPOT(hxd.Math.imax(particlesCount, 256));
+		partAbsPos = #if (hl_ver >= version("1.14.0")) hl.CArray.alloc(SMatrix3x4, size) #else [for(i in 0...size) new SMatrix3x4()] #end;
+		partAbsPosSize = size;
+	}
+
+	function disposeParticles() {
+		var free = partPool.get(partSize);
+		if(free == null)
+			partPool.set(partSize, free = []);
+		free.push(particles);
+		particles = null;
+		partTrails = null;  // its slots are cleared
+	}
+
 	function allocInstance() {
-		if(numInstances >= maxCount) error("allocInstance");
-		var p = particles[numInstances++];
+		if(numInstances >= prefab.maxCount) error("allocInstance");
+		if(particles == null)
+			allocParticles();
+		var slot = numInstances++;
+		var p = particles[slot];
 		p.init(Evaluator.particleSeed(random), this);
-		p.prev = null;
+		p.prev = ParticleInstance.NONE;
 		p.next = listHead;
-		if(listHead != null)
-			listHead.prev = p;
-		listHead = p;
-		newInstances++;
+		if(listHead != ParticleInstance.NONE)
+			particles[listHead].prev = slot;
+		listHead = slot;
+		if (trails != null) {
+			if(partTrails == null) partTrails = #if hl new hl.NativeArray(partSize) #else [] #end;
+			partTrails[slot] = trails.allocTrail();
+		}
 		checkList();
-		return p;
+		return slot;
+	}
+
+	// releases what the particle of `slot` holds: its Follow sub-emitters go to this emitter until they end
+	function clearInstance(slot: Int) {
+		var subs = partSubEmitters != null ? partSubEmitters[slot] : null;
+		if (subs != null) {
+			if(orphanSubEmitters == null) orphanSubEmitters = [];
+			for (sub in subs) {
+				orphanSubEmitters.push(sub);
+				sub.enable = false;
+			}
+			partSubEmitters[slot] = null;
+		}
+		var trail = partTrails != null ? partTrails[slot] : null;
+		if (trail != null) {
+			if (trails != null)
+				@:privateAccess trails.disposeTrail(trail);
+			partTrails[slot] = null;
+		}
+		particles[slot].idx = ParticleInstance.REMOVED_IDX;
 	}
 
 	function disposeInstance(idx: Int) {
@@ -989,69 +953,65 @@ class EmitterObject extends h3d.scene.Object {
 		if(o.idx == ParticleInstance.REMOVED_IDX) error("double dispose");
 
 		// Transfer remaining subemitter to this emitter array
-		o.clear(this);
+		clearInstance(idx);
 
 		var prev = o.prev;
 		var next = o.next;
-		if(prev != null) {
-			if(prev.next == next) error();
-			prev.next = next;
+		if(prev != ParticleInstance.NONE) {
+			if(particles[prev].next == next) error();
+			particles[prev].next = next;
 		}
 		else {
-			if(listHead != o) error();
+			if(listHead != idx) error();
 			if(listHead == next) error();
 			listHead = next;
 		}
-		if(next != null) {
-			if(next.prev == prev) error();
-			next.prev = prev;
+		if(next != ParticleInstance.NONE) {
+			if(particles[next].prev == prev) error();
+			particles[next].prev = prev;
 		}
 
 		// remove swap
-		if(idx < numInstances) {
-			var swap = particles[numInstances];
+		var last = numInstances;
+		if(idx < last) {
+			var swap = particles[last];
 			if(swap.idx == ParticleInstance.REMOVED_IDX) error();
 			o.load(swap);
 			swap.idx = ParticleInstance.REMOVED_IDX;
-			swap.subEmitters = null;
-			if(swap.prev != null)
-				swap.prev.next = o;
-			if(swap.next != null)
-				swap.next.prev = o;
-			if(listHead == swap)
-				listHead = o;
+			if(o.prev != ParticleInstance.NONE)
+				particles[o.prev].next = idx;
+			if(o.next != ParticleInstance.NONE)
+				particles[o.next].prev = idx;
+			if(listHead == last)
+				listHead = idx;
+			if(partTrails != null) {
+				partTrails[idx] = partTrails[last];
+				partTrails[last] = null;
+			}
+			if(partSubEmitters != null) {
+				partSubEmitters[idx] = partSubEmitters[last];
+				partSubEmitters[last] = null;
+			}
 		}
-		else
-			o.idx = ParticleInstance.REMOVED_IDX;
 
 		checkList();
 		return idx;
 	}
 
-	static var tmpQuat = new h3d.Quat();
-	static var tmpEmitterQuat = new h3d.Quat();
-	static var tmpOffset = new h3d.Vector();
-	static var tmpVec = new h3d.Vector();
-	static var tmpVec2 = new h3d.Vector();
-	static var tmpDir = new h3d.Vector();
-	static var tmpScale = new h3d.Vector();
-	static var tmpMat = new h3d.Matrix();
-	static var tmpMat2 = new h3d.Matrix();
-	static var tmpPt = new h3d.col.Point();
 	function doEmit( count : Int ) {
 		if( count == 0 )
 			return;
 
-		if( instDef == null)
+		// the values are not made yet
+		if( evaluator == null )
 			return;
 
 		@:privateAccess var globalTime = scene?.renderer.ctx.globalTime ?? curTime;
 
-		var emitterQuat : h3d.Quat = null;
 		if (count > 0) {
 
 			if (trailsTemplate != null && trails == null) {
-				trails = trailsTemplate.create(this, maxCount);
+				trails = trailsTemplate.create(this, prefab.maxCount);
 				trailsTemplate.local3d = trails;
 				trails.autoTrackPosition = false;
 				for( mat in trailsTemplate.findAll(hrt.prefab.Material, checkEnabled) )
@@ -1060,145 +1020,161 @@ class EmitterObject extends h3d.scene.Object {
 					@:privateAccess shader.makeInstance();
 			}
 
+			static var emitterQuat = new h3d.Quat();
+			static var mat = h3d.Matrix.I();
+			static var invParent = h3d.Matrix.I();
+			switch( prefab.simulationSpace ) {
+				case Local:
+					var parentPos = parentNonEmitter.getAbsPos();
+					invParent.initInverse(parentPos);
+					mat.multiply(getAbsPos(), invParent);
+					if( prefab.particleScaling == None ) {
+						// the particles are not scaled by the parent, their positions still are
+						var s = parentPos.getScale();
+						mat.scale(s.x, s.y, s.z);
+					}
+					emitterQuat.load(getRotationQuat());
+				case World:
+					mat.load(getAbsPos());
+					var s = mat.getScale();
+					mat.prependScale(1.0/s.x, 1.0/s.y, 1.0/s.z);
+					emitterQuat.initRotateMatrix(mat);
+					emitterQuat.normalize();
+			}
+			var frameCount = prefab.frameCount == 0 ? prefab.frameDivisionX * prefab.frameDivisionY : prefab.frameCount;
 			for( i in 0...count ) {
-				var part = allocInstance();
+				var offset = new h3d.Vector();
+				static var orient = new h3d.Quat();
+
+				var slot = allocInstance();
+				var part = particles[slot];
 				part.startTime = globalTime;
-				part.lifeTime = hxd.Math.max(0.01, lifeTime + random.srand(lifeTimeRand));
+				part.lifeTime = hxd.Math.max(0.01, evaluator.getLifeTime(part.idx, curTime) * lifeTimeScale);
 
-				if(useRandomColor) {
-					if (useRandomGradient) {
-						part.colorMult = Gradient.evalData(randomGradient, random.rand()).toColor();
-					}
-					else {
-						var col = new h3d.Vector();
-						col.lerp(randomColor1, randomColor2, random.rand());
-						part.colorMult = col.toColor();
-					}
-				}
+				orient.identity();
+				var dir = new h3d.Vector();
+				var hasDir = false;
 
-				tmpQuat.identity();
-
-				switch( emitShape ) {
+				switch( prefab.emitShape ) {
 					case Box:
-						tmpOffset.set(random.srand(0.5), random.srand(0.5), random.srand(0.5));
-						if( emitSurface ) {
-							var max = Math.max(Math.max(Math.abs(tmpOffset.x), Math.abs(tmpOffset.y)), Math.abs(tmpOffset.z));
-							tmpOffset.scale(0.5 / max);
+						offset.set(random.srand(0.5), random.srand(0.5), random.srand(0.5));
+						if( prefab.emitSurface ) {
+							var max = Math.max(Math.max(Math.abs(offset.x), Math.abs(offset.y)), Math.abs(offset.z));
+							offset.scale(0.5 / max);
 						}
-						if( emitOrientation == Normal )
-							tmpQuat.initDirection(tmpOffset);
+						if( prefab.emitOrientation == Normal ) {
+							dir.load(offset);
+							hasDir = true;
+						}
 					case Cylinder:
 						var z = random.rand();
 						var dx = 0.0, dy = 0.0;
-						var shapeAngle = hxd.Math.degToRad(evaluator.getFloat(emitAngle, curTime)) / 2.0;
+						var shapeAngle = hxd.Math.degToRad(evaluator.getEmitAngle(curTime)) / 2.0;
 						var a = random.srand(shapeAngle);
-						if(emitSurface) {
-							dx = Math.cos(a)*(emitRad2*z + emitRad1*(1.0-z));
-							dy = Math.sin(a)*(emitRad2*z + emitRad1*(1.0-z));
+						if(prefab.emitSurface) {
+							dx = Math.cos(a)*(prefab.emitRad2*z + prefab.emitRad1*(1.0-z));
+							dy = Math.sin(a)*(prefab.emitRad2*z + prefab.emitRad1*(1.0-z));
 						}
 						else {
-							dx = Math.cos(a)*(emitRad2*z + emitRad1*(1.0-z))*random.rand();
-							dy = Math.sin(a)*(emitRad2*z + emitRad1*(1.0-z))*random.rand();
+							dx = Math.cos(a)*(prefab.emitRad2*z + prefab.emitRad1*(1.0-z))*random.rand();
+							dy = Math.sin(a)*(prefab.emitRad2*z + prefab.emitRad1*(1.0-z))*random.rand();
 						}
-						tmpOffset.set(dx * 0.5, dy * 0.5, z - 0.5);
-						if( emitOrientation == Normal )
-							tmpQuat.initRotation(0, 0, hxd.Math.atan2(dy, dx));
+						offset.set(dx * 0.5, dy * 0.5, z - 0.5);
+						if( prefab.emitOrientation == Normal )
+							orient.initRotation(0, 0, hxd.Math.atan2(dy, dx));
 					case Sphere:
 						do {
-							tmpOffset.x = random.srand(1.0);
-							tmpOffset.y = random.srand(1.0);
-							tmpOffset.z = random.srand(1.0);
+							offset.x = random.srand(1.0);
+							offset.y = random.srand(1.0);
+							offset.z = random.srand(1.0);
 						}
-						while( tmpOffset.lengthSq() > 1.0 );
-						if( emitSurface )
-							tmpOffset.normalize();
-						tmpOffset.scale(0.5);
-						if( emitOrientation == Normal )
-							tmpQuat.initDirection(tmpOffset);
+						while( offset.lengthSq() > 1.0 );
+						if( prefab.emitSurface )
+							offset.normalize();
+						offset.scale(0.5);
+						if( prefab.emitOrientation == Normal ) {
+							dir.load(offset);
+							hasDir = true;
+						}
 					case Dome:
-						var zMin = 1.0 - 2.0 * hxd.Math.clamp(emitDomeCut, 0, 1);
-						if( emitSurface ) {
+						var zMin = 1.0 - 2.0 * hxd.Math.clamp(prefab.emitDomeHeight, 0, 1);
+						if( prefab.emitSurface ) {
 							var z = zMin + (1.0 - zMin) * random.rand();
 							var r = Math.sqrt(1.0 - z * z);
 							var a = random.rand() * Math.PI * 2;
-							tmpOffset.set(Math.cos(a) * r, Math.sin(a) * r, z);
+							offset.set(Math.cos(a) * r, Math.sin(a) * r, z);
 						}
 						else {
 							var r = zMin > 0 ? Math.sqrt(1.0 - zMin * zMin) : 1.0;
 							do {
-								tmpOffset.x = random.srand(r);
-								tmpOffset.y = random.srand(r);
-								tmpOffset.z = zMin + (1.0 - zMin) * random.rand();
+								offset.x = random.srand(r);
+								offset.y = random.srand(r);
+								offset.z = zMin + (1.0 - zMin) * random.rand();
 							}
-							while( tmpOffset.lengthSq() > 1.0 );
+							while( offset.lengthSq() > 1.0 );
 						}
-						if( emitDomeFlip )
-							tmpOffset.z = -tmpOffset.z;
-						tmpOffset.scale(0.5);
-						if( emitOrientation == Normal )
-							tmpQuat.initDirection(tmpOffset);
+						if( prefab.emitDomeFlip )
+							offset.z = -offset.z;
+						offset.scale(0.5);
+						if( prefab.emitOrientation == Normal ) {
+							dir.load(offset);
+							hasDir = true;
+						}
+					case Point:
+						offset.set(0, 0, 0);
+						if( prefab.emitOrientation == Normal ) {
+							do {
+								dir.x = random.srand(1.0);
+								dir.y = random.srand(1.0);
+								dir.z = random.srand(1.0);
+							}
+							while( dir.lengthSq() > 1.0 || dir.lengthSq() < 1e-6 );
+							hasDir = true;
+						}
+					case Line:
+						offset.set(random.srand(0.5), 0, 0);
+						if( prefab.emitOrientation == Normal ) {
+							var a = random.rand() * Math.PI * 2;
+							dir.set(0, Math.cos(a), Math.sin(a));
+							hasDir = true;
+						}
 					case Cone:
-						tmpOffset.set(0, 0, 0);
+						offset.set(0, 0, 0);
 						var theta = random.rand() * Math.PI * 2;
-						var shapeAngle = hxd.Math.degToRad(evaluator.getFloat(emitAngle, curTime)) / 2.0;
+						var shapeAngle = hxd.Math.degToRad(evaluator.getEmitAngle(curTime)) / 2.0;
 						var phi = shapeAngle * random.rand();
-						tmpDir.x = Math.cos(phi) * scaleX;
-						tmpDir.y = Math.sin(phi) * Math.sin(theta) * scaleY;
-						tmpDir.z = Math.sin(phi) * Math.cos(theta) * scaleZ;
-						tmpDir.normalize();
-						tmpQuat.initDirection(tmpDir);
+						dir.x = Math.cos(phi) * scaleX;
+						dir.y = Math.sin(phi) * Math.sin(theta) * scaleY;
+						dir.z = Math.sin(phi) * Math.cos(theta) * scaleZ;
+						dir.normalize();
+						hasDir = true;
 				}
+				if( hasDir )
+					inline orient.initDirection(dir);
 
-				onEmit(tmpOffset, tmpQuat);
+				if( prefab.emitOrientation == Random )
+					orient.initRotation(random.srand(Math.PI), random.srand(Math.PI), random.srand(Math.PI));
 
-				if( emitOrientation == Random )
-					tmpQuat.initRotation(random.srand(Math.PI), random.srand(Math.PI), random.srand(Math.PI));
-
-				switch( simulationSpace ) {
+				switch( prefab.simulationSpace ) {
 					case Local:
-						if(emitterQuat == null) {
-							emitterQuat = tmpEmitterQuat;
-							emitterQuat.load(getRotationQuat());
-							tmpMat.load(getAbsPos());
-							tmpMat2.load(parentNonEmitter.getAbsPos());
-							tmpMat2.invert();
-							tmpMat.multiply(tmpMat, tmpMat2);
-							if (particleScaling == None) {
-								// // Re-introduce parent scaling in the spawn position calculations
-								var parentScale = inline parentNonEmitter.getAbsPos().getScale();
-								tmpMat2.initScale(parentScale.x, parentScale.y, parentScale.z);
-								tmpMat.multiply(tmpMat, tmpMat2);
-							}
-						}
-
-						tmpOffset.transform(tmpMat);
-						part.setPosition(tmpOffset.x, tmpOffset.y, tmpOffset.z);
-						tmpQuat.multiply(emitterQuat, tmpQuat);
-						part.qRot.loadQuat(tmpQuat);
-						tmpQuat.toMatrix(tmpMat2);
-						part.emitOrientation.load(tmpMat2);
+						offset.transform(mat);
+						part.setPosition(offset.x, offset.y, offset.z);
+						orient.multiply(emitterQuat, orient);
+						part.qRot.loadQuat(orient);
+						part.emitOrientation.loadQuat(orient);
 					case World:
-						tmpPt.set(tmpOffset.x, tmpOffset.y, tmpOffset.z);
-						localToGlobal(tmpPt);
+						offset.transform(getAbsPos());
 						if( relativeScenePosition )
-							part.setPosition(tmpPt.x - scene.x, tmpPt.y - scene.y, tmpPt.z - scene.z);
+							part.setPosition(offset.x - scene.x, offset.y - scene.y, offset.z - scene.z);
 						else
-							part.setPosition(tmpPt.x, tmpPt.y, tmpPt.z);
-						emitterQuat = tmpEmitterQuat;
-						tmpMat.load(getAbsPos());
-						var s = tmpMat.getScale();
-						tmpMat.prependScale(1.0/s.x, 1.0/s.y, 1.0/s.z);
-						emitterQuat.initRotateMatrix(tmpMat);
-						emitterQuat.normalize();
-						tmpQuat.multiply(emitterQuat, tmpQuat);
-						part.qRot.loadQuat(tmpQuat);
-						tmpQuat.toMatrix(tmpMat2);
-						part.emitOrientation.load(tmpMat2);
+							part.setPosition(offset.x, offset.y, offset.z);
+						orient.multiply(emitterQuat, orient);
+						part.qRot.loadQuat(orient);
+						part.emitOrientation.loadQuat(orient);
 
 						part.setScale(worldScale.x, worldScale.y, worldScale.z);
 				}
-				var frameCount = frameCount == 0 ? frameDivisionX * frameDivisionY : frameCount;
-				if(animationLoop)
+				if(prefab.animationLoop)
 					part.startFrame = random.random(frameCount);
 
 				if (subEmitterTemplates != null) {
@@ -1210,8 +1186,11 @@ class EmitterObject extends h3d.scene.Object {
 						var emitter = makeSubEmitter(template, this);
 						emitter.ignoreParentTransform = true;
 						emitter.updateParentNonEmitter();
-						part.subEmitters = part.subEmitters ?? [];
-						part.subEmitters.push(emitter);
+						if(partSubEmitters == null) partSubEmitters = [];
+						var subs = partSubEmitters[slot];
+						if (subs == null)
+							partSubEmitters[slot] = subs = [];
+						subs.push(emitter);
 					}
 				}
 			}
@@ -1219,10 +1198,6 @@ class EmitterObject extends h3d.scene.Object {
 
 		emitCount += count;
 	}
-
-	/** Called every time a particle is emitted. `offset` and `orient`
-		 can be modified (local space) **/
-	public dynamic function onEmit(offset: h3d.Vector, orient : h3d.Quat) { }
 
 	function updateParentNonEmitter() {
 		parentNonEmitter = parent;
@@ -1233,31 +1208,32 @@ class EmitterObject extends h3d.scene.Object {
 		}
 	}
 
-	// No-alloc version of h3d.Matrix.getEulerAngles()
-	static function getEulerAngles(m: h3d.Matrix) {
-		var s = m.getScale();
-		m.prependScale(1.0 / s.x, 1.0 / s.y, 1.0 / s.z);
-		var cy = hxd.Math.sqrt(m._11 * m._11 + m._12 * m._12);
-		if(cy > 0.01) {
-			tmpVec.set(
-				hxd.Math.atan2(m._23, m._33),
-				hxd.Math.atan2(-m._13, cy),
-				hxd.Math.atan2(m._12, m._11));
+	inline function getBurstCount() {
+		return EmitterHelper.getBurstCount(evaluator, evaluator.burstParticleCount, curTime, totalBurstCount, randomSeed);
+	}
 
-			tmpVec2.set(
-				hxd.Math.atan2(-m._23, -m._33),
-				hxd.Math.atan2(-m._13, -cy),
-				hxd.Math.atan2(-m._12, -m._11));
+	inline function getRate() {
+		return EmitterHelper.getRate(evaluator, evaluator.emitRate, curTime, prefab.emitRateChangeTime, randomSeed);
+	}
 
-			return tmpVec.lengthSq() < tmpVec2.lengthSq() ? tmpVec : tmpVec2;
+	function advanceBursts( time : Float, emit : Bool ) : Int {
+		var limitCount = prefab.emitType == Burst;
+		var limitDuration = prefab.emitType == BurstDuration;
+		var total = limitCount ? EmitterHelper.getBurstTotal(evaluator, evaluator.burstCount, randomSeed) : 0;
+		while( !limitCount || totalBurstCount < total ) {
+			var interval = EmitterHelper.getBurstInterval(evaluator, evaluator.burstInterval, nextBurstTime, totalBurstCount, randomSeed);
+			if( interval <= 0 )
+				break;
+			var due = emit ? nextBurstTime <= time : nextBurstTime < time;
+			var fitsDuration = !limitDuration || nextBurstTime + interval <= prefab.emitDuration;
+			if( !due || !fitsDuration )
+				break;
+			if( emit )
+				doEmit(hxd.Math.ceil(hxd.Math.min(prefab.maxCount - numInstances, getBurstCount())));
+			totalBurstCount++;
+			nextBurstTime += interval;
 		}
-		else {
-			tmpVec.set(
-				hxd.Math.atan2(-m._32, m._22),
-				hxd.Math.atan2(-m._13, cy),
-				0.0);
-			return tmpVec;
-		}
+		return total;
 	}
 
 	function tick( dt : Float, full=true) {
@@ -1268,15 +1244,19 @@ class EmitterObject extends h3d.scene.Object {
 		debugGraphics.clear();
 		#end
 
-		// Auto remove of sub emitters
-		if( !enable && (particles == null || numInstances <= 0) && isSubEmitter ) {
-			parentEmitter.subEmitters.remove(this);
+		// An orphan sub-emitter removes itself once done (stopped and no particle left)
+		var isDone = !enable && (particles == null || numInstances <= 0);
+		var orphans = isSubEmitter ? parentEmitter.orphanSubEmitters : null;
+		if( isDone && orphans != null && orphans.remove(this) ) {
 			remove();
 			return;
 		}
 
-		if(subEmitters != null) {
-			for( se in subEmitters ) {
+		curScaleMultiplier = evaluator.getScaleMultiplier(curTime);
+		curOrbitSpeedMultiplier = evaluator.getOrbitSpeedMultiplier(curTime);
+
+		if(orphanSubEmitters != null) {
+			for( se in orphanSubEmitters ) {
 				se.tick(dt);
 				#if editor
 				if (debugGraphics.visible) {
@@ -1287,11 +1267,11 @@ class EmitterObject extends h3d.scene.Object {
 			}
 		}
 
-		if( emitRate == null || emitRate == VZero )
+		if( evaluator == null )
 			return;
 
 		if( parentNonEmitter != null ) {
-			if (particleScaling == None) {
+			if (prefab.particleScaling == None) {
 				worldScale.set(1.0,1.0,1.0);
 			}
 			else {
@@ -1301,75 +1281,28 @@ class EmitterObject extends h3d.scene.Object {
 		}
 
 		if( enable && emitScale > 0. && curTime >= 0) {
-			switch emitType {
+			switch prefab.emitType {
 				case Infinity:
-					emitTarget += evaluator.getFloat(emitRate, curTime) * hxd.Math.clamp(emitScale) * dt;
-					var delta = hxd.Math.ceil(hxd.Math.min(maxCount - numInstances, emitTarget - emitCount));
-					doEmit(delta);
-					if( isSubEmitter && (parentEmitter == null || parentEmitter.parent == null) )
-						enable = false;
-				case InfinityRandom:
-					// Every emitRateChangeDelay time, we choose a new emit rate value between min and max
-					// and lerp from previous emit rate value to the new one, to ensure
-					// there's no "step" effect visible (we want the emit rate changes to
-					// be smooth).
-
-					var min = evaluator.getFloat(emitRateMin, curTime);
-					var max = evaluator.getFloat(emitRateMax, curTime);
-
-					var unInitiliazed = Math.isNaN(emitRateCurrent);
-					var needNewValue = curTime - emitRateChangeDelayStart >= emitRateChangeDelay || curTime - emitRateChangeDelayStart < 0;
-					if (unInitiliazed || needNewValue) {
-						emitRateChangeDelayStart = curTime;
-						emitRatePrevious = emitRateTarget;
-						emitRateTarget = random.rand() * (max-min) + min;
-
-						if ( Math.isNaN(emitRatePrevious) )
-							emitRatePrevious = random.rand() * (max-min) + min;
-					}
-
-					var t = (curTime - emitRateChangeDelayStart) / emitRateChangeDelay;
-					emitRateCurrent = (emitRatePrevious - emitRateTarget) * t + emitRatePrevious;
-
-					emitTarget += emitRateCurrent * hxd.Math.clamp(emitScale) * dt;
-
-					var delta = hxd.Math.ceil(hxd.Math.min(maxCount - numInstances, emitTarget - emitCount));
+					emitTarget += getRate() * emitScale * dt;
+					var delta = hxd.Math.ceil(hxd.Math.min(prefab.maxCount - numInstances, emitTarget - emitCount));
 					doEmit(delta);
 					if( isSubEmitter && (parentEmitter == null || parentEmitter.parent == null) )
 						enable = false;
 				case Duration:
-					emitTarget += evaluator.getFloat(emitRate, hxd.Math.min(curTime, emitDuration)) * hxd.Math.clamp(emitScale) * dt;
-					var delta = hxd.Math.ceil(hxd.Math.min(maxCount - numInstances, emitTarget - emitCount));
-					doEmit(delta);
-					if( isSubEmitter && curTime >= emitDuration )
+					if( curTime < prefab.emitDuration ) {
+						emitTarget += getRate() * emitScale * dt;
+						var delta = hxd.Math.ceil(hxd.Math.min(prefab.maxCount - numInstances, emitTarget - emitCount));
+						doEmit(delta);
+					}
+					if( isSubEmitter && curTime >= prefab.emitDuration )
 						enable = false;
 				case BurstDuration:
-					if( burstDelay > 0 ) {
-						var burstTarget = 1 + hxd.Math.floor(burstTime / burstDelay);
-						var lastBurstTime = totalBurstCount * burstDelay;
-						var nextBurstTime = lastBurstTime + burstDelay;
-						var needBurst = nextBurstTime <= emitDuration && totalBurstCount < burstTarget;
-						while( needBurst ) {
-							var delta = hxd.Math.ceil(hxd.Math.min(maxCount - numInstances, Std.int(evaluator.getFloat(burstParticleCount, curTime))));
-							doEmit(delta);
-							totalBurstCount++;
-							lastBurstTime += burstDelay;
-							nextBurstTime = lastBurstTime + burstDelay;
-							needBurst = nextBurstTime <= emitDuration && totalBurstCount < burstTarget;
-						}
-					}
-					if( isSubEmitter && curTime > emitDuration )
+					advanceBursts(burstTime, true);
+					if( isSubEmitter && curTime > prefab.emitDuration )
 						enable = false;
 				case Burst:
-					if( burstDelay > 0 ) {
-						var burstTarget = hxd.Math.min(burstCount, 1 + hxd.Math.floor(burstTime / burstDelay));
-						while( totalBurstCount < burstTarget ) {
-							var delta = hxd.Math.ceil(hxd.Math.min(maxCount - numInstances, Std.int(evaluator.getFloat(burstParticleCount, curTime))));
-							doEmit(delta);
-							totalBurstCount++;
-						}
-					}
-					if( isSubEmitter && totalBurstCount == burstCount )
+					var total = advanceBursts(burstTime, true);
+					if( isSubEmitter && totalBurstCount >= total )
 						enable = false;
 
 			}
@@ -1383,38 +1316,49 @@ class EmitterObject extends h3d.scene.Object {
 		if( full )
 			updateMeshBatch();
 
+		// tick sub-emitters after the mesh batch (they rewrite partAbsPos)
+		if( partSubEmitters != null ) {
+			for( i in 0...numInstances ) {
+				var subs = partSubEmitters[i];
+				if( subs != null )
+					for( sub in subs )
+						sub.tick(dt, true);
+			}
+		}
+
 		curTime += dt;
 		if( curTime > 0 )
 			burstTime += dt;
 	}
 
 	function updateAlignment() {
-		if(alignMode == Screen || alignMode == ScreenSpeed || alignMode == AxisSpeed) {
+		if(prefab.alignMode == Screen || prefab.alignMode == ScreenSpeed || prefab.alignMode == AxisSpeed) {
 			var cam = scene?.camera;
 			if (cam == null)
 				return;
-			tmpMat.load(cam.mcam);
-			tmpMat.invert();
+			static var invCam = h3d.Matrix.I();
+			invCam.initInverse(cam.mcam);
 
-			if(simulationSpace == Local) {  // Compensate parent rotation
-				tmpMat2.load(parentNonEmitter.getAbsPos());
-				var s = tmpMat2.getScale();
-				tmpMat2.prependScale(1.0 / s.x, 1.0 / s.y, 1.0 / s.z);
-				tmpMat2.invert();
-				tmpMat.multiply(tmpMat, tmpMat2);
+			if(prefab.simulationSpace == Local) {  // Compensate parent rotation
+				static var invParent = h3d.Matrix.I();
+				invParent.load(parentNonEmitter.getAbsPos());
+				var s = invParent.getScale();
+				invParent.prependScale(1.0 / s.x, 1.0 / s.y, 1.0 / s.z);
+				invParent.invert();
+				invCam.multiply(invCam, invParent);
 			}
 
-			screenRot.initRotationAxis( new h3d.Vector(1,0,0),Math.PI);  // Flip Y axis so Y is pointing down
-			screenRot.multiply(screenRot, tmpMat);
+			screenRot.initRotationAxis(new h3d.Vector(1,0,0),Math.PI);  // Flip Y axis so Y is pointing down
+			screenRot.multiply(screenRot, invCam);
 		}
-		else if(alignMode == Axis) {
+		else if(prefab.alignMode == Axis) {
 			var cam = scene?.camera;
 			if (cam == null)
 				return;
 			var lockAxis = new h3d.Vector();
 			var rightAxis = new h3d.Vector();
 			var upAxis = new h3d.Vector();
-			switch alignLockAxis {
+			switch prefab.alignLockAxis {
 				case X:
 					lockAxis.set(1, 0, 0);
 					rightAxis.set(0, 1, 0);
@@ -1432,10 +1376,10 @@ class EmitterObject extends h3d.scene.Object {
 					rightAxis.set(0, 1, 0);
 					upAxis.set(-1, 0, 0);
 			}
-			var lookAtPos = tmpVec;
+			var lookAtPos = new h3d.Vector();
 			lookAtPos.load(cam.pos);
 
-			if ( followRotation ) {
+			if ( prefab.followRotation ) {
 				var invAbsPos = getInvPos();
 				lookAtPos.transform(invAbsPos);
 			} else {
@@ -1456,34 +1400,32 @@ class EmitterObject extends h3d.scene.Object {
 				angle = -angle;
 
 			screenRot.initRotationAxis(lockAxis, angle);
-			if(alignLockAxis == ScreenZ) {
-				tmpMat.initRotationAxis(new h3d.Vector(1.0, 0.0, 0.0),-Math.PI/2);
-				screenRot.multiply(tmpMat, screenRot);
+			if(prefab.alignLockAxis == ScreenZ) {
+				var mat = new h3d.Matrix();
+				mat.initRotationAxis(new h3d.Vector(1.0, 0.0, 0.0),-Math.PI/2);
+				inline screenRot.multiply(mat, screenRot);
 			}
 		}
 	}
 
-	static function sortZ( p1 : ParticleInstance, p2 : ParticleInstance ) : Int {
-		return p1.distToCam < p2.distToCam ? 1 : -1;
-	}
-
 	function depthSort() {
 		checkList();
-		listHead = EmitterHelper.depthSort(listHead, newInstances, numInstances * 2, sortZ);
-		newInstances = 0;
+		listHead = EmitterHelper.depthSort(particles, listHead);
 		checkList();
 	}
 
 	function updateMeshBatch() {
 		if(batch == null) return;
-		batch.begin(hxd.Math.nextPOT(maxCount));
+		batch.begin(hxd.Math.nextPOT(prefab.maxCount));
 
-		inline function emit(p: ParticleInstance) {
+		static var worldMat = h3d.Matrix.I();
+		inline function emit(i: Int) {
+			var p = particles[i];
 			if (p.life > p.lifeTime)
 				return;
-			inline tmpMat.load(p.absPos.toMatrix());
-			batch.worldPosition = tmpMat;
-						for( anim in customAnims ) {
+			inline worldMat.load(partAbsPos[i].toMatrix());
+			batch.worldPosition = worldMat;
+			for( anim in paramAnims ) {
 				var t = hxd.Math.clamp(p.life / p.lifeTime, 0.0, 1.0);
 				anim.setTime(t);
 			}
@@ -1496,28 +1438,21 @@ class EmitterObject extends h3d.scene.Object {
 			baseEmitterShader.lifeTime = p.lifeTime;
 			baseEmitterShader.random = p.random;
 
-			if(colorMultShader != null)
-				colorMultShader.color.setColor(p.colorMult);
 			batch.emitInstance();
 		}
 
-		switch(sortMode) {
-			case Depth:
+		switch(prefab.sortMode) {
+			case Depth, Instance:
+				if(prefab.sortMode == Depth)
 					depthSort();
-					var p = listHead;
-					while(p != null) {
-						emit(p);
-						p = p.next;
-					}
-			case Instance:
-				var p = listHead;
-				while(p != null) {
-					emit(p);
-					p = p.next;
+				var i = listHead;
+				while(i != ParticleInstance.NONE) {
+					emit(i);
+					i = particles[i].next;
 				}
 			case None:
 				for(i in 0...numInstances)
-					emit(particles[i]);
+					emit(i);
 		}
 	}
 
@@ -1525,7 +1460,7 @@ class EmitterObject extends h3d.scene.Object {
 		if (scene == null)
 			return;
 
-		switch(simulationSpace){
+		switch(prefab.simulationSpace){
 			// Particles in Local are spawned next to emitter in the scene tree,
 			// so emitter shape can be transformed (especially scaled) without affecting children
 			case Local : parentTransform.load(parentNonEmitter.getAbsPos());
@@ -1533,12 +1468,12 @@ class EmitterObject extends h3d.scene.Object {
 			// Optim: set to null if identity to skip multiply in particle updates
 		}
 
-		if (particleScaling == None) {
+		if (prefab.particleScaling == None) {
 			var scale = parentTransform.getScale();
 			parentTransform.scale(1.0/scale.x, 1.0/scale.y, 1.0/scale.z);
 		}
 
-		if (useCollision) {
+		if (prefab.useCollision) {
 			var m = new h3d.Matrix();
 			m.initInverse(parentTransform);
 			m.multiply(parentNonEmitter.getAbsPos(), m);
@@ -1548,22 +1483,23 @@ class EmitterObject extends h3d.scene.Object {
 		}
 
 		// Particle space <-> emitter space, for orbit speed
-		if (instDef.orbitSpeed != VZero) {
+		if (evaluator.partOrbitSpeed != VZero) {
 			orbitToEmitter.multiply(parentTransform, getInvPos());
 			orbitFromEmitter.initInverse(orbitToEmitter);
 		}
 
 		var camPos = scene.camera.pos;
 
+		allocAbsPos();
 		checkList();
 		var i = 0;
 		while(i < numInstances) {
 			var p = particles[i];
+			var trail = partTrails != null ? partTrails[i] : null;
 			if(p.life > p.lifeTime) {
-				if (trails != null && p.trail != null && p.trail.numPoints > 0) {
+				if (trails != null && trail != null && trail.numPoints > 0) {
 					// trail still fading out, keep particle slot alive until all points expire
-					var pos = p.absPos.getPosition();
-					trails.updateTrail(p.trail, dt, pos.x, pos.y, pos.z);
+					trails.updateTrail(trail, dt, trail.x, trail.y, trail.z);
 					++i;
 				} else {
 					// SUB EMITTER
@@ -1573,36 +1509,56 @@ class EmitterObject extends h3d.scene.Object {
 								continue;
 							}
 							var emitter = makeSubEmitter(template, scene);
-							p.updateAbsPos(this);
-							var pos = p.absPos.getPosition();
+							p.updateAbsPos(this, partAbsPos[i]);
+							var pos = partAbsPos[i].getPosition();
 							emitter.setPosition(pos.x - scene.x, pos.y - scene.y, pos.z - scene.z);
-							if(subEmitters == null)
-								subEmitters = [];
-							subEmitters.push(emitter);
+							if(orphanSubEmitters == null) orphanSubEmitters = [];
+							orphanSubEmitters.push(emitter);
 						}
 					}
 					i = disposeInstance(i);
 				}
 			}
 			else {
-				p.update(this, scene, dt);
+				p.update(this, dt, partAbsPos[i]);
+				var subs = partSubEmitters != null ? partSubEmitters[i] : null;
+				if (subs != null)
+					placeFollowSubEmitters(p, partAbsPos[i], subs);
 				postParticleUpdate(p, dt);
 
 				if(full) {
-					p.updateAbsPos(this);
-					if(p.distToCam < 0 || sortMode == Depth)
-						p.distToCam = camPos.distanceSq(p.absPos.getPosition());
+					p.updateAbsPos(this, partAbsPos[i]);
+					if(p.distToCam < 0 || prefab.sortMode == Depth)
+						p.distToCam = camPos.distanceSq(partAbsPos[i].getPosition());
 				}
 				p.life += dt;  // After updateAbsPos(), which uses current life
-				++i;
 
 				if (trails != null) {
-					var pos = p.absPos.getPosition();
-					trails.updateTrail(p.trail, dt, pos.x, pos.y, pos.z);
+					if (full || subs != null) {
+						var pos = partAbsPos[i].getPosition();
+						trails.updateTrail(trail, dt, pos.x, pos.y, pos.z);
+					} else
+						trails.updateTrail(trail, dt, trail.x, trail.y, trail.z);
 				}
+				++i;
 			}
 		}
 		checkList();
+	}
+
+	function placeFollowSubEmitters(p: ParticleInstance, absPos: SMatrix3x4, subs: Array<EmitterObject>) {
+		p.updateAbsPos(this, absPos);
+		var abs = absPos.getPosition();
+		for (sub in subs) {
+			sub.setPosition(abs.x - scene.x, abs.y - scene.y, abs.z - scene.z);
+
+			#if editor
+			if (debugGraphics.visible) {
+				debugGraphics.lineStyle(0,0xFF00FF);
+				debugGraphics.drawPointCross(sub.x, sub.y, sub.z, 0.05);
+			}
+			#end
+		}
 	}
 
 	public function hasActiveParts() : Bool {
@@ -1623,7 +1579,7 @@ class EmitterObject extends h3d.scene.Object {
 	}
 
 	public function setRandSeed(seed: Int) {
-		randomSeed = seed ^ seedGroup;
+		randomSeed = seed ^ prefab.seed;
 		reset();
 	}
 
@@ -1635,8 +1591,8 @@ class EmitterObject extends h3d.scene.Object {
 	var lastParentTime = 0.0;
 	var warmUpDone = false;
 	public function setTime(parentTime: Float, dt: Float, seek: Bool, full: Bool) {
-		var localTime = (parentTime-delay) * speedFactor;
-		var targetTime = localTime + warmUpTime;
+		var localTime = (parentTime-prefab.delay) * prefab.timeScale;
+		var targetTime = localTime + prefab.warmUpTime;
 		// Only exists because the warm up currently shifts the emitter's curves (emitRate...),
 		// which it probably shouldn't, but some FX rely on it
 		var followTime = warmUpDone ? targetTime : localTime;
@@ -1659,18 +1615,19 @@ class EmitterObject extends h3d.scene.Object {
 		else if (!seek) {
 			if (parentTime < lastParentTime) {
 				softReset();
-				if (burstDelay > 0)
-					totalBurstCount = hxd.Math.ceil(hxd.Math.max(0.0, localTime/burstDelay));
-				if (emitType == Burst) {
-					if (totalBurstCount >= burstCount)
-						enable = false;
-				} else if (emitType == BurstDuration) {
-					if (curTime > emitDuration)
-						enable = false;
-				}
-
 				curTime = followTime;
 				burstTime = hxd.Math.max(0, curTime);
+				// the bursts before the previous tick time are skipped
+				var skipTime = burstTime - dt * prefab.timeScale;
+				if (prefab.emitType == Burst) {
+					if (evaluator != null && totalBurstCount >= advanceBursts(skipTime, false))
+						enable = false;
+				} else if (prefab.emitType == BurstDuration) {
+					if (evaluator != null)
+						advanceBursts(skipTime, false);
+					if (burstTime > prefab.emitDuration)
+						enable = false;
+				}
 			}
 		}
 		lastParentTime = parentTime;
@@ -1683,13 +1640,26 @@ class EmitterObject extends h3d.scene.Object {
 
 		var seek = seek || (catchupDelta > 1.5 * dt);
 
+		inline function partialUpdate() {
+			updateAlignment();
+			allocAbsPos();
+			for(i in 0...numInstances)
+				particles[i].updateAbsPos(this, partAbsPos[i]);
+			updateMeshBatch();
+		}
+
 		if (!seek) {
-			if (dt == 0)
+			if (dt == 0) {
+				#if editor
+				return partialUpdate();  // in editor, keep updating graphics during pause so they pick up inspector changes
+				#else
 				return;
+				#end
+			}
 			#if editor
 			var start = haxe.Timer.stamp();
 			#end
-			tick(dt * speedFactor, true);
+			tick(dt * prefab.timeScale, true);
 			#if editor
 			var end = haxe.Timer.stamp();
 			tickTime = end - start;
@@ -1697,21 +1667,16 @@ class EmitterObject extends h3d.scene.Object {
 			return;
 		}
 
-
 		if(hxd.Math.abs(targetTime - curTime) < 1e-6) {  // Time imprecisions can occur during accumulation
-			updateAlignment();
-			for(i in 0...numInstances)
-				particles[i].updateAbsPos(this);
-			updateMeshBatch();
-			return;
+			return partialUpdate();
 		}
 
 
 		#if !editor  // Limit catchup time to avoid spikes when showing long running FX
 		var longCatchup = catchupDelta > maxCatchupWindow;
 		if(longCatchup) {
-			var firstWarmup = curTime <= 0.0 && warmUpTime > 0;
-			catchupDelta = firstWarmup ? warmUpTime : maxCatchupWindow;
+			var firstWarmup = curTime <= 0.0 && prefab.warmUpTime > 0;
+			catchupDelta = firstWarmup ? prefab.warmUpTime : maxCatchupWindow;
 			curTime = targetTime - catchupDelta;
 			emitTarget = emitCount; // drop missed emissions
 
@@ -1721,7 +1686,7 @@ class EmitterObject extends h3d.scene.Object {
 		}
 		#end
 
-		var catchupTickRate = hxd.Timer.wantedFPS * speedFactor / catchupSpeed;
+		var catchupTickRate = hxd.Timer.wantedFPS * prefab.timeScale / catchupSpeed;
 		var numTicks = hxd.Math.ceil(catchupTickRate * catchupDelta);
 		for(i in 0...numTicks)
 		{
@@ -1746,161 +1711,170 @@ class EmitterObject extends h3d.scene.Object {
 
 @:prefabName("Emitter")
 @:prefabIcon(hrt.ui.HuiRes.ui.icons.prefab.emitter)
-@:build(hrt.prefab.fx.EmitterMacros.build())
-class Emitter extends Object3D {
+@:build(hrt.prefab.fx.EmitterMacros.build("hrt.prefab.fx.Emitter.EmitterEvaluator"))
+class Emitter extends Object3D implements hrt.prefab.fx.EmitterParam.IEmitter {
 
-	// PROPERTIES
-	@:param({ t: PFloat(0, 10), group: "Properties" })
-	public var lifeTime : Float = 1.0;
-	@:param({ t: PFloat(0, 1), group: "Properties" })
-	public var lifeTimeRand : Float = 0.0;
-	@:param({ t: PEnum(SubEmitterKind), disp: "Sub Kind", group: "Properties" })
-	public var subEmitterKind : SubEmitterKind = SubEmitterKind.SpawnOnDeath;
-	@:param({ t: PFloat(0, 1), disp: "Speed Factor", group: "Properties" })
-	public var speedFactor : Float = 1.0;
-	@:param({ t: PFloat(0, 1), disp: "Warm Up", group: "Properties" })
-	public var warmUpTime : Float = 0.0;
-	@:param({ t: PFloat(0, 10), disp: "Delay", group: "Properties" })
+	@:group("Properties")
+	@:s @:range(0, null) @:disp("Time Scale", "Time multiplier of the simulation")
+	public var timeScale : Float = 1.0;
+	@:s @:range(0, null) @:disp("Start Delay", "Time before the start of the emitter, in seconds")
 	public var delay : Float = 0.0;
-	@:param({ t: PInt(0, 100), disp: "Seed", group: "Properties" })
-	public var seedGroup : Int = 0;
-	@:param({ t: PEnum(AlignMode), disp: "Mode", group: "Properties" })
-	public var alignMode : AlignMode = AlignMode.None;
-	@:param({ t: PEnum(AlignLockAxis), disp: "Lock Axis", group: "Properties" })
-	public var alignLockAxis : AlignLockAxis = AlignLockAxis.ScreenZ;
-	@:param({ t: PEnum(SimulationSpace), disp: "Simulation Space", group: "Properties" })
+	@:s @:range(0, null) @:disp("Warm Up", "Time simulated before the start, in seconds: the emitter starts already filled")
+	public var warmUpTime : Float = 0.0;
+	@:s @:range(0, null) @:disp("Seed", "Changes the random values of the emitter, to differentiate two identical emitters")
+	public var seed : Int = 0;
+	@:s @:disp("Simulation Space", "Local: the particles move with the emitter. World: once emitted, they no longer follow it")
 	public var simulationSpace : SimulationSpace = SimulationSpace.Local;
-	@:param({ t: PEnum(ParticleScaling), disp: "Scaling", group: "Properties" })
+	@:s @:disp("Particle Scaling", "Whether the particles are scaled by the parents of the emitter")
 	public var particleScaling : ParticleScaling = ParticleScaling.Parent;
-	@:param({ t: PBool, disp: "Follow rotation", group: "Properties" })
-	public var followRotation : Bool = false;
-	@:param({ t: PBool, disp: "Apply mesh transform", group: "Properties" })
+	@:s @:disp("Apply Mesh Transform", "The particles take the transform of the mesh of the emitter")
 	public var applyMeshTransform : Bool = false;
-	@:param({ t: PBool, disp: "Enable Sort", group: "Properties" })
-	public var enableSort : Bool = true;
-	@:param({ t: PEnum(SortMode), disp: "Sort mode", group: "Properties" })
+	@:s @:disp("Sort Mode", "Depth: back to front from the camera. Instance: in their emission order. None: not sorted")
 	public var sortMode : SortMode = SortMode.Depth;
+	@:s @:disp("Sub Emitter Mode", "For a sub emitter: spawned at the death of each particle of its parent, or following each of them")
+	public var subEmitterKind : SubEmitterKind = SubEmitterKind.SpawnOnDeath;
 
-	// EMIT PARAMS
-	@:param({ t: PEnum(EmitType), disp: "Type", group: "Emit Params" })
+	@:group("Emission")
+	@:s @:disp("Type", "Infinity: emits at its rate. Duration: emits at its rate during a duration. Burst / Burst Duration: groups of particles at regular intervals")
 	public var emitType : EmitType = EmitType.Infinity;
-	@:param({ t: PFloat(0, 10.0), disp: "Duration", group: "Emit Params" })
+	@:s @:range(0, null) @:disp("Duration", "Emission duration, in seconds")
 	public var emitDuration : Float = 1.0;
-	@:param({ t: PInt(0, 100), disp: "Rate", animate: true, group: "Emit Params" })
-	public var emitRate : Float = 5;
-	@:param({ t: PInt(0, 100), disp: "Rate Min", animate: true, group: "Emit Params" })
-	public var emitRateMin : Float = 5;
-	@:param({ t: PInt(0, 100), disp: "Rate Max", animate: true, group: "Emit Params" })
-	public var emitRateMax : Float = 5;
-	@:param({ t: PFloat(0.01, 5.0), disp: "Rate Change Time", group: "Emit Params" })
-	public var emitRateChangeDelay : Float = 1.0;
-	@:param({ t: PInt(1, 10), disp: "Count", group: "Emit Params" })
-	public var burstCount : Float = 1;
-	@:param({ t: PFloat(0, 1.0), disp: "Delay", group: "Emit Params" })
-	public var burstDelay : Float = 1.0;
-	@:param({ t: PInt(1, 10), disp: "Particle Count", animate: true, group: "Emit Params" })
-	public var burstParticleCount : Float = 1;
-	@:param({ t: PInt(0, 100), group: "Emit Params" })
+	@:param(PFloat(0), Emission, 5.) @:disp("Rate", "Number of particles emitted per second. A Range changes it at random between min and max, every Rate Change Time")
+	public var emitRate : ParamMode;
+	@:s @:range(0.01, null) @:disp("Rate Change Time", "Random rate: every this many seconds a new random rate is picked between min and max, and the rate goes to it during this time")
+	public var emitRateChangeTime : Float = 1.0;
+	@:param(PFloat(1), Emission, 1.) @:noCurve @:disp("Burst Count", "Number of bursts. A Range draws it once per emitter, between min and max")
+	public var burstCount : ParamMode;
+	@:param(PFloat(0), Emission, 1.) @:noCurve @:disp("Burst Interval", "Time between two bursts, in seconds. A Range draws it for each burst, between min and max")
+	public var burstInterval : ParamMode;
+	@:param(PFloat(1), Emission, 1.) @:disp("Particles Per Burst", "Number of particles emitted by each burst. A Range draws it for each burst, between min and max")
+	public var burstParticleCount : ParamMode;
+	@:s @:range(0, null) @:disp("Max Count", "Maximum number of particles alive at the same time: no particle is emitted beyond")
 	public var maxCount : Int = 20;
+	@:param(PFloat(0), Spawn, 1.) @:disp("Lifetime", "Life duration of the particle, in seconds")
+	public var lifeTime : ParamMode;
 
-	// EMIT SHAPE
-	@:param({ t: PEnum(EmitShape), disp: "Shape", group: "Emit Shape" })
+	@:group("Emit Shape")
+	@:s @:disp("Shape", "Volume in which the particles are emitted")
 	public var emitShape : EmitShape = EmitShape.Sphere;
-	@:param({ t: PFloat(0, 360.0), disp: "Angle", animate: true, group: "Emit Shape" })
+	@:s @:range(0, 360.0) @:animate @:disp("Angle", "Opening angle of the cone, or angle of the cylinder sector, in degrees")
 	public var emitAngle : Float = 30.0;
-	@:param({ t: PFloat(0, 1.0), disp: "Radius 1", group: "Emit Shape" })
+	@:s @:range(0, null) @:disp("Bottom Radius", "Radius of the bottom of the cylinder")
 	public var emitRad1 : Float = 1.0;
-	@:param({ t: PFloat(0, 1.0), disp: "Radius 2", group: "Emit Shape" })
+	@:s @:range(0, null) @:disp("Top Radius", "Radius of the top of the cylinder")
 	public var emitRad2 : Float = 1.0;
-	@:param({ t: PBool, disp: "Surface", group: "Emit Shape" })
-	public var emitSurface : Bool = false;
-	@:param({ t: PFloat(0, 1.0), disp: "Cut", group: "Emit Shape" })
-	public var emitDomeCut : Float = 0.5;
-	@:param({ t: PBool, disp: "Flip", group: "Emit Shape" })
+	@:s @:range(0, null) @:disp("Dome Height", "Height of the dome: 0.5 for a half sphere, 1 for a full sphere")
+	public var emitDomeHeight : Float = 0.5;
+	@:s @:disp("Flip Dome", "Flips the dome upside down")
 	public var emitDomeFlip : Bool = false;
-	@:param({ t: PEnum(Orientation), disp: "Orientation", group: "Emit Params" })
+	@:s @:disp("Surface", "Emits on the surface of the shape instead of in its volume")
+	public var emitSurface : Bool = false;
+	@:s @:disp("Orientation", "Initial orientation of the particles: the emitter one, the normal of the shape, their speed, or random")
 	public var emitOrientation : Orientation = Orientation.Forward;
 
-	// COLOR
-	@:param({ t: PBool, disp: "Random Color", group: "Color" })
-	public var useRandomColor : Bool = false;
-	@:param({ t: PBool, disp: "Random Gradient", group: "Color" })
-	public var useRandomGradient : Bool = false;
-	@:param({ t: PVec(4), disp: "Color 1", group: "Color" })
-	public var randomColor1 : Array<Float> = [0., 0., 0., 1.];
-	@:param({ t: PVec(4), disp: "Color 2", group: "Color" })
-	public var randomColor2 : Array<Float> = [1., 1., 1., 1.];
-	@:param({ t: PGradient, disp: "Gradient", group: "Color" })
-	public var randomGradient : GradientData;
+	@:group("Particle Movement")
+	@:param(PVec(3), Spawn) @:disp("Start Speed", "Initial speed in the emitter orientation")
+	public var startSpeed : ParamVec;
+	@:param(PVec(3), Spawn) @:disp("Start World Speed", "Initial speed in world space")
+	public var startWorldSpeed : ParamVec;
+	@:param(PVec(3), Particle) @:disp("Speed", "Speed in the emitter orientation, added to the velocity without being accumulated")
+	public var partSpeed : ParamVec;
+	@:param(PVec(3), Particle) @:disp("World Speed", "Speed in world space, added to the velocity without being accumulated")
+	public var partWorldSpeed : ParamVec;
+	@:param(PVec(3), Particle) @:disp("Acceleration", "Acceleration in the emitter orientation, accumulated in the velocity")
+	public var partAcceleration : ParamVec;
+	@:param(PVec(3), Particle) @:disp("World Acceleration", "Acceleration in world space (gravity, wind...), accumulated in the velocity")
+	public var partWorldAcceleration : ParamVec;
+	@:param(PVec(3, -360, 360), Particle) @:disp("Orbit Speed", "Rotation speed around the emitter, in degrees per second")
+	public var partOrbitSpeed : ParamVec;
+	@:s @:range(0, null) @:animate @:disp("Orbit Speed Multiplier", "Multiplier of the orbit speed of all the particles, animated over the emitter time")
+	public var orbitSpeedMultiplier : Float = 1;
 
-	// ANIMATION
-	@:param({ t: PFile(["jpg", "png"]), disp: "Sheet", group: "Sprite Sheet Animation" })
+	@:group("Limit Velocity")
+	@:param(PFloat(0), Particle) @:disp("Dampen", "Damping of the accumulated velocity (start speed and accelerations), per second")
+	public var partDampen : ParamMode;
+	@:param(PFloat(0), Particle) @:disp("Max Speed", "Maximum speed of the particle")
+	public var partMaxSpeed : ParamMode;
+
+	@:group("Particle Transform")
+	@:param(PVec(3), Particle) @:disp("Offset", "Moves the particle along its own axes, without changing its movement")
+	public var partOffset : ParamVec;
+	@:param(PVec(3), Particle) @:disp("Screen Offset", "Moves the particle along the screen axes when it faces the camera (X right, Y down, Z toward the camera)")
+	public var partScreenOffset : ParamVec;
+	@:param(PVec(3), Particle) @:disp("Pivot", "Pivot of the particle, relative to its size")
+	public var partPivot : ParamVec;
+	@:param(PVec(3, 0, 360), Particle) @:disp("Rotation", "Rotation of the particle, in degrees")
+	public var partRotation : ParamVec;
+	@:param(PVec(3, -360, 360), Particle) @:disp("Rotation Speed", "Rotation speed of the particle, in degrees per second, accumulated over its life and added to its Rotation")
+	public var partRotationSpeed : ParamVec;
+	@:param(PFloat(), Particle, 1.) @:disp("Scale", "Uniform scale of the particle")
+	public var partScale : ParamMode;
+	@:s @:range(0, null) @:animate @:disp("Scale Multiplier", "Multiplier of the scale of all the particles, animated over the emitter time")
+	public var scaleMultiplier : Float = 1;
+	@:param(PVec(3), Particle, [1., 1., 1.]) @:disp("Stretch", "Scale of the particle on each of its axes")
+	public var partStretch : ParamVec;
+	@:param(PFloat(0), Particle) @:disp("Stretch By Velocity", "Stretches the particle along its velocity")
+	public var partStretchVelocity : ParamMode;
+
+	@:group("Alignment")
+	@:s @:disp("Align Mode", "Alignment of the particles: none, facing the screen, around an axis, or along their speed")
+	public var alignMode : AlignMode = AlignMode.None;
+	@:s @:disp("Lock Axis", "Axis around which the particles rotate to face the camera")
+	public var alignLockAxis : AlignLockAxis = AlignLockAxis.ScreenZ;
+	@:s @:disp("Follow Rotation", "The aligned particles keep their own rotation and the one of the emitter")
+	public var followRotation : Bool = false;
+
+	@:group("Rendering")
+	@:s @:disp("Random Color", "Multiplies the color of each particle (alpha included) by a random color, taken between two colors or in a gradient")
+	public var randomColorMode : ParticleColorMode = ParticleColorMode.None;
+	@:s @:sameLine @:t(PColor) @:disp("Color 1", "First bound of the random color")
+	public var randomColor1 : Int = 0xFF000000;
+	@:s @:sameLine @:t(PColor) @:disp("Color 2", "Second bound of the random color")
+	public var randomColor2 : Int = 0xFFFFFFFF;
+	@:s @:sameLine @:disp("Gradient", "Gradient in which the random color is taken")
+	public var randomGradient : GradientData;
+	@:s @:disp("Fade Color", "Multiplies the color of each particle (alpha included) by a color faded over its life, from a color to another or along a gradient")
+	public var fadeColorMode : ParticleColorMode = ParticleColorMode.None;
+	@:s @:sameLine @:t(PColor) @:disp("Start Color", "Color at the birth of the particle")
+	public var fadeColor1 : Int = 0xFFFFFFFF;
+	@:s @:sameLine @:t(PColor) @:disp("End Color", "Color at the death of the particle")
+	public var fadeColor2 : Int = 0x00FFFFFF;
+	@:s @:sameLine @:disp("Gradient", "Gradient along which the color fades, over the life of the particle")
+	public var fadeGradient : GradientData;
+	@:s @:range(0, 1) @:line("Alpha Fade") @:disp("In", "Part of the particle life over which its alpha goes from 0 to 1, at its birth (0: none)")
+	public var fadeIn : Float = 0;
+	@:s @:range(0, 1) @:sameLine @:disp("Out", "Part of the particle life over which its alpha goes from 1 to 0, before its death (0: none)")
+	public var fadeOut : Float = 0;
+
+	@:group("Sprite Sheet Animation")
+	@:s @:t(PFile(["jpg", "png"])) @:disp("Sheet", "Texture containing the frames of the animation")
 	public var spriteSheet : String;
-	@:param({ t: PInt(0), disp: "Frames", group: "Sprite Sheet Animation" })
+	@:s @:range(0) @:disp("Frames", "Number of frames, 0 for all the cells of the sheet")
 	public var frameCount : Int = 0;
-	@:param({ t: PInt(1), disp: "Divisions X", group: "Sprite Sheet Animation" })
+	@:s @:range(1) @:disp("Divisions X", "Number of columns of the sheet")
 	public var frameDivisionX : Int = 1;
-	@:param({ t: PInt(1), disp: "Divisions Y", group: "Sprite Sheet Animation" })
+	@:s @:range(1) @:disp("Divisions Y", "Number of rows of the sheet")
 	public var frameDivisionY : Int = 1;
-	@:param({ t: PFloat(0, 2.0), disp: "Speed", group: "Sprite Sheet Animation" })
-	public var animationSpeed : Float = 1.0;
-	@:param({ t: PBool, disp: "Loop", group: "Sprite Sheet Animation" })
+	@:s @:range(0, 2.0) @:disp("Cycles", "Number of times the animation is played during the life of a particle")
+	public var animationCycles : Float = 1.0;
+	@:s @:disp("Loop", "Loops the animation, each particle starting on a random frame")
 	public var animationLoop : Bool = true;
-	@:param({ t: PBool, disp: "Use Source UV", group: "Sprite Sheet Animation" })
+	@:s @:disp("Use Source UV", "Keeps the UVs of the mesh inside each frame")
 	public var animationUseSourceUVs : Bool = true;
-	@:param({ t: PBool, disp: "Blend frames", group: "Sprite Sheet Animation" })
+	@:s @:disp("Blend Frames", "Blends two consecutive frames for a smooth animation")
 	public var animationBlendBetweenFrames : Bool = true;
 
-	// COLLISION
-	@:param({ t: PBool, group: "Ground Collision" })
+	@:group("Ground Collision")
+	@:s @:disp("Use Collision", "The particles bounce on the ground plane")
 	public var useCollision : Bool = false;
-	@:param({ t: PFloat(0, 1.0), disp: "Elasticity", group: "Ground Collision" })
+	@:s @:range(0, 1.0) @:disp("Elasticity", "Bounce of the particles: 0 makes them slide on the ground, 1 bounces them with their whole speed")
 	public var elasticity : Float = 1.0;
-	@:param({ t: PFloat(0, 1.0), disp: "Kill On Collision", group: "Ground Collision" })
+	@:s @:range(0, 1.0) @:disp("Kill Chance On Collision", "Probability for a particle to die when it touches the ground")
 	public var killOnCollision : Float = 0.0;
 
-	// DEBUG
-	@:param({ t: PBool, disp: "Show Debug", group: "Debug" })
+	@:group("Debug")
+	@:s @:disp("Show Debug", "Draws a cross at the position of each sub emitter")
 	public var viewDebug : Bool = false;
-
-	// INSTANCES
-	@:instParam({ t: PVec(3, -10, 10), def: [0., 0., 0.], disp: "World Acceleration", group: "Particle Movement" })
-	public var instWorldAcceleration : Array<Float>;
-	@:instParam({ t: PVec(3, -10, 10), def: [0., 0., 0.], disp: "Fixed Speed", group: "Particle Movement" })
-	public var instSpeed : Array<Float>;
-	@:instParam({ t: PVec(3, -10, 10), def: [0., 0., 0.], disp: "Fixed World Speed", group: "Particle Movement" })
-	public var instWorldSpeed : Array<Float>;
-
-	// In instance param to avoid refactoring the param editor more, but this is no longer linked to the instances (hence the instance: false in the declaration)
-	@:instParam({ t: PVec(3, -10, 10), def: [0., 0., 0.], disp: "Start Speed", group: "Particle Movement", instance: false })
-	public var instStartSpeed : Array<Float>;
-	@:instParam({ t: PVec(3, -10, 10), def: [0., 0., 0.], disp: "Start World Speed", group: "Particle Movement", instance: false })
-	public var instStartWorldSpeed : Array<Float>;
-
-	@:instParam({ t: PVec(3, -10, 10), def: [0., 0., 0.], disp: "Orbit Speed", group: "Particle Movement" })
-	public var instOrbitSpeed : Array<Float>;
-	@:instParam({ t: PFloat(0, 2.0), def: 1., disp: "Orbit Speed over time", group: "Particle Movement" })
-	public var instOrbitSpeedOverTime : Null<Float>;
-	@:instParam({ t: PVec(3, -10, 10), def: [0., 0., 0.], disp: "Acceleration", group: "Particle Movement" })
-	public var instAcceleration : Array<Float>;
-	@:instParam({ t: PFloat(0, 10.0), def: 0., disp: "Max Velocity", group: "Limit Velocity" })
-	public var instMaxVelocity : Null<Float>;
-	@:instParam({ t: PFloat(0, 10.0), def: 0., disp: "Dampen", group: "Limit Velocity" })
-	public var instDampen : Null<Float>;
-	@:instParam({ t: PFloat(0, 2.0), def: 1., disp: "Scale", group: "Particle Transform" })
-	public var instScale : Null<Float>;
-	@:instParam({ t: PFloat(0, 2.0), def: 1., disp: "Scale over time", group: "Particle Transform" })
-	public var instScaleOverTime : Null<Float>;
-	@:instParam({ t: PVec(3, 0.0, 2.0), def: [1., 1., 1.], disp: "Stretch", group: "Particle Transform" })
-	public var instStretch : Array<Float>;
-	@:instParam({ t: PFloat(0.0, 2.0), def: 0.0, disp: "Stretch Vel.", group: "Particle Transform" })
-	public var instStretchVelocity : Null<Float>;
-	@:instParam({ t: PVec(3, 0, 360), def: [0., 0., 0.], disp: "Rotation", group: "Particle Transform" })
-	public var instRotation : Array<Float>;
-	@:instParam({ t: PVec(3, -1, 1), def: [0., 0., 0.], disp: "Pivot", group: "Particle Transform" })
-	public var instPivot : Array<Float>;
-	@:instParam({ t: PVec(3, -10, 10), def: [0., 0., 0.], disp: "Offset", group: "Particle Transform" })
-	public var instOffset : Array<Float>;
 
 	public function new(parent, shared: ContextShared) {
 		super(parent, shared);
@@ -1909,21 +1883,24 @@ class Emitter extends Object3D {
 
 	override function save() {
 		var data = super.save();
-		data.props = saveParams();
+		saveParams(data);
+		if( !FX.inFXData(this) )
+			data.version = FX.VERSION;
 		return data;
 	}
 
 	override function load( obj : Dynamic ) {
 		super.load(obj);
-		loadParams(obj.props);
-		props = null;
+		loadParams(obj);
 		// Negative warmup time is an old version of delay
 		if( warmUpTime < 0 ) {
 			delay = -warmUpTime;
 			warmUpTime = 0;
 		}
-		if( randomGradient == null )
-			randomGradient = Gradient.getDefaultGradientData();
+		if( randomGradient == null && randomColorMode == ParticleColorMode.Gradient )
+			randomGradient = hrt.impl.Gradient.getDefaultGradientData();
+		if( fadeGradient == null && fadeColorMode == ParticleColorMode.Gradient )
+			fadeGradient = hrt.impl.Gradient.getDefaultGradientData();
 	}
 
 	override function copy(obj:Prefab) {
@@ -1947,7 +1924,6 @@ class Emitter extends Object3D {
 			return;
 		}
 
-		var randIdx = 0;
 		var template : Object3D = cast children.find(
 			c -> EmitterObject.checkEnabled(c) &&
 			(c.name == null || c.name.indexOf("collision") == -1) &&
@@ -1956,67 +1932,7 @@ class Emitter extends Object3D {
 			c.to(Emitter) == null &&
 			c.to(hrt.prefab.l3d.Trails) == null);
 
-		var getCurve = hrt.prefab.Curve.getCurve.bind(this);
-
-		function makeParam(base: Float, randProp: Null<Float>, pname: String, suffix: String) : Value {
-			var xVal = Evaluator.vVal(base);
-			var randCurve = getCurve(pname + suffix + ":rand");
-			var randVal : Value = VZero;
-			if(randCurve != null)
-				randVal = Evaluator.vMult(VRandom(randIdx++, 1.0, 0.0), Evaluator.vMult(randCurve.makeVal(), VConst(randProp != null ? randProp : 1.0)));
-			else if(randProp != null && randProp != 0.0)
-				randVal = VRandom(randIdx++, randProp, 0.0);
-
-			var xCurve = getCurve(pname + suffix);
-			if (xCurve != null) {
-				if (xCurve.blendMode == CurveBlendMode.RandomBlend) {
-					var ca = Std.downcast(xCurve.children[0], Curve);
-					var cb = Std.downcast(xCurve.children[1], Curve);
-					return VRandomBetweenCurves(randIdx++, ca, cb);
-				}
-				else {
-					if (pname.indexOf("Rotation") >= 0 || pname.indexOf("Offset") >= 0 || pname.indexOf("Pivot") >= 0)
-						return Evaluator.vAdd(Evaluator.vAdd(xVal, randVal), xCurve.makeVal());
-					else
-						return Evaluator.vMult(Evaluator.vAdd(xVal, randVal), xCurve.makeVal());
-				}
-			}
-			else
-				return Evaluator.vAdd(xVal, randVal);
-		}
-
-		function fparam(p: hrt.prefab.fx.EmitterHelper.ParamDef, base: Null<Float>, rand: Null<Float>) : Value {
-			return makeParam(base != null ? base : p.def, rand, p.name, "");
-		}
-
-		function vparam(p: hrt.prefab.fx.EmitterHelper.ParamDef, base: Array<Float>, rand: Array<Float>) : Value {
-			var b : Array<Float> = base != null ? base : p.def;
-			inline function comp(idx, suffix) return makeParam(b[idx], rand != null ? rand[idx] : null, p.name, suffix);
-			var v : Value = VVector(comp(0, ":x"), comp(1, ":y"), comp(2, ":z"));
-			if(v.match(VVector(VZero, VZero, VZero)))
-				v = VZero;
-			else if(v.match(VVector(VConst(1.0), VConst(1.0), VConst(1.0))))
-				v = VConst(1.0);
-			return v;
-		}
-
-		var d = new InstanceDef();
-		d.localSpeed = param(instSpeed);
-		d.worldSpeed = param(instWorldSpeed);
-		d.orbitSpeed = param(instOrbitSpeed);
-		d.orbitSpeedOverTime = param(instOrbitSpeedOverTime);
-		d.acceleration = param(instAcceleration);
-		d.worldAcceleration = param(instWorldAcceleration);
-		d.localOffset = param(instOffset);
-		d.scale = param(instScale);
-		d.scaleOverTime = param(instScaleOverTime);
-		d.dampen = param(instDampen);
-		d.maxVelocity = param(instMaxVelocity);
-		d.stretch = param(instStretch);
-		d.stretchVelocity = param(instStretchVelocity);
-		d.rotation = param(instRotation);
-		d.pivot = param(instPivot);
-		emitterObj.instDef = d;
+		emitterObj.evaluator = makeEvaluator();
 		emitterObj.particleTemplate = template;
 
 		// SUB-EMITTER
@@ -2027,68 +1943,6 @@ class Emitter extends Object3D {
 		var trailsTemplate : hrt.prefab.l3d.Trails = cast children.find(p -> EmitterObject.checkEnabled(p) && Std.isOfType(p, hrt.prefab.l3d.Trails) && p.to(Object3D).visible);
 		emitterObj.trailsTemplate = trailsTemplate;
 
-		// RANDOM
-		emitterObj.seedGroup 			= 	seedGroup;
-		emitterObj.subEmitterKind		= 	subEmitterKind;
-		// LIFE
-		emitterObj.lifeTime 			= 	lifeTime;
-		emitterObj.lifeTimeRand 		= 	lifeTimeRand;
-		emitterObj.speedFactor 			= 	speedFactor;
-		emitterObj.warmUpTime 			= 	warmUpTime;
-		emitterObj.delay 				= 	delay;
-		// EMIT PARAMS
-		emitterObj.emitType 			= 	emitType;
-		emitterObj.burstCount 			= 	Std.int(burstCount);
-		emitterObj.burstDelay 			= 	burstDelay;
-		emitterObj.burstParticleCount 	= 	param(burstParticleCount);
-		emitterObj.emitDuration 		= 	emitDuration;
-		emitterObj.simulationSpace 		= 	simulationSpace;
-		emitterObj.particleScaling		= 	particleScaling;
-		emitterObj.emitOrientation 		= 	emitOrientation;
-		emitterObj.maxCount 			= 	maxCount;
-		emitterObj.sortMode 			= 	enableSort ? sortMode : None;
-		emitterObj.emitRate 			= 	param(emitRate);
-		emitterObj.emitRateMin 			= 	param(emitRateMin);
-		emitterObj.emitRateMax 			= 	param(emitRateMax);
-		emitterObj.emitRateChangeDelay 	= 	emitRateChangeDelay;
-		emitterObj.emitShape 			= 	emitShape;
-		emitterObj.followRotation 		= 	followRotation;
-		emitterObj.applyMeshTransform 	= 	applyMeshTransform;
-		// EMIT SHAPE
-		emitterObj.emitAngle 			= 	param(emitAngle);
-		emitterObj.emitRad1 			= 	emitRad1;
-		emitterObj.emitRad2 			= 	emitRad2;
-		emitterObj.emitSurface 			= 	emitSurface;
-		emitterObj.emitDomeCut 			= 	emitDomeCut;
-		emitterObj.emitDomeFlip 		= 	emitDomeFlip;
-		// ALIGNMENT
-		emitterObj.alignMode 			= 	alignMode;
-		emitterObj.alignLockAxis 		= 	alignLockAxis;
-		// ANIMATION
-		emitterObj.spriteSheet 			= 	spriteSheet;
-		emitterObj.frameCount 			= 	frameCount;
-		emitterObj.frameDivisionX 		= 	frameDivisionX;
-		emitterObj.frameDivisionY 		= 	frameDivisionY;
-		emitterObj.animationSpeed 		= 	animationSpeed;
-		emitterObj.animationLoop 		= 	animationLoop;
-		emitterObj.animationUseSourceUVs 			= 	animationUseSourceUVs;
-		emitterObj.animationBlendBetweenFrames 		= 	animationBlendBetweenFrames;
-
-		// COLLISION
-		emitterObj.useCollision 		= 	useCollision;
-		emitterObj.killOnCollision 		= 	killOnCollision;
-		emitterObj.elasticity 			= 	elasticity;
-		// RANDOM COLOR
-		emitterObj.useRandomColor 		= 	useRandomColor;
-		emitterObj.useRandomGradient 	= 	useRandomGradient;
-		emitterObj.randomColor1 		= 	h3d.Vector.fromArray(randomColor1);
-		emitterObj.randomColor2 		= 	h3d.Vector.fromArray(randomColor2);
-		emitterObj.randomGradient 		= 	randomGradient;
-
-		// PARTICLE MOVEMENT
-		emitterObj.startSpeed			=	param(instStartSpeed);
-		emitterObj.startWorldSpeed 		= 	param(instStartWorldSpeed);
-
 		// DEBUG
 		#if editor
 		emitterObj.debugGraphics.visible = viewDebug;
@@ -2096,14 +1950,20 @@ class Emitter extends Object3D {
 
 		emitterObj.init(this);
 
+		var fx = hrt.prefab.fx.FX.FXAnimation.getParent(emitterObj);
+		if (fx != null)
+			emitterObj.setRandSeed(@:privateAccess fx.randSeed);
+
 		#if editor
-		if(propName == null || ["emitShape", "emitAngle", "emitRad1", "emitRad2", "emitDomeCut", "emitDomeFlip"].indexOf(propName) >= 0)
+		if(propName == null || ["emitShape", "emitAngle", "emitRad1", "emitRad2", "emitDomeHeight", "emitDomeFlip"].indexOf(propName) >= 0)
 			updateEmitShape(emitterObj);
 		#end
 	}
 
 	override function makeChild(p:Prefab) {
 	};
+
+	@:persist var animData : hrt.prefab.fx.BaseFX.AnimData;
 
 	override function makeObject(parent3d: h3d.scene.Object) : h3d.scene.Object {
 		return new EmitterObject(parent3d);
@@ -2115,92 +1975,80 @@ class Emitter extends Object3D {
 		return Rebuild;
 	}
 
-	static var REFRESH_PARAMS = ["emitShape", "alignMode", "useCollision", "emitType", "useRandomColor", "useRandomGradient"];
+	static var REFRESH_PARAMS = ["emitShape", "alignMode", "useCollision", "emitType", "randomColorMode", "fadeColorMode"];
 
-	function getVisibleParams() : Array<hrt.prefab.fx.EmitterHelper.ParamDef> {
-		var params = emitterParams.copy();
-		inline function removeParam(pname: String) {
-			params.remove(params.find(p -> p.name == pname));
-		}
+	function getHiddenFields() : Array<String> {
+		var hidden = [];
+		inline function hide(name: String)
+			hidden.push(name);
 
 		if(!(emitShape == Cone || emitShape == Cylinder))
-			removeParam("emitAngle");
+			hide("emitAngle");
 		if(emitShape != Cylinder) {
-			removeParam("emitRad1");
-			removeParam("emitRad2");
+			hide("emitRad1");
+			hide("emitRad2");
 		}
 		if(emitShape != Dome) {
-			removeParam("emitDomeCut");
-			removeParam("emitDomeFlip");
+			hide("emitDomeHeight");
+			hide("emitDomeFlip");
 		}
+		if(emitShape == Point || emitShape == Line)
+			hide("emitSurface");
 
 		switch(alignMode) {
 			case None | Screen | Speed | ScreenSpeed | AxisSpeed:
-				removeParam("alignLockAxis");
+				hide("alignLockAxis");
 			default:
 		}
 
 		var isSub = findParent(Emitter) != null;
 		if (!isSub) {
-			removeParam("subEmitterKind");
+			hide("subEmitterKind");
 		}
 
 		if( !useCollision ) {
-			removeParam("elasticity");
-			removeParam("killOnCollision");
+			hide("elasticity");
+			hide("killOnCollision");
 		}
 
-		if(!useRandomColor) {
-			removeParam("useRandomGradient");
-			removeParam("randomColor1");
-			removeParam("randomColor2");
-			removeParam("randomGradient");
+		if(randomColorMode != ParticleColorMode.Colors) {
+			hide("randomColor1");
+			hide("randomColor2");
 		}
-		else {
-			if (useRandomGradient) {
-				removeParam("randomColor1");
-				removeParam("randomColor2");
-			} else {
-				removeParam("randomGradient");
-			}
+		if(randomColorMode != ParticleColorMode.Gradient)
+			hide("randomGradient");
+		if(fadeColorMode != ParticleColorMode.Colors) {
+			hide("fadeColor1");
+			hide("fadeColor2");
 		}
+		if(fadeColorMode != ParticleColorMode.Gradient)
+			hide("fadeGradient");
 
 		switch (emitType) {
 			case Infinity:
-				removeParam("burstCount");
-				removeParam("burstDelay");
-				removeParam("burstParticleCount");
-				removeParam("emitDuration");
-				removeParam("emitRateMin");
-				removeParam("emitRateMax");
-				removeParam("emitRateChangeDelay");
-			case InfinityRandom:
-				removeParam("emitRate");
-				removeParam("burstCount");
-				removeParam("burstDelay");
-				removeParam("burstParticleCount");
-				removeParam("emitDuration");
-			case BurstDuration:
-				removeParam("emitRate");
-				removeParam("burstCount");
-				removeParam("emitRateMin");
-				removeParam("emitRateMax");
-				removeParam("emitRateChangeDelay");
-			case Burst:
-				removeParam("emitDuration");
-				removeParam("emitRate");
-				removeParam("emitRateMin");
-				removeParam("emitRateMax");
-				removeParam("emitRateChangeDelay");
+				hide("burstCount");
+				hide("burstInterval");
+				hide("burstParticleCount");
+				hide("emitDuration");
 			case Duration:
-				removeParam("burstCount");
-				removeParam("burstDelay");
-				removeParam("burstParticleCount");
-				removeParam("emitRateMin");
-				removeParam("emitRateMax");
-				removeParam("emitRateChangeDelay");
+				hide("burstCount");
+				hide("burstInterval");
+				hide("burstParticleCount");
+			case Burst:
+				hide("emitDuration");
+				hide("emitRate");
+			case BurstDuration:
+				hide("burstCount");
+				hide("emitRate");
 		}
-		return params;
+		// read only by a random rate, which bursts do not use
+		var randomRate = switch (getMode("emitRate", 0)) {
+			case Range(_), RandomCurve(_), CurveRange: true;
+			case null, _: false;
+		}
+		if (!randomRate || emitType == Burst || emitType == BurstDuration)
+			hide("emitRateChangeTime");
+		return hidden;
 	}
 
 	#end
@@ -2209,137 +2057,22 @@ class Emitter extends Object3D {
 		super.edit2(ctx);
 
 		function onChange(pname: String, isTemp: Bool) {
-			if (pname == "useRandomGradient")
-				randomGradient = useRandomGradient ? Gradient.getDefaultGradientData() : null;
+			if (pname == "randomColorMode")
+				randomGradient = randomColorMode == ParticleColorMode.Gradient ? hrt.impl.Gradient.getDefaultGradientData() : null;
+			if (pname == "fadeColorMode")
+				fadeGradient = fadeColorMode == ParticleColorMode.Gradient ? hrt.impl.Gradient.getDefaultGradientData() : null;
 			if (pname == "warmUpTime" && warmUpTime < 0) {
 				warmUpTime = 0;
 				ctx.quickError("Warm up time can no longer be negative. Use the Delay property instead");
 			}
-			ctx.rebuildPrefab(this);
 			if (!isTemp && REFRESH_PARAMS.contains(pname))
 				ctx.rebuildInspector();
 		}
 
-		var categories = new Map<String, hide.kit.Category>();
-		function getCategory(name: String) {
-			var cat = categories.get(name);
-			if (cat == null) {
-				cat = new hide.kit.Category(ctx.root, name, name);
-				categories.set(name, cat);
-			}
-			return cat;
-		}
-
-		function makeSlider(line: hide.kit.Line, name: String, label: String, value: Float, min: Null<Float>, max: Null<Float>, set: Float -> Void) {
-			var slider = new hide.kit.Slider<Float>(line, name);
-			slider.label = label;
-			slider.value = value;
-			slider.min = min;
-			slider.max = max;
-			@:privateAccess slider.showRange = min != null && max != null;
-			@:privateAccess slider.onFieldChange = (_) -> set(slider.value);
-			slider.onValueChange = (isTemp) -> onChange(name, isTemp);
-		}
-
-		// Vectors are built here rather than with buildProp, which goes through Array<Dynamic>
-		function addVecSliders(line: hide.kit.Line, name: String, n: Int, min: Null<Float>, max: Null<Float>) {
-			var vec : Array<Float> = Reflect.field(this, name);
-			for (i in 0...n)
-				makeSlider(line, name + "." + i, ["X", "Y", "Z", "W"][i], vec[i], min, max, (v) -> vec[i] = v);
-		}
-
-		function addParam(p: hrt.prefab.fx.EmitterHelper.ParamDef) {
-			var cat = getCategory(p.groupName ?? "Emitter");
-			switch (p.t) {
-				case PVec(n, min, max) if (p.name.toLowerCase().indexOf("color") < 0):
-					var line = new hide.kit.Line(cat, p.name);
-					line.label = p.disp ?? hide.tools.StringUtils.camelToSpaceCase(p.name);
-					addVecSliders(line, p.name, n, min, max);
-				default:
-					var widget = cat.buildProp(p, this);
-					if (widget != null)
-						widget.onValueChange = (isTemp) -> onChange(p.name, isTemp);
-			}
-		}
-
-		for (p in getVisibleParams())
-			addParam(p);
-
-		// Instance params are optional (null means default), "+" sets them and "-" removes them
-		function addOptional(cat: hide.kit.Category, name: String, label: String, t: hrt.prefab.Props.PropType, init: () -> Dynamic) {
-			var line = new hide.kit.Line(cat, name);
-			line.label = label;
-			var set = Reflect.field(this, name) != null;
-			if (set) {
-				switch (t) {
-					case PVec(n, min, max):
-						addVecSliders(line, name, n, min, max);
-					case PFloat(min, max):
-						makeSlider(line, name, "", Reflect.field(this, name), min, max, (v) -> Reflect.setField(this, name, v));
-					default:
-						throw "Unsupported instance param type " + t;
-				}
-			}
-			var btn = new hide.kit.Button(line, set ? "remove" : "add", set ? "-" : "+");
-			btn.width = 1;
-			btn.onClick = () -> {
-				Reflect.setField(this, name, set ? null : init());
-				ctx.rebuildPrefab(this);
-				ctx.rebuildInspector();
-			}
-		}
-
-		for (p in instanceParams) {
-			var cat = getCategory(p.groupName ?? "Particles");
-			addOptional(cat, p.name, p.disp ?? hide.tools.StringUtils.camelToSpaceCase(p.name), p.t, function() : Dynamic return switch (p.t) {
-				case PVec(_): ((p.def : Array<Float>).copy() : Dynamic);
-				default: p.def;
-			});
-			addOptional(cat, hrt.prefab.fx.EmitterHelper.randProp(p.name), "~", p.t, function() : Dynamic return switch (p.t) {
-				case PVec(n): ([for (_ in 0...n) 0.0] : Dynamic);
-				default: (0.0 : Dynamic);
-			});
-		}
+		EmitterHelper.edit(ctx, this, getHiddenFields(), onChange);
 	}
 
 	#if editor
-
-	override function edit( ctx : hide.prefab.EditContext ) {
-		super.edit(ctx);
-
-		function refresh() {
-			ctx.rebuildProperties();
-		}
-
-		function onChange(?pname: String) {
-			if (pname == "useRandomGradient") {
-				randomGradient = useRandomGradient ? Gradient.getDefaultGradientData() : null;
-				refresh();
-			}
-
-			ctx.onChange(this, pname);
-
-			if (pname == "warmUpTime") {
-				if (warmUpTime < 0) {
-					warmUpTime = 0;
-					hide.Ide.inst.quickError("Warm up time can no longer be negative. Use the Delay property instead");
-					refresh();
-				}
-			}
-
-			if(["emitShape",
-				"alignMode",
-				"useCollision",
-				"emitType",
-				"useRandomColor",
-				].indexOf(pname) >= 0) {
-					refresh();
-				}
-		}
-
-		var params = getVisibleParams();
-		EmitterHelper.generateEdit(params, instanceParams, this, ctx.properties, onChange, refresh, true);
-	}
 
 	override function setSelected(b : Bool ) {
 		var emitterObj = Std.downcast(local3d, EmitterObject);
@@ -2378,7 +2111,7 @@ class Emitter extends Object3D {
 		debugShape.removeChildren();
 
 		var mesh : h3d.scene.Mesh = null;
-		switch(emitterObj.emitShape) {
+		switch(emitShape) {
 			case Cylinder: {
 				var rad1 = emitRad1 * 0.5;
 				var rad2 = emitRad2 * 0.5;
@@ -2451,8 +2184,23 @@ class Emitter extends Object3D {
 			}
 			case Sphere:
 				mesh = new h3d.scene.Sphere(0xffffff, 0.5, true, debugShape);
+			case Point, Line: {
+				var g = new h3d.scene.Graphics(debugShape);
+				g.material.mainPass.setPassName("overlay");
+				g.lineStyle(1, 0xffffff);
+				g.moveTo(-0.5, 0, 0);
+				g.lineTo(0.5, 0, 0);
+				if(emitShape == Point) {
+					g.moveTo(0, -0.5, 0);
+					g.lineTo(0, 0.5, 0);
+					g.moveTo(0, 0, -0.5);
+					g.lineTo(0, 0, 0.5);
+				}
+				g.ignoreCollide = true;
+				mesh = g;
+			}
 			case Dome: {
-				var maxPhi = Math.acos(1.0 - 2.0 * hxd.Math.clamp(emitDomeCut, 0, 1));
+				var maxPhi = Math.acos(1.0 - 2.0 * hxd.Math.clamp(emitDomeHeight, 0, 1));
 				var sz = emitDomeFlip ? -0.5 : 0.5;
 				var g = new h3d.scene.Graphics(debugShape);
 				inline function pt(phi : Float, t : Float, first : Bool) {
@@ -2549,39 +2297,30 @@ class SVector4 {
 	inline function toVector() {
 		return new h3d.Vector4(x, y, z, w);
 	}
+
+	// When `this` represents a quaternion, rotate v directly
+	// same result as `v.transform3x3(quat.toMatrix())`
+	inline function rotate(v: h3d.Vector4) {
+		// v + 2w (q x v) + 2 q x (q x v)
+		var tx = 2 * (y * v.z - z * v.y);
+		var ty = 2 * (z * v.x - x * v.z);
+		var tz = 2 * (x * v.y - y * v.x);
+		var vx = v.x + w * tx + (y * tz - z * ty);
+		var vy = v.y + w * ty + (z * tx - x * tz);
+		var vz = v.z + w * tz + (x * ty - y * tx);
+		v.x = vx;
+		v.y = vy;
+		v.z = vz;
+	}
 }
 
-
+// affine transform, the last column is (0, 0, 0, 1)
 @:publicFields @:struct
-class SMatrix3 {
+class SMatrix3x4 {
 	var _11 : Single; var _12 : Single; var _13 : Single;
 	var _21 : Single; var _22 : Single; var _23 : Single;
 	var _31 : Single; var _32 : Single; var _33 : Single;
-
-	public function new() { }
-
-	inline function toMatrix() {
-		var m = new h3d.Matrix();
-		m._11 = _11; m._12 = _12; m._13 = _13;
-		m._21 = _21; m._22 = _22; m._23 = _23;
-		m._31 = _31; m._32 = _32; m._33 = _33;
-		return m;
-	}
-
-	inline function load(m : h3d.Matrix) {
-		_11 = m._11; _12 = m._12; _13 = m._13;
-		_21 = m._21; _22 = m._22; _23 = m._23;
-		_31 = m._31; _32 = m._32; _33 = m._33;
-	}
-}
-
-
-@:publicFields @:struct
-class SMatrix4 {
-	var _11 : Single; var _12 : Single; var _13 : Single; var _14 : Single;
-	var _21 : Single; var _22 : Single; var _23 : Single; var _24 : Single;
-	var _31 : Single; var _32 : Single; var _33 : Single; var _34 : Single;
-	var _41 : Single; var _42 : Single; var _43 : Single; var _44 : Single;
+	var _41 : Single; var _42 : Single; var _43 : Single;
 
 	public function new() { }
 
@@ -2593,17 +2332,18 @@ class SMatrix4 {
 
 	inline function toMatrix() {
 		var m = new h3d.Matrix();
-		m._11 = _11; m._12 = _12; m._13 = _13; m._14 = _14;
-		m._21 = _21; m._22 = _22; m._23 = _23; m._24 = _24;
-		m._31 = _31; m._32 = _32; m._33 = _33; m._34 = _34;
-		m._41 = _41; m._42 = _42; m._43 = _43; m._44 = _44;
+		m._11 = _11; m._12 = _12; m._13 = _13; m._14 = 0;
+		m._21 = _21; m._22 = _22; m._23 = _23; m._24 = 0;
+		m._31 = _31; m._32 = _32; m._33 = _33; m._34 = 0;
+		m._41 = _41; m._42 = _42; m._43 = _43; m._44 = 1;
 		return m;
 	}
 
 	inline function load(m : h3d.Matrix) {
-		_11 = m._11; _12 = m._12; _13 = m._13; _14 = m._14;
-		_21 = m._21; _22 = m._22; _23 = m._23; _24 = m._24;
-		_31 = m._31; _32 = m._32; _33 = m._33; _34 = m._34;
-		_41 = m._41; _42 = m._42; _43 = m._43; _44 = m._44;
+		_11 = m._11; _12 = m._12; _13 = m._13;
+		_21 = m._21; _22 = m._22; _23 = m._23;
+		_31 = m._31; _32 = m._32; _33 = m._33;
+		_41 = m._41; _42 = m._42; _43 = m._43;
 	}
+
 }

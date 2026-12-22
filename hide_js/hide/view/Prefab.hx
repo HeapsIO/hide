@@ -283,6 +283,7 @@ class Prefab extends hide.view.FileView {
 		t.onSave = () -> save();
 		t.onUndo = () -> undo.undo();
 		t.onRedo = () -> undo.redo();
+		t.onRefresh = () -> rebuild();
 	}
 
 	override function destroy() {

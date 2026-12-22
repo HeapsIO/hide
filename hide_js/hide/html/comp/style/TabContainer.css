@@ -12,7 +12,7 @@
 	--tab-background: var(--theme-widget-flat-lower-background);
 	--border-radius: 5px;
 
-	--tab-height: 28px;
+	--tab-height: 24px;
 	border-radius: 0 0 var(--border-radius) var(--border-radius);
 
 
