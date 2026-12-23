@@ -1,6 +1,6 @@
 # Hide
 
-[![CI](https://img.shields.io/github/workflow/status/HeapsIO/hide/CI.svg?logo=github)](https://github.com/HeapsIO/hide/actions?query=workflow%3ACI)
+[![CI](https://github.com/HeapsIO/hide/actions/workflows/main.yml/badge.svg?branch=master&event=push)](https://github.com/HeapsIO/hide/actions/workflows/main.yml)
 
 ![image](https://haxe.org/img/blog/2020-04-06-shirogames-stack/hide.png)
 
