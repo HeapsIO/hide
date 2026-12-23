@@ -31,7 +31,14 @@ class Ide extends hide.tools.IdeData {
 
 		new hrt.tools.FileManager();
 
-		isSVNAvailable = new sys.io.Process("svn", ["info", getPath(projectDir)]).exitCode(true) == 0;
+		try {
+			isSVNAvailable = new sys.io.Process("svn", ["info", getPath(projectDir)]).exitCode(true) == 0;
+		} catch(e:Dynamic) {
+			#if debug
+			trace(e.toString());
+			#end
+			isSVNAvailable = false;
+		}
 	}
 
 	public function setClipboard(text: String, data: Dynamic) {
