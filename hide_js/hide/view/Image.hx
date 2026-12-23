@@ -36,12 +36,25 @@ private class ImageViewerShader extends hxsl.Shader {
 		@const var channels : Int;
 		@const var isCube : Bool;
 		@const var isArray : Bool;
+		@const var isMSDF : Bool;
 
 		var pixelColor : Vec4;
 		var calculatedUV : Vec2;
 		var transformedNormal : Vec3;
 
 		@:import h3d.shader.ColorSpaces;
+
+		function median(r : Float, g : Float, b : Float) : Float {
+			return max(min(r, g), min(max(r, g), b));
+		}
+
+		function getMSDFAlpha() : Float {
+			var sample = compressedTex.getLod(calculatedUV, mipLod);
+			var unitRange = vec2(1.0) / vec2(compressedTex.size());
+			var screenTexSize = vec2(1.0) / fwidth(calculatedUV);
+			var screenPxRange = max(0.5 * dot(unitRange, screenTexSize), 1.0);
+			return clamp(screenPxRange * (median(sample.r, sample.g, sample.b) - 0.5) + 0.5, 0.0, 1.0);
+		}
 
 		function fragment() {
 			if( isCube )
@@ -51,6 +64,8 @@ private class ImageViewerShader extends hxsl.Shader {
 			else {
 				if (calculatedUV.x > comparisonFactor)
 					pixelColor = uncompressedTex.getLod(calculatedUV, mipLod);
+				else if (isMSDF)
+					pixelColor = vec4(1.0, 1.0, 1.0, getMSDFAlpha());
 				else
 					pixelColor = compressedTex.getLod(calculatedUV, mipLod);
 			}
@@ -92,6 +107,7 @@ class Image extends FileView {
 	static var FILTERS = ["Point", "Box"];
 	static var FILTER_PARAMS = ["POINT", "FANT"];
 	static var DEFAULT_ALPHA_THRESHOLD = 128;
+	static var MSDF_DEFAULT_SIZE = 128;
 
 	var scene : hide.comp.Scene;
 	var cam : Dynamic;
@@ -99,6 +115,7 @@ class Image extends FileView {
 	var bmp : h2d.Bitmap;
 	var params : CompressionParams;
 	var isCube : Bool;
+	var isMSDF : Bool;
 	var isFlipped = false;
 	var rangeBoundMin = 0.;
 	var rangeBoundMax = 1.;
@@ -145,6 +162,7 @@ class Image extends FileView {
 
 	override function onDisplay() {
 		cleanUp();
+		isMSDF = haxe.io.Path.extension(state.path).toLowerCase() == "svg";
 
 		var viewEl = element.get(0);
 		viewEl.innerHTML = "";
@@ -160,7 +178,7 @@ class Image extends FileView {
 							<hide-icon class="comparison-arrow-left" icon={HideRes.icon.chevron_right}/>
 							<hide-icon icon={HideRes.icon.chevron_right}/>
 						</div>
-						<label class="comparison-label comparison-label-left">Compressed</label>
+						<label class="comparison-label comparison-label-left">${isMSDF ? "MSDF" : "Compressed"}</label>
 						<label class="comparison-label comparison-label-right">Raw</label>
 					</div>
 				</div>
@@ -172,26 +190,26 @@ class Image extends FileView {
 			<parent class="image-properties">
 				<div class="section">
 					<div class="title">Texture</div>
-					<div class="field">
+					<div class="field" hidden={isMSDF}>
 						<label>Loaded as</label>
 						<span id="loaded-format" class="value"></span>
 					</div>
-					<div class="field">
+					<div class="field" hidden={isMSDF}>
 						<label>Native format</label>
 						<span id="native-format" class="value"></span>
 					</div>
-					<div class="field">
+					<div class="field" hidden={isMSDF}>
 						<label>Uncompressed</label>
 						<span id="uncompressed-weight" class="value"></span>
 					</div>
 					<div class="field">
-						<label>Compressed</label>
+						<label>${isMSDF ? "Weight" : "Compressed"}</label>
 						<span id="compressed-weight" class="value"></span>
 					</div>
 				</div>
 				<div class="section">
-					<div class="title">Compression</div>
-					<div class="field">
+					<div class="title">${isMSDF ? "MSDF" : "Compression"}</div>
+					<div class="field" hidden={isMSDF}>
 						<label>Format</label>
 						<select id="format" title="Compression format used to compress texture" onchange={() -> onValueChanged()}></select>
 					</div>
@@ -223,14 +241,14 @@ class Image extends FileView {
 							<span id="max-size" class="value"></span>
 						</div>
 					</div>
-					<div class="field">
+					<div class="field" hidden={isMSDF}>
 						<label>Resize filter</label>
 						<select id="filter" title="Image filter used to resize texture" onchange={() -> onValueChanged()}></select>
 					</div>
 				</div>
 				<div class="actions">
-					<input type="button" value="Reset preview" title="Reset preview compression." onclick={() -> resetPreview()}/>
-					<input type="button" class="reset-compression" value="Reset compression" title="Remove the current compression rules applied to this texture, from props.json file." onclick={() -> resetCompression()}/>
+					<input type="button" value="Reset preview" title="Go back to the saved parameters." onclick={() -> resetPreview()}/>
+					<input type="button" class="reset-compression" value={isMSDF ? "Reset size" : "Reset compression"} title="Remove the conversion rule of this file from props.json." onclick={() -> resetCompression()}/>
 				</div>
 			</parent>
 		);
@@ -263,19 +281,20 @@ class Image extends FileView {
 			hide.html.Html.build(filterSelect, <option value={FILTER_PARAMS[i]}>$f</option>);
 
 		scene = new hide.comp.Scene(config, null, element.find(".heaps-scene"));
-		isCube = new hxd.res.Image(getLocalEntry()).getInfo().flags.has(IsCube);
+		isCube = !isMSDF && new hxd.res.Image(getLocalEntry()).getInfo().flags.has(IsCube);
 
 		this.viewMode = fileState.get("ViewMode");
 		if (this.viewMode == null)
 			this.viewMode = Compressed;
 
 		shader = new ImageViewerShader();
+		shader.isMSDF = isMSDF;
 		refreshViewMode();
 		tools = new hide.comp.Toolbar(null,element.find(".toolbar"));
 
 		tools.addSeparator();
 
-		var tgCompressed = tools.addToggle("show-compressed", "file-zip-o", "Show compressed texture", "", function (e) {
+		var tgCompressed = tools.addToggle("show-compressed", "file-zip-o", isMSDF ? "Show MSDF" : "Show compressed texture", "", function (e) {
 			tools.element.find(".show-uncompressed").removeAttr("checked");
 			tools.element.find(".show-comparison").removeAttr("checked");
 
@@ -283,7 +302,7 @@ class Image extends FileView {
 		}, this.viewMode.match(Compressed), null, None, false);
 		tgCompressed.element.addClass("show-compressed");
 
-		var tgUncompressed = tools.addToggle("show-uncompressed","file-image-o", "Show uncompressed texture", "", function (e) {
+		var tgUncompressed = tools.addToggle("show-uncompressed","file-image-o", isMSDF ? "Show raw texture" : "Show uncompressed texture", "", function (e) {
 			tools.element.find(".show-compressed").removeAttr("checked");
 			tools.element.find(".show-comparison").removeAttr("checked");
 
@@ -291,7 +310,7 @@ class Image extends FileView {
 		}, this.viewMode.match(Uncompressed), null, None, false);
 		tgUncompressed.element.addClass("show-uncompressed");
 
-		var tgComparison = tools.addToggle("show-comparison","arrows-h", "Show comparison between compressed and uncompressed texture", "", function (e) {
+		var tgComparison = tools.addToggle("show-comparison","arrows-h", isMSDF ? "Show comparison between MSDF and raw texture" : "Show comparison between compressed and uncompressed texture", "", function (e) {
 			tools.element.find(".show-uncompressed").removeAttr("checked");
 			tools.element.find(".show-compressed").removeAttr("checked");
 
@@ -372,6 +391,10 @@ class Image extends FileView {
 			}
 
 			scene.loadTexture(state.path, state.path, function(compressedTexture) {
+				if (isMSDF) {
+					onTexturesLoaded(compressedTexture, compressedTexture);
+					return;
+				}
 				scene.loadTexture(state.path, state.path, function(uncompressedTexture) {
 					onTexturesLoaded(compressedTexture, uncompressedTexture);
 				}, false, true);
@@ -447,6 +470,10 @@ class Image extends FileView {
 	}
 
 	public function updateImageCompressionInfos() {
+		if (isMSDF) {
+			maxSize.textContent = "px";
+			return;
+		}
 		maxSize.textContent = '/ $sourceSize px';
 		uncompressedWeight.textContent = '${getTextureMemSize(state.path)} MB';
 		nativeFormat.textContent = getTextureNativeFormat(state.path).getName();
@@ -494,7 +521,10 @@ class Image extends FileView {
 	}
 
 	function onError() {
-		Ide.inst.quickError('Can\'t load texture with this compression parameters, original texture is loaded instead!');
+		if (isMSDF)
+			Ide.inst.quickError('Can\'t convert ${state.path} with these parameters!');
+		else
+			Ide.inst.quickError('Can\'t load texture with this compression parameters, original texture is loaded instead!');
 	}
 
 	function onValueChanged() {
@@ -521,7 +551,7 @@ class Image extends FileView {
 			scene.onUpdate = (_) -> refreshComparisonOverlay();
 		}
 
-		sourceSize = getTextureMaxSize();
+		sourceSize = isMSDF ? MSDF_DEFAULT_SIZE : getTextureMaxSize();
 		params = convertRuleToParams(getConvertRule());
 		refreshInspector();
 		updateImageCompressionInfos();
@@ -566,6 +596,10 @@ class Image extends FileView {
 				tools.addRange("Layer", function(f) shader.layer = f, 0, 0, t.layerCount-1, 1);
 			} else {
 				shader.compressedTex = t;
+				if (isMSDF) {
+					shader.uncompressedTex = t;
+					bmp.smooth = true;
+				}
 			}
 		}
 
@@ -780,13 +814,13 @@ class Image extends FileView {
 	}
 
 	function refreshTexture() {
-		if (params.format == null) {
+		if (!isMSDF && params.format == null) {
 			replaceImage(ide.getPath(state.path));
 			return;
 		}
 
-		var tmpPath = StringTools.replace(Sys.getEnv("TEMP"), "\\", "/") + "/tempTexture.dds";
-		var comp = new hxd.fs.Convert.CompressIMG(null, "dds");
+		var comp : hxd.fs.Convert = isMSDF ? new hxd.fs.Convert.ConvertSVGToMSDF(null, "png") : new hxd.fs.Convert.CompressIMG(null, "dds");
+		var tmpPath = StringTools.replace(Sys.getEnv("TEMP"), "\\", "/") + "/tempTexture." + comp.destExt;
 		comp.setSource(ide.getPath(state.path));
 		comp.dstPath = tmpPath;
 		comp.originalFilename = haxe.io.Path.withoutDirectory(state.path);
@@ -795,7 +829,8 @@ class Image extends FileView {
 			comp.convert();
 		} catch (e) {
 			onError();
-			replaceImage(ide.getPath(state.path));
+			if (!isMSDF)
+				replaceImage(ide.getPath(state.path));
 			return;
 		}
 		replaceImage(tmpPath);
@@ -874,6 +909,9 @@ class Image extends FileView {
 	}
 
 	function paramsToConvertRule(params : CompressionParams) : Dynamic {
+		if (isMSDF)
+			return { convert : "png", size : params.size, priority: 10000000 };
+
 		if (params.format == null)
 			return { convert : "none", priority: 10000000 };
 
@@ -889,6 +927,6 @@ class Image extends FileView {
 		return convertRule;
 	}
 
-	static var _ = Extension.registerExtension(Image,hide.Ide.IMG_EXTS.concat(["envd","envs"]),{ icon : "picture-o", name: "Image" });
+	static var _ = Extension.registerExtension(Image,hide.Ide.IMG_EXTS.concat(["envd","envs","svg"]),{ icon : "picture-o", name: "Image" });
 
 }

@@ -1666,6 +1666,10 @@ input[type=checkbox] {
 
 /* Image Viewer */
 .image-properties {
+	.field[hidden] {
+		display: none;
+	}
+
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
