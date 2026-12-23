@@ -498,7 +498,11 @@ class Texture extends HuiView<{path: String}> {
 		}
 		widgets.push(flipBtn);
 
-		var resetZoomBtn = new HuiButton();
+		var zoomGrp = new HuiElement();
+		zoomGrp.setWidth(175);
+		widgets.push(zoomGrp);
+
+		var resetZoomBtn = new HuiButton(zoomGrp);
 		resetZoomBtn.dom.addClass("group-start");
 		resetZoomBtn.tip = "Reset zoom";
 		new HuiIcon(HuiRes.ui.icons.scale1_1, resetZoomBtn);
@@ -506,18 +510,16 @@ class Texture extends HuiView<{path: String}> {
 			zoom = 1;
 			refresh();
 		}
-		widgets.push(resetZoomBtn);
 
-		var fitBtn = new HuiButton();
+		var fitBtn = new HuiButton(zoomGrp);
 		fitBtn.dom.addClass("group");
 		fitBtn.tip = "Fit";
 		new HuiIcon(HuiRes.ui.icons.fullscreen, fitBtn);
 		fitBtn.onClick = (_) -> {
 			fit();
 		}
-		widgets.push(fitBtn);
 
-		var zoomInputBox = new HuiInputBox();
+		var zoomInputBox = new HuiInputBox(zoomGrp);
 		zoomInputBox.dom.setId("zoom-input-box");
 		zoomInputBox.dom.addClass("group-end");
 		zoomInputBox.text = '${zoom * 100}%';
@@ -528,7 +530,6 @@ class Texture extends HuiView<{path: String}> {
 			refresh();
 		}
 		zoomInputBox.dom.addClass("group");
-		widgets.push(zoomInputBox);
 
 		var mipSel = new HuiSelect();
 		mipSel.dom.setId("mip-sel");
@@ -547,6 +548,7 @@ class Texture extends HuiView<{path: String}> {
 		widgets.push(mipSel);
 
 		var histogram = new HuiHistogramRange(this);
+		histogram.setWidth(150);
 		widgets.push(histogram);
 
 		var helpBtn = new HuiButton();
