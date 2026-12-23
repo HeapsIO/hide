@@ -91,7 +91,6 @@ class Image extends FileView {
 	static var DEFAULT_FILTER = "FANT";
 	static var FILTERS = ["Point", "Box"];
 	static var FILTER_PARAMS = ["POINT", "FANT"];
-	static var PROPERTIES_DEFAULT_SIZE = 320;
 	static var DEFAULT_ALPHA_THRESHOLD = 128;
 
 	var scene : hide.comp.Scene;
@@ -114,6 +113,7 @@ class Image extends FileView {
 	var sourceSize : Int;
 
 	// UI Fields
+	var inspector : js.html.Element;
 	var root : h2d.Object;
 	var background : h2d.Bitmap;
 	var tools : hide.comp.Toolbar;
@@ -152,88 +152,88 @@ class Image extends FileView {
 		hide.html.Html.build(viewEl,
 			<div class="flex vertical">
 				<div class="toolbar"></div>
-				<hide-split-container id="partition" class="image-partition">
-					<div class="scene-area" onpointerdown={(e) -> onComparisonPointerDown(e)} onpointermove={(e) -> onComparisonPointerMove(e)} onpointerup={() -> isDraggingComparison = false}>
-						<div class="heaps-scene"></div>
-						<div id="comparison-overlay" class="comparison-overlay">
-							<div class="comparison-line"/>
-							<div class="comparison-handle">
-								<hide-icon class="comparison-arrow-left" icon={HideRes.icon.chevron_right}/>
-								<hide-icon icon={HideRes.icon.chevron_right}/>
-							</div>
-							<label class="comparison-label comparison-label-left">Compressed</label>
-							<label class="comparison-label comparison-label-right">Raw</label>
+				<div class="scene-area" onpointerdown={(e) -> onComparisonPointerDown(e)} onpointermove={(e) -> onComparisonPointerMove(e)} onpointerup={() -> isDraggingComparison = false}>
+					<div class="heaps-scene"></div>
+					<div id="comparison-overlay" class="comparison-overlay">
+						<div class="comparison-line"/>
+						<div class="comparison-handle">
+							<hide-icon class="comparison-arrow-left" icon={HideRes.icon.chevron_right}/>
+							<hide-icon icon={HideRes.icon.chevron_right}/>
 						</div>
+						<label class="comparison-label comparison-label-left">Compressed</label>
+						<label class="comparison-label comparison-label-right">Raw</label>
 					</div>
-					<div id="properties" class="image-properties" anchor="next" size={globalState.get("propertiesSize") ?? PROPERTIES_DEFAULT_SIZE}>
-						<div class="section">
-							<div class="title">Texture</div>
-							<div class="field">
-								<label>Loaded as</label>
-								<span id="loaded-format" class="value"></span>
-							</div>
-							<div class="field">
-								<label>Native format</label>
-								<span id="native-format" class="value"></span>
-							</div>
-							<div class="field">
-								<label>Uncompressed</label>
-								<span id="uncompressed-weight" class="value"></span>
-							</div>
-							<div class="field">
-								<label>Compressed</label>
-								<span id="compressed-weight" class="value"></span>
-							</div>
-						</div>
-						<div class="section">
-							<div class="title">Compression</div>
-							<div class="field">
-								<label>Format</label>
-								<select id="format" title="Compression format used to compress texture" onchange={() -> onValueChanged()}></select>
-							</div>
-							<div id="alpha-field" class="field">
-								<label>Alpha</label>
-								<div class="row">
-									<input id="use-alpha" type="checkbox" title="Does the BC1 format use alpha" onchange={() -> onValueChanged()}/>
-									<input id="alpha-threshold" type="number" placeholder="Threshold" title="Alpha threshold value" onchange={() -> onValueChanged()}/>
-								</div>
-							</div>
-							<div id="mips-field" class="field">
-								<label>Mip maps</label>
-								<div class="row">
-									<input id="mips" type="checkbox" title="Generate mip maps for the texture" onchange={() -> onValueChanged()}/>
-								</div>
-							</div>
-							<div id="alpha-coverage-field" class="field">
-								<label>Alpha coverage</label>
-								<div class="row">
-									<input id="use-alpha-coverage" type="checkbox" title="Scale the alpha of each mip map to keep the alpha test coverage of the full size texture" onchange={() -> onValueChanged()}/>
-									<input id="alpha-coverage-range" type="range" min="0.01" max="0.99" step="0.01" title="Alpha test threshold of the materials using this texture" oninput={() -> alphaCoverageInput.value = alphaCoverageRange.value} onchange={() -> onValueChanged()}/>
-									<input id="alpha-coverage-threshold" type="number" min="0.01" max="0.99" step="0.01" title="Alpha test threshold of the materials using this texture" onchange={() -> { alphaCoverageRange.value = alphaCoverageInput.value; onValueChanged(); }}/>
-								</div>
-							</div>
-							<div class="field">
-								<label>Size</label>
-								<div class="row">
-									<input id="size" type="number" onchange={() -> onValueChanged()}/>
-									<span id="max-size" class="value"></span>
-								</div>
-							</div>
-							<div class="field">
-								<label>Resize filter</label>
-								<select id="filter" title="Image filter used to resize texture" onchange={() -> onValueChanged()}></select>
-							</div>
-						</div>
-						<div class="actions">
-							<input type="button" value="Reset preview" title="Reset preview compression." onclick={() -> resetPreview()}/>
-							<input type="button" class="reset-compression" value="Reset compression" title="Remove the current compression rules applied to this texture, from props.json file." onclick={() -> resetCompression()}/>
-						</div>
-					</div>
-				</hide-split-container>
+				</div>
 			</div>
 		);
 
-		partition.addEventListener("split-resize", (_) -> globalState.set("propertiesSize", properties.offsetWidth));
+		inspector = js.Browser.document.createDivElement();
+		hide.html.Html.build(inspector,
+			<parent class="image-properties">
+				<div class="section">
+					<div class="title">Texture</div>
+					<div class="field">
+						<label>Loaded as</label>
+						<span id="loaded-format" class="value"></span>
+					</div>
+					<div class="field">
+						<label>Native format</label>
+						<span id="native-format" class="value"></span>
+					</div>
+					<div class="field">
+						<label>Uncompressed</label>
+						<span id="uncompressed-weight" class="value"></span>
+					</div>
+					<div class="field">
+						<label>Compressed</label>
+						<span id="compressed-weight" class="value"></span>
+					</div>
+				</div>
+				<div class="section">
+					<div class="title">Compression</div>
+					<div class="field">
+						<label>Format</label>
+						<select id="format" title="Compression format used to compress texture" onchange={() -> onValueChanged()}></select>
+					</div>
+					<div id="alpha-field" class="field">
+						<label>Alpha</label>
+						<div class="row">
+							<input id="use-alpha" type="checkbox" title="Does the BC1 format use alpha" onchange={() -> onValueChanged()}/>
+							<input id="alpha-threshold" type="number" placeholder="Threshold" title="Alpha threshold value" onchange={() -> onValueChanged()}/>
+						</div>
+					</div>
+					<div id="mips-field" class="field">
+						<label>Mip maps</label>
+						<div class="row">
+							<input id="mips" type="checkbox" title="Generate mip maps for the texture" onchange={() -> onValueChanged()}/>
+						</div>
+					</div>
+					<div id="alpha-coverage-field" class="field">
+						<label>Alpha coverage</label>
+						<div class="row">
+							<input id="use-alpha-coverage" type="checkbox" title="Scale the alpha of each mip map to keep the alpha test coverage of the full size texture" onchange={() -> onValueChanged()}/>
+							<input id="alpha-coverage-range" type="range" min="0.01" max="0.99" step="0.01" title="Alpha test threshold of the materials using this texture" oninput={() -> alphaCoverageInput.value = alphaCoverageRange.value} onchange={() -> onValueChanged()}/>
+							<input id="alpha-coverage-threshold" type="number" min="0.01" max="0.99" step="0.01" title="Alpha test threshold of the materials using this texture" onchange={() -> { alphaCoverageRange.value = alphaCoverageInput.value; onValueChanged(); }}/>
+						</div>
+					</div>
+					<div class="field">
+						<label>Size</label>
+						<div class="row">
+							<input id="size" type="number" onchange={() -> onValueChanged()}/>
+							<span id="max-size" class="value"></span>
+						</div>
+					</div>
+					<div class="field">
+						<label>Resize filter</label>
+						<select id="filter" title="Image filter used to resize texture" onchange={() -> onValueChanged()}></select>
+					</div>
+				</div>
+				<div class="actions">
+					<input type="button" value="Reset preview" title="Reset preview compression." onclick={() -> resetPreview()}/>
+					<input type="button" class="reset-compression" value="Reset compression" title="Remove the current compression rules applied to this texture, from props.json file." onclick={() -> resetCompression()}/>
+				</div>
+			</parent>
+		);
 
 		this.formatSelect = format;
 		this.alphaField = alphaField;
@@ -377,6 +377,10 @@ class Image extends FileView {
 				}, false, true);
 			}, false);
 		};
+	}
+
+	override function getInspector() {
+		return inspector;
 	}
 
 	override function onActivate() {

@@ -1666,7 +1666,6 @@ input[type=checkbox] {
 
 /* Image Viewer */
 .image-properties {
-	--min-panel-size: 250px;
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
@@ -1835,14 +1834,11 @@ input[type=checkbox] {
 	}
 }
 
-.image-partition {
-	flex: 1;
-}
-
 .scene-area {
 	position: relative;
 	display: flex;
-	min-width: 0;
+	flex: 1;
+	min-height: 0;
 }
 
 .comparison-overlay {
@@ -7740,6 +7736,16 @@ fancy-gallery-item {
 		color : var(--color-text);
 		margin-left: 0.2em;
 		font-size: 0.8em;
+	}
+}
+
+/* Inspector */
+.inspector {
+	height: 100%;
+
+	> * {
+		flex: 1;
+		min-height: 0;
 	}
 }
 

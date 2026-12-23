@@ -169,6 +169,16 @@ class View<T> extends hide.comp.Component {
 			return;
 		needRebuild = false;
 		onRebuild();
+		if( getInspector() != null )
+			openInspector();
+		@:privateAccess ide.refreshInspector();
+	}
+
+	/**
+		Element shown in the `hide.view.Inspector` while this view is the selected center one, null if there is nothing to inspect.
+	**/
+	public function getInspector() : js.html.Element {
+		return null;
 	}
 
 	/**
@@ -198,6 +208,11 @@ class View<T> extends hide.comp.Component {
 
 	public function onBeforeClose() {
 		return true;
+	}
+
+	function openInspector() {
+		if( ide.getViews(hide.view.Inspector).length == 0 )
+			ide.open("hide.view.Inspector", {});
 	}
 
 	function onRebuild() {

@@ -568,6 +568,7 @@ class Ide extends hide.tools.IdeData {
 					v.element[0].hidden = hidden;
 			}
 		}
+		refreshInspector();
 		for( zone in zones ) {
 			if( zone.hasAttribute("auto-hide-empty") && !zone.hasVisiblePanes() )
 				continue;
@@ -578,6 +579,12 @@ class Ide extends hide.tools.IdeData {
 		var hidden = zones.get(Center).hidden && zones.get(Bottom).hidden;
 		if( middleZones.hidden != hidden )
 			middleZones.hidden = hidden;
+	}
+
+	function refreshInspector() {
+		var centerView = zones.get(Center).getSelectedView();
+		for( v in getViews(hide.view.Inspector) )
+			v.inspect(centerView);
 	}
 
 	/**
