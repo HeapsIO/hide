@@ -400,7 +400,6 @@ class Texture extends HuiView<{path: String}> {
 
 		var compressedBtn = new HuiToggle();
 		compressedBtn.dom.addClass("group-start");
-		compressedBtn.toggled = true;
 		compressedBtn.tip = "Show compressed texture";
 		new HuiIcon(HuiRes.ui.icons.raw_off, compressedBtn);
 		widgets.push(compressedBtn);
@@ -422,16 +421,18 @@ class Texture extends HuiView<{path: String}> {
 			compressedBtn.toggled = !compressedBtn.toggled;
 			uncompressedBtn.toggled = false;
 			compareBtn.toggled = false;
-			shader.comparisonFactor = 1;
+			shader.comparisonFactor = 0;
 			sliderBmp.visible = uncompressedLabel.visible = compressedLabel.visible = false;
 		}
+		compressedBtn.toggled = false;
+		compressedBtn.onClick(null);
 
 		uncompressedBtn.onClick = (_) -> {
 			if (uncompressedBtn.toggled) return;
 			uncompressedBtn.toggled = !uncompressedBtn.toggled;
 			compressedBtn.toggled = false;
 			compareBtn.toggled = false;
-			shader.comparisonFactor = 0;
+			shader.comparisonFactor = 1;
 			sliderBmp.visible = uncompressedLabel.visible = compressedLabel.visible = false;
 		}
 
