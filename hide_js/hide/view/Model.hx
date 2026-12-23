@@ -341,8 +341,6 @@ class Model extends FileView {
 	var cameraMove : Void -> Void;
 	var scene(get,never) : hide.comp.Scene;
 	var root : hrt.prefab.Prefab;
-	var selectedAxes : h3d.scene.Object;
-	var showSelectionAxes : Bool = false;
 	var lastSelectedObject : h3d.scene.Object = null;
 	var ignoreReload : Int = 0;
 
@@ -2264,18 +2262,6 @@ class Model extends FileView {
 
 		tools.addSeparator();
 
-		var axes = makeAxes(0.5, 100.0, "overlay", 0.75);
-		axes.visible = false;
-
-		selectedAxes = makeAxes(3.0, 1.0, "overlay");
-		selectedAxes.visible = false;
-
-		tools.addToggle("localTransformsToggle", "location-arrow", "Toggle Axis", function(v) {
-			axes.visible = v;
-			showSelectionAxes = v;
-			refreshSelectionHighlight(lastSelectedObject);
-		});
-
 		var toolsDefs : Array<hide.comp.Toolbar.ToolDef> = [];
 
 		toolsDefs.push({id: "showViewportOverlays", title : "Viewport Overlays", icon : "eye", type : Toggle((v) -> { sceneEditor.updateViewportOverlays(); }) });
@@ -2686,14 +2672,8 @@ class Model extends FileView {
 
 		hrt.prefab.rfx.Outline.setHighlight(root, false);
 
-		if (selectedObj == null)
-			selectedAxes.visible = false;
-
 		if (!highlightSelection || selectedObj == null)
 			return;
-
-		selectedAxes.follow = selectedObj;
-		selectedAxes.visible = showSelectionAxes;
 
 		hrt.prefab.rfx.Outline.setHighlight(selectedObj, true);
 	}
@@ -2745,32 +2725,6 @@ class Model extends FileView {
 
 		return out;
 	}
-
-	function makeAxes(width: Float = 1.0, length: Float = 1.0, ?pass:String = null, alpha:Float = 1.0) {
-		var g = new h3d.scene.Graphics(scene.s3d);
-		g.lineStyle(width,0xFF0000, alpha);
-		g.lineTo(length,0,0);
-		g.lineStyle(width,0x00FF00, alpha);
-		g.moveTo(0,0,0);
-		g.lineTo(0,length,0);
-		g.lineStyle(width,0x0000FF, alpha);
-		g.moveTo(0,0,0);
-		g.lineTo(0,0,length);
-		g.lineStyle();
-
-		for(m in g.getMaterials()) {
-			if (pass != null)
-				m.mainPass.setPassName(pass);
-			m.mainPass.depth(false, Always);
-			if (alpha != 1.0) {
-				m.blendMode = Alpha;
-			}
-		}
-
-		return g;
-	}
-
-
 
 	function setRetargetAnim(b:Bool) {
 		for( m in obj.getMeshes() ) {
