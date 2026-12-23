@@ -469,7 +469,10 @@ class ShapeEditor extends Component {
 		for (idx => s in shapes) {
 			var el = new Element('<div class="shape-list-entry ${idx == selectedShapeIdx ? "selected" : ""}">${s.getName()}</div>');
 
-			el.on("mouseup", function(e) {
+			el[0].addEventListener("mouseup", function(e : js.html.MouseEvent) {
+				if (e.button != 0)
+					return;
+
 				var interactive = interactives[selectedShapeIdx];
 				var interactiveMaterial = interactive?.material;
 				var intersectionMaterial = cast (interactive?.getObjectByName("intersection"), h3d.scene.Mesh)?.material;
@@ -499,27 +502,25 @@ class ShapeEditor extends Component {
 				gizmo.setScale(1);
 				interactiveMaterial.color.setColor(SELECTED_COLOR);
 				intersectionMaterial.color.setColor(SELECTED_INTERSECTION_COLOR);
-
-				if (e.originalEvent.button == 2) {
-					ContextMenu.createFromPoint(ide.mouseX, ide.mouseY, [{ label : "Clone", click: () -> {
-						shapes.insert(selectedShapeIdx, shapes[selectedShapeIdx]);
-						updateShapeList();
-						var i = getInteractive(this.shapes[selectedShapeIdx], true, rootDebugObj);
-						interactives.push(i);
-						onChange();
-					} }]);
-					e.preventDefault();
-					e.stopPropagation();
-				}
 			});
 
-			el.on("contextmenu", function(e) {
+			el[0].addEventListener("contextmenu", function(e : js.html.MouseEvent) {
+				ContextMenu.createFromEvent(e, [{ label : "Clone", click: () -> cloneShape(idx) }]);
 				e.preventDefault();
 				e.stopPropagation();
 			});
 
 			el.appendTo(list);
 		}
+	}
+
+	function cloneShape(idx : Int) {
+		shapes.insert(idx + 1, shapes[idx]);
+		interactives.insert(idx + 1, getInteractive(shapes[idx], false, rootDebugObj));
+		if (selectedShapeIdx > idx)
+			selectedShapeIdx++;
+		updateShapeList();
+		onChange();
 	}
 
 	function getExtraParams() : Array<Dynamic> {
