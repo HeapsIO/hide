@@ -51,7 +51,7 @@ class App extends hxd.App {
 		#end
 
 		hxd.Window.getInstance().onClose = () -> {
-			ui.confirm("Really close", (yes) -> if (yes == Ok) {hxd.Window.getInstance().close();});
+			ui.confirm("Really close", null, (yes) -> if (yes == Ok) {hxd.Window.getInstance().close();});
 			return false;
 		};
 	}
