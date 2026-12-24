@@ -1705,6 +1705,55 @@ class Model extends FileView {
 				}));
 			}
 
+			function toggleDynamicJoint(j : h3d.anim.Skin.Joint, isDynamic : Bool) {
+				var newJ = isDynamic ? new h3d.anim.Skin.DynamicJoint() : new h3d.anim.Skin.Joint();
+				newJ.index = j.index;
+				newJ.name = j.name;
+				newJ.bindIndex = j.bindIndex;
+				newJ.splitIndex = j.splitIndex;
+				newJ.defMat = j.defMat;
+				newJ.transPos = j.transPos;
+				newJ.parent = j.parent;
+				newJ.follow = j.follow;
+				newJ.subs = j.subs;
+				newJ.offsets = j.offsets;
+				newJ.offsetRay = j.offsetRay;
+				newJ.retargetAnim = j.retargetAnim;
+				skinData.allJoints[j.index] = newJ;
+
+				var idx = j.parent?.subs.indexOf(j);
+				j.parent?.subs.remove(j);
+				j.parent?.subs.insert(idx, newJ);
+				if (j.subs != null)
+					for (sub in j.subs)
+						sub.parent = newJ;
+
+				if (!isDynamic) {
+					// Dynamic bone can't exist with a non-dynamic parent. Check
+					// whether or not a sibling bone is dynamic too (meaning that
+					// we can't set parent to static bone)
+
+					if (j.parent != null) {
+						for (idx in 0...j.parent.subs.length) {
+							if (Std.isOfType(j.parent.subs[idx], h3d.anim.Skin.DynamicJoint))
+								toggleDynamicJoint(j.parent.subs[idx], isDynamic);
+						}
+
+						if (Std.isOfType(j.parent, h3d.anim.Skin.DynamicJoint))
+							toggleDynamicJoint(j.parent, isDynamic);
+					}
+
+					if (synced) {
+						for (idx in 0...j.subs.length)
+							toggleDynamicJoint(j.subs[idx], isDynamic);
+					}
+				}
+				else {
+					for (idx in 0...j.subs.length)
+						toggleDynamicJoint(j.subs[idx], isDynamic);
+				}
+			}
+
 			// Find params that are common to the joints that are selected
 			var dynFields = ["damping", "resistance", "stiffness", "slackness", "additive", "lockAxis"];
 			var commonProperties : Dynamic = null;
@@ -1746,56 +1795,6 @@ class Model extends FileView {
 			}
 
 			isDynEl.get(0).onchange = function(e) {
-				function toggleDynamicJoint(j : h3d.anim.Skin.Joint, isDynamic : Bool) {
-					var newJ = isDynamic ? new h3d.anim.Skin.DynamicJoint() : new h3d.anim.Skin.Joint();
-					newJ.index = j.index;
-					newJ.name = j.name;
-					newJ.bindIndex = j.bindIndex;
-					newJ.splitIndex = j.splitIndex;
-					newJ.defMat = j.defMat;
-					newJ.transPos = j.transPos;
-					newJ.parent = j.parent;
-					newJ.follow = j.follow;
-					newJ.subs = j.subs;
-					newJ.offsets = j.offsets;
-					newJ.offsetRay = j.offsetRay;
-					newJ.retargetAnim = j.retargetAnim;
-					skinData.allJoints[j.index] = newJ;
-
-					var idx = j.parent?.subs.indexOf(j);
-					j.parent?.subs.remove(j);
-					j.parent?.subs.insert(idx, newJ);
-					if (j.subs != null)
-						for (sub in j.subs)
-							sub.parent = newJ;
-
-					if (!isDynamic) {
-						// Dynamic bone can't exist with a non-dynamic parent. Check
-						// whether or not a sibling bone is dynamic too (meaning that
-						// we can't set parent to static bone)
-
-						if (j.parent != null) {
-							for (idx in 0...j.parent.subs.length) {
-								if (Std.isOfType(j.parent.subs[idx], h3d.anim.Skin.DynamicJoint))
-									toggleDynamicJoint(j.parent.subs[idx], isDynamic);
-							}
-
-							if (Std.isOfType(j.parent, h3d.anim.Skin.DynamicJoint))
-								toggleDynamicJoint(j.parent, isDynamic);
-						}
-
-						if (synced) {
-							for (idx in 0...j.subs.length)
-								toggleDynamicJoint(j.subs[idx], isDynamic);
-						}
-					}
-					else {
-						for (idx in 0...j.subs.length)
-							toggleDynamicJoint(j.subs[idx], isDynamic);
-					}
-
-				}
-
 				var v : Dynamic = isDynEl.is(':checked');
 				var oldValues = cloneSkinData();
 				for (j in jointsData)
