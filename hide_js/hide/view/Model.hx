@@ -1735,7 +1735,7 @@ class Model extends FileView {
 				isDynEl.addClass("indeterminate");
 			}
 
-			isDynEl.change(function(e) {
+			isDynEl.get(0).onchange = function(e) {
 				function toggleDynamicJoint(j : h3d.anim.Skin.Joint, isDynamic : Bool) {
 					var newJ = isDynamic ? new h3d.anim.Skin.DynamicJoint() : new h3d.anim.Skin.Joint();
 					newJ.index = j.index;
@@ -1804,7 +1804,7 @@ class Model extends FileView {
 				}
 
 				sceneEditor.properties.undo.change(Custom(exec));
-			});
+			};
 
 			// Hide dynamic edition in certain cases
 			dynJointEl.show();
@@ -1891,11 +1891,11 @@ class Model extends FileView {
 					if (param == "lockAxis") {
 						for (f in ["X", "Y", "Z"]) {
 							el = dynJointEl.find('#$param'+f);
-							el.change(onChange);
+							el.get(0).onchange = onChange;
 						}
 					}
 					else {
-						el.change(onChange);
+						el.get(0).onchange = onChange;
 					}
 				}
 
@@ -1935,9 +1935,9 @@ class Model extends FileView {
 					sceneEditor.properties.undo.change(Custom(exec));
 				}
 
-				xEl.change((e) -> onForceChanged());
-				yEl.change((e) -> onForceChanged());
-				zEl.change((e) -> onForceChanged());
+				xEl.get(0).onchange = onForceChanged;
+				yEl.get(0).onchange = onForceChanged;
+				zEl.get(0).onchange = onForceChanged;
 			}
 		}
 
