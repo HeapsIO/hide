@@ -1695,6 +1695,16 @@ class Model extends FileView {
 				return clone;
 			}
 
+			function recordUndo(oldValues : Array<h3d.anim.Skin.Joint>) {
+				var newValues = cloneSkinData();
+				sceneEditor.properties.undo.change(Custom((isUndo) -> {
+					for (idx in 0...skinData.allJoints.length)
+						skinData.allJoints[idx] = isUndo ? oldValues[idx] : newValues[idx];
+					skin.setSkinData(skinData);
+					refreshEdition();
+				}));
+			}
+
 			// Find params that are common to the joints that are selected
 			var dynFields = ["damping", "resistance", "stiffness", "slackness", "additive", "lockAxis"];
 			var commonProperties : Dynamic = null;
@@ -1793,17 +1803,8 @@ class Model extends FileView {
 						if (!(Std.isOfType(s, h3d.anim.Skin.DynamicJoint) && v))
 							toggleDynamicJoint(s, v);
 				skin.setSkinData(skinData);
-				var newValues = cloneSkinData();
+				recordUndo(oldValues);
 				refreshEdition();
-
-				function exec(undo) {
-					for (idx in 0...skinData.allJoints.length)
-						skinData.allJoints[idx] = undo ? oldValues[idx] : newValues[idx];
-					skin.setSkinData(skinData);
-					refreshEdition();
-				}
-
-				sceneEditor.properties.undo.change(Custom(exec));
 			};
 
 			// Hide dynamic edition in certain cases
@@ -1876,16 +1877,7 @@ class Model extends FileView {
 						for (j in jointsData)
 							for (s in j.subs)
 								apply(s, param, v);
-						var newValues = cloneSkinData();
-
-						function exec(undo) {
-							for (idx in 0...skinData.allJoints.length)
-								skinData.allJoints[idx] = undo ? oldValues[idx] : newValues[idx];
-							skin.setSkinData(skinData);
-							refreshEdition();
-						}
-
-						sceneEditor.properties.undo.change(Custom(exec));
+						recordUndo(oldValues);
 					}
 
 					if (param == "lockAxis") {
