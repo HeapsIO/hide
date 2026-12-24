@@ -493,7 +493,6 @@ class Model extends FileView {
 		sceneEditor.saveRenderProps();
 
 		// Save model props
-		var dynamicJointScope = this.sceneEditor.properties.element.find("#scope").val();
 		// the preview model of an animation file is not edited
 		for (o in (animOnly ? [] : obj.findAll(o -> Std.downcast(o, h3d.scene.Mesh)))) {
 			var hmd = Std.downcast(o.primitive, h3d.prim.HMDModel);
@@ -532,33 +531,48 @@ class Model extends FileView {
 			@:privateAccess hxd.res.Loader.currentInstance.cache.remove(path);
 			needRefresh = true;
 
-			if (dynamicJointScope == "folder") {
-				// Check if data were saved in a local model.props, and in this case, delete it
-				var modelPropsFile = ide.getPath(input.resourceDirectory + "/" + h3d.prim.ModelDatabase.FILE_NAME);
-				if (sys.FileSystem.exists(modelPropsFile)) {
-					var content = haxe.Json.parse(sys.io.File.getContent(modelPropsFile));
-					var entry = '${input.resourceName}/${input.objectName}';
-					if (Reflect.field(content, entry) != null) {
-						Reflect.deleteField(content, entry);
-						if (Reflect.fields(content).length == 0)
-							sys.FileSystem.deleteFile(modelPropsFile);
-						else
-							sys.io.File.saveContent(modelPropsFile, hide.Ide.inst.toJSON(content));
-					}
+			if (dynamicJointsScope == "folder" && input.skin != null) @:privateAccess {
+				var database = h3d.prim.ModelDatabase.current;
+				var bonesField = h3d.prim.ModelDatabase.DYN_BONES_CONFIG;
+				var defaultField = h3d.prim.ModelDatabase.DEFAULT_CONFIG_ENTRY;
+
+				// Dynamic bones are saved in the folder, remove them from the local model.props
+				var modelData : Dynamic = database.getModelData(input.resourceDirectory, input.resourceName, input.objectName);
+				if (modelData != null) {
+					Reflect.deleteField(modelData, bonesField);
+					database.saveModelData(input.resourceDirectory, input.resourceName, input.objectName, modelData);
 				}
 
-				// Create a global model.props file in the target scope folder
-				var content = {};
-				var propsFile = ide.getPath(sceneEditor.properties.element.find(".file").val()) + "/" + h3d.prim.ModelDatabase.FILE_NAME;
-				if (sys.FileSystem.exists(propsFile))
-					content = haxe.Json.parse(sys.io.File.getContent(propsFile));
-				var defaultConf = Reflect.field(content, h3d.prim.ModelDatabase.DEFAULT_CONFIG_ENTRY);
-				if (defaultConf == null)
-					defaultConf = {};
-				@:privateAccess h3d.prim.ModelDatabase.current.saveDynamicBonesConfig(input, defaultConf);
-				Reflect.setField(content, h3d.prim.ModelDatabase.DEFAULT_CONFIG_ENTRY, defaultConf);
-				sys.io.File.saveContent(ide.getPath(propsFile), hide.Ide.inst.toJSON(content));
-				@:privateAccess hxd.fmt.hmd.Library.defaultModelConfigs.clear();
+				// Update the global model.props file in the target scope folder
+				var folder = dynamicJointsConfFolder ?? "";
+				var propsFile = ide.getPath(database.getFilePath(folder));
+				var content : Dynamic = sys.FileSystem.exists(propsFile) ? haxe.Json.parse(sys.io.File.getContent(propsFile)) : {};
+				var defaultConf : Dynamic = Reflect.field(content, defaultField) ?? {};
+				var previousBones : Array<Dynamic> = Reflect.field(defaultConf, bonesField) ?? [];
+
+				var changes = {};
+				database.saveDynamicBonesConfig(input, changes);
+				var bones : Array<Dynamic> = Reflect.field(changes, bonesField) ?? previousBones;
+
+				// The folder can also contain bones of other skeletons
+				var joints = input.skin.getSkinData().allJoints;
+				bones = bones.filter((bone) -> {
+					var joint = Lambda.find(joints, (j) -> j.name == bone.name);
+					return joint == null || Std.isOfType(joint, h3d.anim.Skin.DynamicJoint);
+				});
+
+				if (haxe.Json.stringify(bones) != haxe.Json.stringify(previousBones)) {
+					if (bones.length == 0)
+						Reflect.deleteField(defaultConf, bonesField);
+					else
+						Reflect.setField(defaultConf, bonesField, bones);
+					Reflect.setField(content, defaultField, defaultConf);
+					sys.io.File.saveContent(propsFile, ide.toJSON(content));
+
+					h3d.prim.ModelDatabase.db.remove(folder);
+					database.fileConfig.cache.clear();
+					hxd.fmt.hmd.Library.defaultModelConfigs.clear();
+				}
 			}
 		}
 
@@ -1625,7 +1639,7 @@ class Model extends FileView {
 			dynamicJointsScope = "model";
 			var defaultConf = h3d.prim.ModelDatabase.current.getDefaultDynamicBonesConfig(ide.getDirPath(state.path));
 			var conf = @:privateAccess h3d.prim.ModelDatabase.current.getModelData(ide.getDirPath(state.path), state.path.substr(state.path.lastIndexOf("/") + 1), joints[0].skin.name);
-			if (defaultConf != null && conf == null)
+			if (defaultConf != null && conf?.dynamicBones == null)
 				dynamicJointsScope = "folder";
 		}
 		refreshScope();
