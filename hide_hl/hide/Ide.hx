@@ -277,7 +277,7 @@ class Ide extends hide.tools.IdeData {
 		return views;
 	}
 
-	public function getView<T:hrt.ui.HuiView<Any>>(cl : Class<T>) {
+	public function getView<T:hrt.ui.HuiView<Any>>(cl : Class<T>) : T {
 		for (panel in getPanels()) {
 			for (view in panel.getViews()) {
 				if (Std.downcast(view, cl) != null)

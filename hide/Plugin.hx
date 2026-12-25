@@ -54,7 +54,7 @@ class Plugin {
 		"_Xml",
 	];
 
-	static function getLibraryPath( libName ) {
+	static function getLibraryPath( libName : String ) {
 		var libPath = haxelibRoot+"/"+libName;
 		var dev = try StringTools.trim(sys.io.File.getContent(libPath+"/.dev")) catch( e : Dynamic ) null;
 		if( dev != null )

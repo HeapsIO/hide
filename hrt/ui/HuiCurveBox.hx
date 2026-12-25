@@ -150,7 +150,7 @@ class HuiCurveEditor extends HuiPopup {
 
 	var root : h2d.Object;
 	var gridGraphics : h2d.Graphics;
-	var gridLabels = [];
+	var gridLabels : Array<HuiText> = [];
 	var curveGraphics : h2d.Graphics;
 	var keysBitmaps : Array<{ bmp: HuiIcon, prevHandleBmp: HuiIcon, nextHandleBmp: HuiIcon, g : h2d.Graphics }> = [];
 	var draggedKey = -1;

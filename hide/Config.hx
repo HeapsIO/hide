@@ -187,7 +187,7 @@ class Config {
 		#end
 	}
 
-	static function alert(msg) {
+	static function alert(msg : String) {
 		#if js
 		js.Browser.window.alert(msg);
 		#else
