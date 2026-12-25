@@ -287,6 +287,11 @@ class Macros {
 		if( m.length == 0 ) {
 			// force the build of the struct
 			c.fields.get();
+			#if haxe6
+			var t = Context.getType(c.module + "." + c.name);
+			Context.buildType(t);
+			c = t.getClass();
+			#end
 			m = c.meta.extract(":hlemuLayout");
 			if( m.length == 0 ) Context.error("Struct layout of " + c.name + " is not known yet", c.pos);
 		}
@@ -516,6 +521,7 @@ class Macros {
 					native = nativeName(prefix, f.name);
 				}
 				var isStatic = f.access.indexOf(AStatic) >= 0;
+				if( fn.ret == null && (fn.expr == null || fn.expr.expr.match(EBlock([]))) ) fn.ret = macro : Void;
 				fn.expr = makeNativeCall(flib, native, fn, isAbstract && !isStatic, f.pos);
 				changed = true;
 			default:

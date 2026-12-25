@@ -193,6 +193,9 @@ class Macros {
 
 	static function loadShader( path : String ) {
 		var m = Context.follow(Context.getType(path));
+		#if haxe6
+		Context.buildType(m);
+		#end
 		switch( m ) {
 		case TInst(c, _):
 			var c = c.get();
