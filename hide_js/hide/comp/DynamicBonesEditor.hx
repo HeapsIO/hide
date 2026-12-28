@@ -10,12 +10,26 @@ class DynamicBonesEditor {
 
 	var ide : hide.Ide;
 	var model : hide.view.Model;
-	var skin : h3d.scene.Skin;
 	var isSynced : Bool;
+
+	var skin : h3d.scene.Skin;
+	var joints : Array<h3d.scene.Skin.Joint>;
+
+	var scope : js.html.SelectElement;
+	var folderRow : js.html.Element;
+	var folderSelect : FileSelect;
+	var globalParams : js.html.Element;
+	var localParams : js.html.Element;
+	var isDynamic : js.html.InputElement;
+	var additive : js.html.InputElement;
+	var floatInputs : Map<String, js.html.InputElement>;
+	var lockAxis : Array<js.html.InputElement>;
+	var force : Array<js.html.InputElement>;
 
 	public function new(model : hide.view.Model, joints : Array<h3d.scene.Skin.Joint>) {
 		ide = hide.Ide.inst;
 		this.model = model;
+		this.joints = joints;
 		skin = joints[0].skin;
 
 		// Sync is used to propagate parent changes on children dynamic bones if checked
@@ -48,29 +62,33 @@ class DynamicBonesEditor {
 			</div>
 		</parent>);
 
-		var folderSelect = new FileSelect(null, null, null);
+		this.scope = scope;
+		this.folderRow = folderRow;
+		this.globalParams = globalParams;
+		this.localParams = localParams;
+		this.isDynamic = isDynamic;
+		this.additive = additive;
+		floatInputs = ["damping" => damping, "resistance" => resistance, "stiffness" => stiffness, "slackness" => slackness];
+		lockAxis = [lockAxisX, lockAxisY, lockAxisZ];
+		force = [forceX, forceY, forceZ];
+
+		folderSelect = new FileSelect(null, null, null);
 		folderSelect.directory = true;
 		folder.append(folderSelect.element.get(0));
 
-		function refreshScope() {
-			scope.value = model.dynamicJointsScope;
-			var isFolder = model.dynamicJointsScope == DynamicBonesScope.Folder;
-			folderRow.style.display = isFolder ? "" : "none";
-			if (isFolder) {
-				model.dynamicJointsConfFolder ??= findConfigFolder();
-				folderSelect.path = model.dynamicJointsConfFolder == "" ? ide.resourceDir : model.dynamicJointsConfFolder;
-			}
+		scope.onchange = onScopeChanged;
+		folderSelect.onChange = onFolderChanged;
+		syncChanges.onchange = onSyncChanged;
+		isDynamic.onchange = onDynamicChanged;
+		additive.onchange = () -> setParam("additive", additive.checked);
+		for (param => input in floatInputs) {
+			input.placeholder = "-";
+			input.onchange = () -> setParam(param, input.valueAsNumber);
 		}
-
-		folderSelect.onChange = () -> {
-			var prevP = model.dynamicJointsConfFolder;
-			model.dynamicJointsConfFolder = folderSelect.path;
-			var newP = model.dynamicJointsConfFolder;
-			model.undo.change(Custom((undo) -> {
-				model.dynamicJointsConfFolder = undo ? prevP : newP;
-				refreshScope();
-			}));
-		}
+		for (input in lockAxis)
+			input.onchange = onLockAxisChanged;
+		for (input in force)
+			input.onchange = onForceChanged;
 
 		// Initialize scope
 		if (model.dynamicJointsScope == null) {
@@ -80,161 +98,177 @@ class DynamicBonesEditor {
 			if (defaultConf != null && conf?.dynamicBones == null)
 				model.dynamicJointsScope = DynamicBonesScope.Folder;
 		}
+
 		refreshScope();
-
-		scope.onchange = () -> {
-			var prev = model.dynamicJointsScope;
-			var newScope : DynamicBonesScope = scope.value;
-			model.dynamicJointsScope = newScope;
-			refreshScope();
-			model.undo.change(Custom((undo) -> {
-				model.dynamicJointsScope = undo ? prev : newScope;
-				refreshScope();
-			}));
-		}
-
-		syncChanges.onchange = () -> {
-			isSynced = !isSynced;
-			model.globalState.set("dynamic-bones-sync", isSynced);
-		}
-
-		function refreshEdition() {
-			var skinData = skin.getSkinData();
-			var jointsData = [];
-			for (j in joints) {
-				for (j2 in skinData.allJoints) {
-					if (j.name == j2.name)
-						jointsData.push(j2);
-				}
-			}
-
-			function recordUndo(oldValues : Array<h3d.anim.Skin.Joint>) {
-				var newValues = cloneSkinData();
-				model.undo.change(Custom((isUndo) -> {
-					for (idx in 0...skinData.allJoints.length)
-						skinData.allJoints[idx] = isUndo ? oldValues[idx] : newValues[idx];
-					skin.setSkinData(skinData);
-					refreshEdition();
-				}));
-			}
-
-			// Find params that are common to the joints that are selected
-			var dynJoints = [for (j in jointsData) Std.downcast(j.subs[0], h3d.anim.Skin.DynamicJoint)];
-			var dynJoin = dynJoints[0];
-			function hasCommonValue(param : String) {
-				return Lambda.foreach(dynJoints, (j) -> Reflect.field(j, param) == Reflect.field(dynJoin, param));
-			}
-
-			var isMixedSelection = Lambda.exists(dynJoints, (j) -> (j != null) != (dynJoin != null));
-			isDynamic.classList.toggle("indeterminate", isMixedSelection);
-			if (!isMixedSelection)
-				isDynamic.checked = dynJoin != null;
-
-			isDynamic.onchange = () -> {
-				var v = isDynamic.checked;
-				var oldValues = cloneSkinData();
-				for (j in jointsData)
-					for (s in j.subs)
-						if (!(Std.isOfType(s, h3d.anim.Skin.DynamicJoint) && v))
-							toggleDynamicJoint(s, v);
-				skin.setSkinData(skinData);
-				recordUndo(oldValues);
-				refreshEdition();
-			};
-
-			// Hide dynamic edition in certain cases
-			var hasLeaf = Lambda.exists(jointsData, (j) -> j.subs[0] == null);
-			element.style.display = hasLeaf ? "none" : "";
-			var isEditable = !isMixedSelection && dynJoin != null;
-			globalParams.style.display = isEditable ? "" : "none";
-			localParams.style.display = isEditable ? "" : "none";
-
-			// Edition of dynamic joints params
-			if (dynJoin != null) {
-				function setParam(param : String, v : Dynamic) {
-					function apply(j : h3d.anim.Skin.Joint) {
-						Reflect.setField(j, param, v);
-						if (isSynced && j.subs != null) {
-							for (s in j.subs)
-								apply(s);
-						}
-					}
-
-					var oldValues = cloneSkinData();
-					for (j in jointsData)
-						for (s in j.subs)
-							apply(s);
-					recordUndo(oldValues);
-				}
-
-				var floatInputs = ["damping" => damping, "resistance" => resistance, "stiffness" => stiffness, "slackness" => slackness];
-				for (param => input in floatInputs) {
-					input.placeholder = "-";
-					input.value = hasCommonValue(param) ? Reflect.field(dynJoin, param) : "";
-					input.onchange = () -> setParam(param, input.valueAsNumber);
-				}
-
-				var isAdditiveCommon = hasCommonValue("additive");
-				additive.classList.toggle("indeterminate", !isAdditiveCommon);
-				if (isAdditiveCommon)
-					additive.checked = dynJoin.additive;
-				additive.onchange = () -> setParam("additive", additive.checked);
-
-				var isLockAxisCommon = hasCommonValue("lockAxis");
-				if (isLockAxisCommon) {
-					lockAxisX.checked = dynJoin.lockAxis.x == 1;
-					lockAxisY.checked = dynJoin.lockAxis.y == 1;
-					lockAxisZ.checked = dynJoin.lockAxis.z == 1;
-				}
-				for (input in [lockAxisX, lockAxisY, lockAxisZ]) {
-					input.classList.toggle("indeterminate", !isLockAxisCommon);
-					input.onchange = () -> {
-						var lockAxis = new h3d.Vector(lockAxisX.checked ? 1 : 0, lockAxisY.checked ? 1 : 0, lockAxisZ.checked ? 1 : 0);
-						setParam("lockAxis", lockAxis);
-					}
-				}
-
-				function refreshForce(force : h3d.Vector) {
-					forceX.valueAsNumber = force.x;
-					forceY.valueAsNumber = force.y;
-					forceZ.valueAsNumber = force.z;
-				}
-
-				refreshForce(dynJoin.globalForce);
-
-				function onForceChanged() {
-					var newGlobalForce = new h3d.Vector(forceX.valueAsNumber, forceY.valueAsNumber, forceZ.valueAsNumber);
-					var oldGlobalForce = new h3d.Vector(0, 0, 0);
-					for (s in skinData.allJoints) {
-						var d = Std.downcast(s, h3d.anim.Skin.DynamicJoint);
-						if (d == null)
-							continue;
-
-						oldGlobalForce.load(d.globalForce);
-						break;
-					}
-
-					function exec(undo) {
-						var force = undo ? oldGlobalForce : newGlobalForce;
-						for (s in skinData.allJoints) {
-							var d = Std.downcast(s, h3d.anim.Skin.DynamicJoint);
-							if (d != null)
-								d.globalForce.load(force);
-						}
-
-						refreshForce(force);
-					}
-					exec(false);
-					model.undo.change(Custom(exec));
-				}
-
-				forceX.onchange = onForceChanged;
-				forceY.onchange = onForceChanged;
-				forceZ.onchange = onForceChanged;
-			}
-		}
-
 		refreshEdition();
+	}
+
+	function refreshScope() {
+		scope.value = model.dynamicJointsScope;
+		var isFolder = model.dynamicJointsScope == DynamicBonesScope.Folder;
+		folderRow.style.display = isFolder ? "" : "none";
+		if (isFolder) {
+			model.dynamicJointsConfFolder ??= findConfigFolder();
+			folderSelect.path = model.dynamicJointsConfFolder == "" ? ide.resourceDir : model.dynamicJointsConfFolder;
+		}
+	}
+
+	function refreshEdition() {
+		// Find params that are common to the joints that are selected
+		var jointsData = getJointsData();
+		var dynJoints = [for (j in jointsData) Std.downcast(j.subs[0], h3d.anim.Skin.DynamicJoint)];
+		var dynJoin = dynJoints[0];
+		function hasCommonValue(param : String) {
+			return Lambda.foreach(dynJoints, (j) -> Reflect.field(j, param) == Reflect.field(dynJoin, param));
+		}
+
+		var isMixedSelection = Lambda.exists(dynJoints, (j) -> (j != null) != (dynJoin != null));
+		isDynamic.classList.toggle("indeterminate", isMixedSelection);
+		if (!isMixedSelection)
+			isDynamic.checked = dynJoin != null;
+
+		// Hide dynamic edition in certain cases
+		var hasLeaf = Lambda.exists(jointsData, (j) -> j.subs[0] == null);
+		element.style.display = hasLeaf ? "none" : "";
+		var isEditable = !isMixedSelection && dynJoin != null;
+		globalParams.style.display = isEditable ? "" : "none";
+		localParams.style.display = isEditable ? "" : "none";
+
+		if (dynJoin == null)
+			return;
+
+		for (param => input in floatInputs)
+			input.value = hasCommonValue(param) ? Reflect.field(dynJoin, param) : "";
+
+		var isAdditiveCommon = hasCommonValue("additive");
+		additive.classList.toggle("indeterminate", !isAdditiveCommon);
+		if (isAdditiveCommon)
+			additive.checked = dynJoin.additive;
+
+		var isLockAxisCommon = hasCommonValue("lockAxis");
+		for (input in lockAxis)
+			input.classList.toggle("indeterminate", !isLockAxisCommon);
+		if (isLockAxisCommon) {
+			lockAxis[0].checked = dynJoin.lockAxis.x == 1;
+			lockAxis[1].checked = dynJoin.lockAxis.y == 1;
+			lockAxis[2].checked = dynJoin.lockAxis.z == 1;
+		}
+
+		refreshForce(dynJoin.globalForce);
+	}
+
+	function refreshForce(value : h3d.Vector) {
+		force[0].valueAsNumber = value.x;
+		force[1].valueAsNumber = value.y;
+		force[2].valueAsNumber = value.z;
+	}
+
+	function onScopeChanged() {
+		var prev = model.dynamicJointsScope;
+		var newScope : DynamicBonesScope = scope.value;
+		model.dynamicJointsScope = newScope;
+		refreshScope();
+		model.undo.change(Custom((undo) -> {
+			model.dynamicJointsScope = undo ? prev : newScope;
+			refreshScope();
+		}));
+	}
+
+	function onFolderChanged() {
+		var prevP = model.dynamicJointsConfFolder;
+		model.dynamicJointsConfFolder = folderSelect.path;
+		var newP = model.dynamicJointsConfFolder;
+		model.undo.change(Custom((undo) -> {
+			model.dynamicJointsConfFolder = undo ? prevP : newP;
+			refreshScope();
+		}));
+	}
+
+	function onSyncChanged() {
+		isSynced = !isSynced;
+		model.globalState.set("dynamic-bones-sync", isSynced);
+	}
+
+	function onDynamicChanged() {
+		var v = isDynamic.checked;
+		var oldValues = cloneSkinData();
+		for (j in getJointsData())
+			for (s in j.subs)
+				if (!(Std.isOfType(s, h3d.anim.Skin.DynamicJoint) && v))
+					toggleDynamicJoint(s, v);
+		skin.setSkinData(skin.getSkinData());
+		recordUndo(oldValues);
+		refreshEdition();
+	}
+
+	function onLockAxisChanged() {
+		var value = new h3d.Vector(lockAxis[0].checked ? 1 : 0, lockAxis[1].checked ? 1 : 0, lockAxis[2].checked ? 1 : 0);
+		setParam("lockAxis", value);
+	}
+
+	function onForceChanged() {
+		var skinData = skin.getSkinData();
+		var newGlobalForce = new h3d.Vector(force[0].valueAsNumber, force[1].valueAsNumber, force[2].valueAsNumber);
+		var oldGlobalForce = new h3d.Vector(0, 0, 0);
+		for (s in skinData.allJoints) {
+			var d = Std.downcast(s, h3d.anim.Skin.DynamicJoint);
+			if (d == null)
+				continue;
+
+			oldGlobalForce.load(d.globalForce);
+			break;
+		}
+
+		function exec(undo) {
+			var value = undo ? oldGlobalForce : newGlobalForce;
+			for (s in skinData.allJoints) {
+				var d = Std.downcast(s, h3d.anim.Skin.DynamicJoint);
+				if (d != null)
+					d.globalForce.load(value);
+			}
+
+			refreshForce(value);
+		}
+		exec(false);
+		model.undo.change(Custom(exec));
+	}
+
+	function setParam(param : String, v : Dynamic) {
+		function apply(j : h3d.anim.Skin.Joint) {
+			Reflect.setField(j, param, v);
+			if (isSynced && j.subs != null) {
+				for (s in j.subs)
+					apply(s);
+			}
+		}
+
+		var oldValues = cloneSkinData();
+		for (j in getJointsData())
+			for (s in j.subs)
+				apply(s);
+		recordUndo(oldValues);
+	}
+
+	function recordUndo(oldValues : Array<h3d.anim.Skin.Joint>) {
+		var skinData = skin.getSkinData();
+		var newValues = cloneSkinData();
+		model.undo.change(Custom((isUndo) -> {
+			for (idx in 0...skinData.allJoints.length)
+				skinData.allJoints[idx] = isUndo ? oldValues[idx] : newValues[idx];
+			skin.setSkinData(skinData);
+			refreshEdition();
+		}));
+	}
+
+	function getJointsData() : Array<h3d.anim.Skin.Joint> {
+		var jointsData = [];
+		for (j in joints) {
+			for (j2 in skin.getSkinData().allJoints) {
+				if (j.name == j2.name)
+					jointsData.push(j2);
+			}
+		}
+		return jointsData;
 	}
 
 	function findConfigFolder() : String {
