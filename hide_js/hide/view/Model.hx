@@ -1565,7 +1565,11 @@ class Model extends FileView {
 
 		var skin = joints[0].skin;
 
-		var dynJointEl = new Element('<div class="group" name="Dynamic bone">
+		// Sync is used to propagate parent changes on children dynamic bones if checked
+		var synced : Bool = globalState.get("dynamic-bones-sync", false);
+
+		var panel = js.Browser.document.createDivElement();
+		hide.html.Html.build(panel, <parent class="group" name="Dynamic bone">
 			<dt>Scope</dt>
 			<dd>
 				<select id="scope">
@@ -1573,13 +1577,13 @@ class Model extends FileView {
 					<option value="file">Model</option>
 				</select>
 			</dd>
-			<div id="scope-select"><dt>Folder</dt><dd id="folder-select"></dd></div>
-			<dt>Apply changes on children</dt><dd><input id="sync-changes" type="checkbox"/></dd>
+			<div id="folder-row"><dt>Folder</dt><dd id="folder"></dd></div>
+			<dt>Apply changes on children</dt><dd><input id="sync-changes" type="checkbox" checked={synced}/></dd>
 			<div class="group dynamic-edition" name="Global parameters">
 				<dt>Force</dt><dd class="vector"><input id="force-x" type="number"/><input id="force-y" type="number"/><input id="force-z" type="number"/></dd>
 			</div>
 			<div class="group" name="Local parameters">
-				<dt>Is Dynamic</dt><dd><input id="dynamic" type="checkbox"/></dd>
+				<dt>Is Dynamic</dt><dd><input id="is-dynamic" type="checkbox"/></dd>
 				<div class="dynamic-edition">
 					<dt title="Should dynamic movement be applied on existing animation movement or not">Additive</dt><dd><input type="checkbox" id="additive"/></dd>
 					<dt title="Lock axis">Lock axis</dt><dd class="checkboxs"><label>X</label><input type="checkbox" id="lockAxisX"/><label>Y</label><input type="checkbox" id="lockAxisY"/><label>Z</label><input type="checkbox" id="lockAxisZ"/></dd>
@@ -1589,15 +1593,12 @@ class Model extends FileView {
 					<dt title="Elasticity of the bone">Slackness</dt><dd><input id="slackness" type="number" step="0.1" min="0" max="1"/></dd>
 				</div>
 			</div>
-		</div>');
+		</parent>);
+		var dynJointEl = new Element(panel);
 
-		// Sync is used to propagate parent changes on children dynamic bones if checked
-		var synced : Bool = globalState.get("dynamic-bones-sync", false);
-
-		var scopeSelect = dynJointEl.find("#scope-select");
 		var folderSelect = new hide.comp.FileSelect(null, null, null);
 		folderSelect.directory = true;
-		folderSelect.element.appendTo(dynJointEl.find("#folder-select"));
+		folder.append(folderSelect.element.get(0));
 
 		function findConfigFolder() : String {
 			var dir = state.path;
@@ -1611,11 +1612,11 @@ class Model extends FileView {
 			return null;
 		}
 
-		var scope = dynJointEl.find("#scope");
 		function refreshScope() {
-			scope.val(dynamicJointsScope);
-			scopeSelect.toggle(dynamicJointsScope == DynamicBonesScope.Folder);
-			if (dynamicJointsScope == DynamicBonesScope.Folder) {
+			scope.value = dynamicJointsScope;
+			var isFolder = dynamicJointsScope == DynamicBonesScope.Folder;
+			folderRow.style.display = isFolder ? "" : "none";
+			if (isFolder) {
 				dynamicJointsConfFolder ??= findConfigFolder();
 				folderSelect.path = dynamicJointsConfFolder == "" ? ide.resourceDir : dynamicJointsConfFolder;
 			}
@@ -1641,24 +1642,21 @@ class Model extends FileView {
 		}
 		refreshScope();
 
-		scope.on("change", function(e) {
+		scope.onchange = () -> {
 			var prev = dynamicJointsScope;
-			var newScope : DynamicBonesScope = scope.val();
+			var newScope : DynamicBonesScope = scope.value;
 			dynamicJointsScope = newScope;
 			refreshScope();
 			undo.change(Custom((undo) -> {
 				dynamicJointsScope = undo ? prev : newScope;
 				refreshScope();
 			}));
-		});
+		}
 
-		var syncEl = dynJointEl.find("#sync-changes");
-		syncEl.get(0).toggleAttribute('checked', synced);
-		syncEl.change(function(e) {
+		syncChanges.onchange = () -> {
 			synced = !synced;
 			globalState.set("dynamic-bones-sync", synced);
-		});
-
+		}
 
 		function refreshEdition() {
 			var skinData = skin.getSkinData();
@@ -1756,7 +1754,7 @@ class Model extends FileView {
 			}
 
 			var isMixedSelection = Lambda.exists(dynJoints, (j) -> (j != null) != (dynJoin != null));
-			var isDynEl = dynJointEl.find("#dynamic");
+			var isDynEl = dynJointEl.find("#is-dynamic");
 			isDynEl.toggleClass("indeterminate", isMixedSelection);
 			if (!isMixedSelection)
 				isDynEl.prop("checked", dynJoin != null);
