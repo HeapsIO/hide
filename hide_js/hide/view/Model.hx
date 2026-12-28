@@ -1,7 +1,7 @@
 package hide.view;
 
 private enum abstract DynamicBonesScope(String) from String to String {
-	var Model = "model";
+	var File = "file";
 	var Folder = "folder";
 }
 
@@ -1570,7 +1570,7 @@ class Model extends FileView {
 			<dd>
 				<select id="scope">
 					<option value="folder">Folder</option>
-					<option value="model">Model</option>
+					<option value="file">Model</option>
 				</select>
 			</dd>
 			<div id="scope-select"><dt>Folder</dt><dd id="folder-select"></dd></div>
@@ -1633,7 +1633,7 @@ class Model extends FileView {
 
 		// Initialize scope
 		if (dynamicJointsScope == null) {
-			dynamicJointsScope = DynamicBonesScope.Model;
+			dynamicJointsScope = DynamicBonesScope.File;
 			var defaultConf = h3d.prim.ModelDatabase.current.getDefaultDynamicBonesConfig(ide.getDirPath(state.path));
 			var conf = @:privateAccess h3d.prim.ModelDatabase.current.getModelData(ide.getDirPath(state.path), state.path.substr(state.path.lastIndexOf("/") + 1), joints[0].skin.name);
 			if (defaultConf != null && conf?.dynamicBones == null)
