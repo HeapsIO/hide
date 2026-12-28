@@ -1579,12 +1579,12 @@ class Model extends FileView {
 			</dd>
 			<div id="folder-row"><dt>Folder</dt><dd id="folder"></dd></div>
 			<dt>Apply changes on children</dt><dd><input id="sync-changes" type="checkbox" checked={synced}/></dd>
-			<div class="group dynamic-edition" name="Global parameters">
+			<div id="global-params" class="group" name="Global parameters">
 				<dt>Force</dt><dd class="vector"><input id="force-x" type="number"/><input id="force-y" type="number"/><input id="force-z" type="number"/></dd>
 			</div>
 			<div class="group" name="Local parameters">
 				<dt>Is Dynamic</dt><dd><input id="is-dynamic" type="checkbox"/></dd>
-				<div class="dynamic-edition">
+				<div id="local-params">
 					<dt title="Should dynamic movement be applied on existing animation movement or not">Additive</dt><dd><input type="checkbox" id="additive"/></dd>
 					<dt title="Lock axis">Lock axis</dt><dd class="checkboxs"><label>X</label><input type="checkbox" id="lockAxisX"/><label>Y</label><input type="checkbox" id="lockAxisY"/><label>Z</label><input type="checkbox" id="lockAxisZ"/></dd>
 					<dt title="Reduction of the amplitude of the oscillation movement">Damping</dt><dd><input id="damping" type="number" step="0.1" min="0" max="1"/></dd>
@@ -1594,7 +1594,6 @@ class Model extends FileView {
 				</div>
 			</div>
 		</parent>);
-		var dynJointEl = new Element(panel);
 
 		var folderSelect = new hide.comp.FileSelect(null, null, null);
 		folderSelect.directory = true;
@@ -1746,7 +1745,6 @@ class Model extends FileView {
 			}
 
 			// Find params that are common to the joints that are selected
-			var dynFields = ["damping", "resistance", "stiffness", "slackness", "additive", "lockAxis"];
 			var dynJoints = [for (j in jointsData) Std.downcast(j.subs[0], h3d.anim.Skin.DynamicJoint)];
 			var dynJoin = dynJoints[0];
 			function hasCommonValue(param : String) {
@@ -1754,13 +1752,12 @@ class Model extends FileView {
 			}
 
 			var isMixedSelection = Lambda.exists(dynJoints, (j) -> (j != null) != (dynJoin != null));
-			var isDynEl = dynJointEl.find("#is-dynamic");
-			isDynEl.toggleClass("indeterminate", isMixedSelection);
+			isDynamic.classList.toggle("indeterminate", isMixedSelection);
 			if (!isMixedSelection)
-				isDynEl.prop("checked", dynJoin != null);
+				isDynamic.checked = dynJoin != null;
 
-			isDynEl.get(0).onchange = function(e) {
-				var v : Dynamic = isDynEl.is(':checked');
+			isDynamic.onchange = () -> {
+				var v = isDynamic.checked;
 				var oldValues = cloneSkinData();
 				for (j in jointsData)
 					for (s in j.subs)
@@ -1772,83 +1769,67 @@ class Model extends FileView {
 			};
 
 			// Hide dynamic edition in certain cases
-			dynJointEl.show();
-			dynJointEl.find(".dynamic-edition").show();
-			if (isMixedSelection || dynJoin == null)
-				dynJointEl.find(".dynamic-edition").hide();
-			for (j in jointsData)
-				if (j?.subs[0] == null)
-					dynJointEl.hide();
+			var hasLeaf = Lambda.exists(jointsData, (j) -> j.subs[0] == null);
+			panel.style.display = hasLeaf ? "none" : "";
+			var isEditable = !isMixedSelection && dynJoin != null;
+			globalParams.style.display = isEditable ? "" : "none";
+			localParams.style.display = isEditable ? "" : "none";
 
 			// Edition of dynamic joints params
 			if (dynJoin != null) {
-				for (param in dynFields) {
-					var el = dynJointEl.find('#$param');
-					var isBoolean = el.is(':checkbox');
-					var isCommon = hasCommonValue(param);
-					var value : Dynamic = Reflect.field(dynJoin, param);
-					if (param == "lockAxis") {
-						for (f in ["X", "Y", "Z"]) {
-							el = dynJointEl.find('#$param'+f);
-							el.toggleClass("indeterminate", !isCommon);
-							if (isCommon)
-								el.prop("checked", Reflect.field(value, f.toLowerCase()) == 1);
-						}
-					}
-					else if (isBoolean) {
-						el.toggleClass("indeterminate", !isCommon);
-						if (isCommon)
-							el.prop("checked", value);
-					}
-					else {
-						el.attr("placeholder", "-");
-						el.val(isCommon ? value : "");
-					}
-
-					function onChange(e) {
-						function apply(j : h3d.anim.Skin.Joint, param : String, v : Dynamic) {
-							Reflect.setField(j, param, v);
-							if (synced && j.subs != null) {
-								for (s in j.subs)
-									apply(s, param, v);
-							}
-						}
-
-						var v : Dynamic = isBoolean ? el.is(':checked') : Std.parseFloat(el.val());
-						if (param == "lockAxis") {
-							v = new h3d.Vector(dynJointEl.find("#lockAxisX").is(':checked') ? 1 : 0,
-							dynJointEl.find("#lockAxisY").is(':checked') ? 1 : 0,
-							dynJointEl.find("#lockAxisZ").is(':checked') ? 1 : 0);
-						}
-
-						var oldValues = cloneSkinData();
-						for (j in jointsData)
+				function setParam(param : String, v : Dynamic) {
+					function apply(j : h3d.anim.Skin.Joint) {
+						Reflect.setField(j, param, v);
+						if (synced && j.subs != null) {
 							for (s in j.subs)
-								apply(s, param, v);
-						recordUndo(oldValues);
-					}
-
-					if (param == "lockAxis") {
-						for (f in ["X", "Y", "Z"]) {
-							el = dynJointEl.find('#$param'+f);
-							el.get(0).onchange = onChange;
+								apply(s);
 						}
 					}
-					else {
-						el.get(0).onchange = onChange;
+
+					var oldValues = cloneSkinData();
+					for (j in jointsData)
+						for (s in j.subs)
+							apply(s);
+					recordUndo(oldValues);
+				}
+
+				var floatInputs = ["damping" => damping, "resistance" => resistance, "stiffness" => stiffness, "slackness" => slackness];
+				for (param => input in floatInputs) {
+					input.placeholder = "-";
+					input.value = hasCommonValue(param) ? Reflect.field(dynJoin, param) : "";
+					input.onchange = () -> setParam(param, input.valueAsNumber);
+				}
+
+				var isAdditiveCommon = hasCommonValue("additive");
+				additive.classList.toggle("indeterminate", !isAdditiveCommon);
+				if (isAdditiveCommon)
+					additive.checked = dynJoin.additive;
+				additive.onchange = () -> setParam("additive", additive.checked);
+
+				var isLockAxisCommon = hasCommonValue("lockAxis");
+				if (isLockAxisCommon) {
+					lockAxisX.checked = dynJoin.lockAxis.x == 1;
+					lockAxisY.checked = dynJoin.lockAxis.y == 1;
+					lockAxisZ.checked = dynJoin.lockAxis.z == 1;
+				}
+				for (input in [lockAxisX, lockAxisY, lockAxisZ]) {
+					input.classList.toggle("indeterminate", !isLockAxisCommon);
+					input.onchange = () -> {
+						var lockAxis = new h3d.Vector(lockAxisX.checked ? 1 : 0, lockAxisY.checked ? 1 : 0, lockAxisZ.checked ? 1 : 0);
+						setParam("lockAxis", lockAxis);
 					}
 				}
 
-				var forceEl = dynJointEl.find(".vector");
-				var xEl = forceEl.find("#force-x");
-				xEl.val(dynJoin.globalForce.x);
-				var yEl = forceEl.find("#force-y");
-				yEl.val(dynJoin.globalForce.y);
-				var zEl = forceEl.find("#force-z");
-				zEl.val(dynJoin.globalForce.z);
+				function refreshForce(force : h3d.Vector) {
+					forceX.valueAsNumber = force.x;
+					forceY.valueAsNumber = force.y;
+					forceZ.valueAsNumber = force.z;
+				}
+
+				refreshForce(dynJoin.globalForce);
 
 				function onForceChanged() {
-					var newGlobalForce = new h3d.Vector(Std.parseFloat(xEl.val()), Std.parseFloat(yEl.val()), Std.parseFloat(zEl.val()));
+					var newGlobalForce = new h3d.Vector(forceX.valueAsNumber, forceY.valueAsNumber, forceZ.valueAsNumber);
 					var oldGlobalForce = new h3d.Vector(0, 0, 0);
 					for (s in skinData.allJoints) {
 						var d = Std.downcast(s, h3d.anim.Skin.DynamicJoint);
@@ -1867,23 +1848,21 @@ class Model extends FileView {
 								d.globalForce.load(force);
 						}
 
-						xEl.val(force.x);
-						yEl.val(force.y);
-						zEl.val(force.z);
+						refreshForce(force);
 					}
 					exec(false);
 					sceneEditor.properties.undo.change(Custom(exec));
 				}
 
-				xEl.get(0).onchange = onForceChanged;
-				yEl.get(0).onchange = onForceChanged;
-				zEl.get(0).onchange = onForceChanged;
+				forceX.onchange = onForceChanged;
+				forceY.onchange = onForceChanged;
+				forceZ.onchange = onForceChanged;
 			}
 		}
 
 		refreshEdition();
 
-		sceneEditor.properties.add(dynJointEl, null, function(pname) {});
+		sceneEditor.properties.add(new Element(panel), null, function(pname) {});
 	}
 
 
