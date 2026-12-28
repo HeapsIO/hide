@@ -8,12 +8,18 @@ enum abstract DynamicBonesScope(String) from String to String {
 class DynamicBonesEditor {
 	public var element(default, null) : js.html.Element;
 
+	var ide : hide.Ide;
+	var model : hide.view.Model;
+	var skin : h3d.scene.Skin;
+	var isSynced : Bool;
+
 	public function new(model : hide.view.Model, joints : Array<h3d.scene.Skin.Joint>) {
-		var ide = hide.Ide.inst;
-		var skin = joints[0].skin;
+		ide = hide.Ide.inst;
+		this.model = model;
+		skin = joints[0].skin;
 
 		// Sync is used to propagate parent changes on children dynamic bones if checked
-		var synced : Bool = model.globalState.get("dynamic-bones-sync", false);
+		isSynced = model.globalState.get("dynamic-bones-sync", false);
 
 		element = js.Browser.document.createDivElement();
 		hide.html.Html.build(element, <parent class="group" name="Dynamic bone">
@@ -25,7 +31,7 @@ class DynamicBonesEditor {
 				</select>
 			</dd>
 			<div id="folder-row"><dt>Folder</dt><dd id="folder"></dd></div>
-			<dt>Apply changes on children</dt><dd><input id="sync-changes" type="checkbox" checked={synced}/></dd>
+			<dt>Apply changes on children</dt><dd><input id="sync-changes" type="checkbox" checked={isSynced}/></dd>
 			<div id="global-params" class="group" name="Global parameters">
 				<dt>Force</dt><dd class="vector"><input id="force-x" type="number"/><input id="force-y" type="number"/><input id="force-z" type="number"/></dd>
 			</div>
@@ -45,18 +51,6 @@ class DynamicBonesEditor {
 		var folderSelect = new FileSelect(null, null, null);
 		folderSelect.directory = true;
 		folder.append(folderSelect.element.get(0));
-
-		function findConfigFolder() : String {
-			var dir = model.state.path;
-			do {
-				dir = ide.getDirPath(dir);
-				var content = @:privateAccess h3d.prim.ModelDatabase.current.getRootData(dir);
-				var defaultConf : h3d.prim.ModelDatabase.ModelProps = Reflect.field(content, h3d.prim.ModelDatabase.DEFAULT_CONFIG_ENTRY);
-				if (defaultConf?.dynamicBones != null)
-					return dir;
-			} while (dir != "");
-			return null;
-		}
 
 		function refreshScope() {
 			scope.value = model.dynamicJointsScope;
@@ -100,8 +94,8 @@ class DynamicBonesEditor {
 		}
 
 		syncChanges.onchange = () -> {
-			synced = !synced;
-			model.globalState.set("dynamic-bones-sync", synced);
+			isSynced = !isSynced;
+			model.globalState.set("dynamic-bones-sync", isSynced);
 		}
 
 		function refreshEdition() {
@@ -114,24 +108,6 @@ class DynamicBonesEditor {
 				}
 			}
 
-			function cloneSkinData() {
-				var clone = skinData.allJoints.copy();
-				for (idx in 0...skinData.allJoints.length) {
-					clone[idx] = Type.createInstance(Type.getClass(clone[idx]), []);
-					for (f in Reflect.fields(skinData.allJoints[idx]))
-						Reflect.setField(clone[idx], f, Reflect.field(skinData.allJoints[idx], f));
-				}
-
-				for (idx in 0...skinData.allJoints.length) {
-					clone[idx].parent = clone[skinData.allJoints.indexOf(skinData.allJoints[idx].parent)];
-					if (skinData.allJoints[idx].subs == null)
-						continue;
-					clone[idx].subs = [for (s in skinData.allJoints[idx].subs) clone[skinData.allJoints.indexOf(s)]];
-				}
-
-				return clone;
-			}
-
 			function recordUndo(oldValues : Array<h3d.anim.Skin.Joint>) {
 				var newValues = cloneSkinData();
 				model.undo.change(Custom((isUndo) -> {
@@ -140,55 +116,6 @@ class DynamicBonesEditor {
 					skin.setSkinData(skinData);
 					refreshEdition();
 				}));
-			}
-
-			function toggleDynamicJoint(j : h3d.anim.Skin.Joint, isDynamic : Bool) {
-				var newJ = isDynamic ? new h3d.anim.Skin.DynamicJoint() : new h3d.anim.Skin.Joint();
-				newJ.index = j.index;
-				newJ.name = j.name;
-				newJ.bindIndex = j.bindIndex;
-				newJ.splitIndex = j.splitIndex;
-				newJ.defMat = j.defMat;
-				newJ.transPos = j.transPos;
-				newJ.parent = j.parent;
-				newJ.follow = j.follow;
-				newJ.subs = j.subs;
-				newJ.offsets = j.offsets;
-				newJ.offsetRay = j.offsetRay;
-				newJ.retargetAnim = j.retargetAnim;
-				skinData.allJoints[j.index] = newJ;
-
-				var idx = j.parent?.subs.indexOf(j);
-				j.parent?.subs.remove(j);
-				j.parent?.subs.insert(idx, newJ);
-				if (j.subs != null)
-					for (sub in j.subs)
-						sub.parent = newJ;
-
-				if (!isDynamic) {
-					// Dynamic bone can't exist with a non-dynamic parent. Check
-					// whether or not a sibling bone is dynamic too (meaning that
-					// we can't set parent to static bone)
-
-					if (j.parent != null) {
-						for (idx in 0...j.parent.subs.length) {
-							if (Std.isOfType(j.parent.subs[idx], h3d.anim.Skin.DynamicJoint))
-								toggleDynamicJoint(j.parent.subs[idx], isDynamic);
-						}
-
-						if (Std.isOfType(j.parent, h3d.anim.Skin.DynamicJoint))
-							toggleDynamicJoint(j.parent, isDynamic);
-					}
-
-					if (synced) {
-						for (idx in 0...j.subs.length)
-							toggleDynamicJoint(j.subs[idx], isDynamic);
-					}
-				}
-				else {
-					for (idx in 0...j.subs.length)
-						toggleDynamicJoint(j.subs[idx], isDynamic);
-				}
 			}
 
 			// Find params that are common to the joints that are selected
@@ -227,7 +154,7 @@ class DynamicBonesEditor {
 				function setParam(param : String, v : Dynamic) {
 					function apply(j : h3d.anim.Skin.Joint) {
 						Reflect.setField(j, param, v);
-						if (synced && j.subs != null) {
+						if (isSynced && j.subs != null) {
 							for (s in j.subs)
 								apply(s);
 						}
@@ -308,5 +235,85 @@ class DynamicBonesEditor {
 		}
 
 		refreshEdition();
+	}
+
+	function findConfigFolder() : String {
+		var dir = model.state.path;
+		do {
+			dir = ide.getDirPath(dir);
+			var content = @:privateAccess h3d.prim.ModelDatabase.current.getRootData(dir);
+			var defaultConf : h3d.prim.ModelDatabase.ModelProps = Reflect.field(content, h3d.prim.ModelDatabase.DEFAULT_CONFIG_ENTRY);
+			if (defaultConf?.dynamicBones != null)
+				return dir;
+		} while (dir != "");
+		return null;
+	}
+
+	function cloneSkinData() : Array<h3d.anim.Skin.Joint> {
+		var skinData = skin.getSkinData();
+		var clone = skinData.allJoints.copy();
+		for (idx in 0...skinData.allJoints.length) {
+			clone[idx] = Type.createInstance(Type.getClass(clone[idx]), []);
+			for (f in Reflect.fields(skinData.allJoints[idx]))
+				Reflect.setField(clone[idx], f, Reflect.field(skinData.allJoints[idx], f));
+		}
+
+		for (idx in 0...skinData.allJoints.length) {
+			clone[idx].parent = clone[skinData.allJoints.indexOf(skinData.allJoints[idx].parent)];
+			if (skinData.allJoints[idx].subs == null)
+				continue;
+			clone[idx].subs = [for (s in skinData.allJoints[idx].subs) clone[skinData.allJoints.indexOf(s)]];
+		}
+
+		return clone;
+	}
+
+	function toggleDynamicJoint(j : h3d.anim.Skin.Joint, isDynamic : Bool) {
+		var newJ = isDynamic ? new h3d.anim.Skin.DynamicJoint() : new h3d.anim.Skin.Joint();
+		newJ.index = j.index;
+		newJ.name = j.name;
+		newJ.bindIndex = j.bindIndex;
+		newJ.splitIndex = j.splitIndex;
+		newJ.defMat = j.defMat;
+		newJ.transPos = j.transPos;
+		newJ.parent = j.parent;
+		newJ.follow = j.follow;
+		newJ.subs = j.subs;
+		newJ.offsets = j.offsets;
+		newJ.offsetRay = j.offsetRay;
+		newJ.retargetAnim = j.retargetAnim;
+		skin.getSkinData().allJoints[j.index] = newJ;
+
+		var idx = j.parent?.subs.indexOf(j);
+		j.parent?.subs.remove(j);
+		j.parent?.subs.insert(idx, newJ);
+		if (j.subs != null)
+			for (sub in j.subs)
+				sub.parent = newJ;
+
+		if (!isDynamic) {
+			// Dynamic bone can't exist with a non-dynamic parent. Check
+			// whether or not a sibling bone is dynamic too (meaning that
+			// we can't set parent to static bone)
+
+			if (j.parent != null) {
+				for (idx in 0...j.parent.subs.length) {
+					if (Std.isOfType(j.parent.subs[idx], h3d.anim.Skin.DynamicJoint))
+						toggleDynamicJoint(j.parent.subs[idx], isDynamic);
+				}
+
+				if (Std.isOfType(j.parent, h3d.anim.Skin.DynamicJoint))
+					toggleDynamicJoint(j.parent, isDynamic);
+			}
+
+			if (isSynced) {
+				for (idx in 0...j.subs.length)
+					toggleDynamicJoint(j.subs[idx], isDynamic);
+			}
+		}
+		else {
+			for (idx in 0...j.subs.length)
+				toggleDynamicJoint(j.subs[idx], isDynamic);
+		}
 	}
 }
