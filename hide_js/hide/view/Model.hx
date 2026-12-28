@@ -1756,43 +1756,17 @@ class Model extends FileView {
 
 			// Find params that are common to the joints that are selected
 			var dynFields = ["damping", "resistance", "stiffness", "slackness", "additive", "lockAxis"];
-			var commonProperties : Dynamic = null;
-			for (j in jointsData) {
-				var dyn = Std.downcast(j?.subs[0], h3d.anim.Skin.DynamicJoint);
-				if (commonProperties == null) {
-					commonProperties = {
-						isDynamic: dyn != null,
-						lockAxis: dyn?.lockAxis,
-						damping: dyn?.damping,
-						resistance: dyn?.resistance,
-						stiffness: dyn?.stiffness,
-						slackness: dyn?.slackness,
-						additive: dyn?.additive
-					}
-				}
-				else {
-					for (f in Reflect.fields(commonProperties)) {
-						if (f == "isDynamic") {
-							if ((dyn != null) != Reflect.field(commonProperties, f))
-								Reflect.deleteField(commonProperties, "isDynamic");
-							continue;
-						}
-
-						if (Reflect.field(dyn, f) != Reflect.field(commonProperties, f))
-							Reflect.deleteField(commonProperties, f);
-					}
-				}
+			var dynJoints = [for (j in jointsData) Std.downcast(j.subs[0], h3d.anim.Skin.DynamicJoint)];
+			var dynJoin = dynJoints[0];
+			function hasCommonValue(param : String) {
+				return Lambda.foreach(dynJoints, (j) -> Reflect.field(j, param) == Reflect.field(dynJoin, param));
 			}
 
-			dynJointEl.find("#dynamic");
+			var isMixedSelection = Lambda.exists(dynJoints, (j) -> (j != null) != (dynJoin != null));
 			var isDynEl = dynJointEl.find("#dynamic");
-			if (Reflect.hasField(commonProperties, "isDynamic")) {
-				isDynEl.prop('checked', Reflect.field(commonProperties, "isDynamic"));
-				isDynEl.removeClass("indeterminate");
-			}
-			else {
-				isDynEl.addClass("indeterminate");
-			}
+			isDynEl.toggleClass("indeterminate", isMixedSelection);
+			if (!isMixedSelection)
+				isDynEl.prop("checked", dynJoin != null);
 
 			isDynEl.get(0).onchange = function(e) {
 				var v : Dynamic = isDynEl.is(':checked');
@@ -1809,51 +1783,35 @@ class Model extends FileView {
 			// Hide dynamic edition in certain cases
 			dynJointEl.show();
 			dynJointEl.find(".dynamic-edition").show();
-			if (!Reflect.field(commonProperties, "isDynamic"))
+			if (isMixedSelection || dynJoin == null)
 				dynJointEl.find(".dynamic-edition").hide();
 			for (j in jointsData)
 				if (j?.subs[0] == null)
 					dynJointEl.hide();
 
 			// Edition of dynamic joints params
-			var dynJoin = Std.downcast(jointsData[0]?.subs[0], h3d.anim.Skin.DynamicJoint);
 			if (dynJoin != null) {
 				for (param in dynFields) {
 					var el = dynJointEl.find('#$param');
 					var isBoolean = el.is(':checkbox');
-					if (Reflect.hasField(commonProperties, param)) {
-						if (param == "lockAxis") {
-							for (f in ["X", "Y", "Z"]) {
-								el = dynJointEl.find('#$param'+f);
-								el.prop("checked", Reflect.field(Reflect.field(dynJoin, param), f.toLowerCase()) == 1);
-								el.removeClass("indeterminate");
-							}
-						}
-						else {
-							if (isBoolean) {
-								el.prop("checked", Reflect.field(dynJoin, param));
-								el.removeClass("indeterminate");
-							}
-							else
-								el.val(Reflect.field(dynJoin, param));
+					var isCommon = hasCommonValue(param);
+					var value : Dynamic = Reflect.field(dynJoin, param);
+					if (param == "lockAxis") {
+						for (f in ["X", "Y", "Z"]) {
+							el = dynJointEl.find('#$param'+f);
+							el.toggleClass("indeterminate", !isCommon);
+							if (isCommon)
+								el.prop("checked", Reflect.field(value, f.toLowerCase()) == 1);
 						}
 					}
+					else if (isBoolean) {
+						el.toggleClass("indeterminate", !isCommon);
+						if (isCommon)
+							el.prop("checked", value);
+					}
 					else {
-						if (param == "lockAxis") {
-							for (f in ["X", "Y", "Z"]) {
-								el = dynJointEl.find('#$param'+f);
-								el.addClass("indeterminate");
-							}
-						}
-						else {
-							if (isBoolean) {
-								el.addClass("indeterminate");
-							}
-							else {
-								el.attr("placeholder", "-");
-								el.val("");
-							}
-						}
+						el.attr("placeholder", "-");
+						el.val(isCommon ? value : "");
 					}
 
 					function onChange(e) {
