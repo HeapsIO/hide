@@ -1594,33 +1594,25 @@ class Model extends FileView {
 		folderSelect.directory = true;
 		folderSelect.element.appendTo(dynJointEl.find("#folder-select"));
 
+		function findConfigFolder() : String {
+			var dir = state.path;
+			do {
+				dir = ide.getDirPath(dir);
+				var content = @:privateAccess h3d.prim.ModelDatabase.current.getRootData(dir);
+				var defaultConf : h3d.prim.ModelDatabase.ModelProps = Reflect.field(content, h3d.prim.ModelDatabase.DEFAULT_CONFIG_ENTRY);
+				if (defaultConf?.dynamicBones != null)
+					return dir;
+			} while (dir != "");
+			return null;
+		}
+
+		var scope = dynJointEl.find("#scope");
 		function refreshScope() {
-			scopeSelect.show();
-			if (dynamicJointsScope == "model")
-				scopeSelect.hide();
-			else {
-				if (dynamicJointsConfFolder == null) {
-					var dir = ide.getPath(state.path.substr(0, state.path.lastIndexOf("/")));
-					var p = dir + "/" + h3d.prim.ModelDatabase.FILE_NAME;
-
-					var data : Dynamic = null;
-					if (sys.FileSystem.exists(p))
-						data = haxe.Json.parse(sys.io.File.getContent(p));
-					var defaultConf : h3d.prim.ModelDatabase.ModelProps = Reflect.field(data, h3d.prim.ModelDatabase.DEFAULT_CONFIG_ENTRY);
-					while (defaultConf?.dynamicBones == null) {
-						dir = dir.substr(0, dir.lastIndexOf("/"));
-						if (dir == ide.projectDir) {
-							dir = null;
-							break;
-						}
-						p = dir + "/" + h3d.prim.ModelDatabase.FILE_NAME;
-						data = sys.FileSystem.exists(p) ? haxe.Json.parse(sys.io.File.getContent(p)) : null;
-						defaultConf = Reflect.field(data, h3d.prim.ModelDatabase.DEFAULT_CONFIG_ENTRY);
-					}
-
-					dynamicJointsConfFolder = dir == null ? null : ide.makeRelative(dir);
-				}
-				folderSelect.path = dynamicJointsConfFolder;
+			scope.val(dynamicJointsScope);
+			scopeSelect.toggle(dynamicJointsScope == "folder");
+			if (dynamicJointsScope == "folder") {
+				dynamicJointsConfFolder ??= findConfigFolder();
+				folderSelect.path = dynamicJointsConfFolder == "" ? ide.resourceDir : dynamicJointsConfFolder;
 			}
 		}
 
@@ -1644,17 +1636,13 @@ class Model extends FileView {
 		}
 		refreshScope();
 
-		var scope = dynJointEl.find("#scope");
-		scope.val(dynamicJointsScope);
 		scope.on("change", function(e) {
 			var prev = dynamicJointsScope;
 			var newScope = scope.val();
 			dynamicJointsScope = newScope;
-			scopeSelect.hide();
 			refreshScope();
 			undo.change(Custom((undo) -> {
-				scope.val(undo ? prev : newScope);
-				dynamicJointsScope = scope.val();
+				dynamicJointsScope = undo ? prev : newScope;
 				refreshScope();
 			}));
 		});
