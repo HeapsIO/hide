@@ -1,5 +1,30 @@
 package hide.view;
 
+private enum abstract DynamicBonesScope(String) from String to String {
+	var Model = "model";
+	var Folder = "folder";
+}
+
+private enum abstract CollisionMode(Int) from Int to Int {
+	var Default = 0;
+	var None    = 1;
+	var Auto    = 2;
+	var Mesh    = 3;
+	var Shapes  = 4;
+	var Count   = 5;
+
+	public function toString() {
+		return switch (this) {
+			case Default: "Default";
+			case None: "None";
+			case Auto: "Auto";
+			case Mesh: "Mesh";
+			case Shapes: "Shapes";
+			default: "Undefined";
+		}
+	}
+}
+
 class CollisionSettings {
 	public var mode : Int;
 	public var params : hxd.fmt.fbx.HMDOut.CollideParams;
@@ -180,26 +205,6 @@ class CollisionSettings {
 	}
 }
 
-private enum abstract CollisionMode(Int) from Int to Int {
-	var Default = 0;
-	var None    = 1;
-	var Auto    = 2;
-	var Mesh    = 3;
-	var Shapes  = 4;
-	var Count   = 5;
-
-	public function toString() {
-		return switch (this) {
-			case Default: "Default";
-			case None: "None";
-			case Auto: "Auto";
-			case Mesh: "Mesh";
-			case Shapes: "Shapes";
-			default: "Undefined";
-		}
-	}
-}
-
 @:access(hide.view.Model)
 @:allow(hide.view.Model)
 class ModelSceneEditor extends hide.comp.SceneEditor {
@@ -318,6 +323,7 @@ class Model extends FileView {
 	static var KEY_PREVIEW_MODEL = "AnimPreviewModel";
 	static var TREES_DEFAULT_SIZE = 300;
 	static var INSPECTOR_DEFAULT_SIZE = 320;
+	static var LOD_POW : Float = 0.3;
 
 	var tools : hide.comp.Toolbar;
 	var obj : h3d.scene.Object;
@@ -351,6 +357,12 @@ class Model extends FileView {
 	var shader2 = new h3d.shader.FixedColor(0xff8000);
 
 	var shapesEditor = new Map<String, hide.comp.ShapeEditor>();
+
+	var def = false;
+
+	var selectedMesh : h3d.scene.Mesh = null;
+	var dynamicJointsScope : DynamicBonesScope = null;
+	var dynamicJointsConfFolder : String = null;
 
 	override function onDisplay() {
 		animPicker = null;
@@ -531,7 +543,7 @@ class Model extends FileView {
 			@:privateAccess hxd.res.Loader.currentInstance.cache.remove(path);
 			needRefresh = true;
 
-			if (dynamicJointsScope == "folder" && input.skin != null) @:privateAccess {
+			if (dynamicJointsScope == DynamicBonesScope.Folder && input.skin != null) @:privateAccess {
 				var database = h3d.prim.ModelDatabase.current;
 				var bonesField = h3d.prim.ModelDatabase.DYN_BONES_CONFIG;
 				var defaultField = h3d.prim.ModelDatabase.DEFAULT_CONFIG_ENTRY;
@@ -641,13 +653,6 @@ class Model extends FileView {
 		];
 		return menu.concat(arr);
 	}
-
-	// Scene tree bindings
-	var def = false;
-	static var lodPow : Float = 0.3;
-	var selectedMesh : h3d.scene.Mesh = null;
-	var dynamicJointsScope : String = null;
-	var dynamicJointsConfFolder : String = null;
 
 	function onTreeSelectionChanged(elts : Array<Dynamic>) {
 		function canMultiEdit<T>(cl : Class<T>) {
@@ -897,12 +902,12 @@ class Model extends FileView {
 
 			function getLodRatioFromPx(px : Float) {
 				var ratio = 1.0 - (px / lodsEl.find(".line").width());
-				return Math.pow(ratio, 1.0 / lodPow) * getLodRatioFromIdx(0);
+				return Math.pow(ratio, 1.0 / LOD_POW) * getLodRatioFromIdx(0);
 			}
 
 			function getLodRatioPowedFromIdx(idx : Int) {
-				var prev = hxd.Math.pow(getLodRatioFromIdx(idx) / getLodRatioFromIdx(0) , lodPow);
-				var current = hxd.Math.pow(getLodRatioFromIdx(idx+1) / getLodRatioFromIdx(0), lodPow);
+				var prev = hxd.Math.pow(getLodRatioFromIdx(idx) / getLodRatioFromIdx(0) , LOD_POW);
+				var current = hxd.Math.pow(getLodRatioFromIdx(idx+1) / getLodRatioFromIdx(0), LOD_POW);
 				return Math.max(prev - current, 0);
 			}
 
@@ -1609,8 +1614,8 @@ class Model extends FileView {
 		var scope = dynJointEl.find("#scope");
 		function refreshScope() {
 			scope.val(dynamicJointsScope);
-			scopeSelect.toggle(dynamicJointsScope == "folder");
-			if (dynamicJointsScope == "folder") {
+			scopeSelect.toggle(dynamicJointsScope == DynamicBonesScope.Folder);
+			if (dynamicJointsScope == DynamicBonesScope.Folder) {
 				dynamicJointsConfFolder ??= findConfigFolder();
 				folderSelect.path = dynamicJointsConfFolder == "" ? ide.resourceDir : dynamicJointsConfFolder;
 			}
@@ -1628,17 +1633,17 @@ class Model extends FileView {
 
 		// Initialize scope
 		if (dynamicJointsScope == null) {
-			dynamicJointsScope = "model";
+			dynamicJointsScope = DynamicBonesScope.Model;
 			var defaultConf = h3d.prim.ModelDatabase.current.getDefaultDynamicBonesConfig(ide.getDirPath(state.path));
 			var conf = @:privateAccess h3d.prim.ModelDatabase.current.getModelData(ide.getDirPath(state.path), state.path.substr(state.path.lastIndexOf("/") + 1), joints[0].skin.name);
 			if (defaultConf != null && conf?.dynamicBones == null)
-				dynamicJointsScope = "folder";
+				dynamicJointsScope = DynamicBonesScope.Folder;
 		}
 		refreshScope();
 
 		scope.on("change", function(e) {
 			var prev = dynamicJointsScope;
-			var newScope = scope.val();
+			var newScope : DynamicBonesScope = scope.val();
 			dynamicJointsScope = newScope;
 			refreshScope();
 			undo.change(Custom((undo) -> {
@@ -2354,7 +2359,7 @@ class Model extends FileView {
 				var line = sceneEditor.properties.element.find(".line");
 				var cursor = sceneEditor.properties.element.find(".cursor");
 				if (cursor.length > 0) {
-					cursor?.css({left: '${line.position().left + line.width() * hxd.Math.clamp((1 - hxd.Math.pow(screenRatio / maxLod, lodPow)), 0, 1)}px'});
+					cursor?.css({left: '${line.position().left + line.width() * hxd.Math.clamp((1 - hxd.Math.pow(screenRatio / maxLod, LOD_POW)), 0, 1)}px'});
 					cursor?.find(".ratio").text('${round(hxd.Math.max(screenRatio * 100, 0), 2)}%');
 				}
 
