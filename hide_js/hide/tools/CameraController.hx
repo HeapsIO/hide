@@ -249,6 +249,7 @@ class FPSController extends CameraControllerBase {
 				else {
 					camSpeed *= 1.1;
 				}
+				e.propagate = false;
 			}
 		case EPush:
 			sceneEditor.view.keys.pushDisable();
@@ -258,6 +259,7 @@ class FPSController extends CameraControllerBase {
 			pushStartX = pushX = e.relX;
 			pushStartY = pushY = e.relY;
 			startPush = new h2d.col.Point(pushX, pushY);
+			@:privateAccess scene.events.startCapture(onEvent);
 			@:privateAccess scene.window.mouseMode = AbsoluteUnbound(true);
 		case ERelease, EReleaseOutside:
 			if (pushing != -1) {
@@ -269,6 +271,7 @@ class FPSController extends CameraControllerBase {
 				if( e.kind == ERelease && haxe.Timer.stamp() - pushTime < 0.2 && hxd.Math.distance(e.relX - pushStartX,e.relY - pushStartY) < 5 )
 					onClick(e);
 				@:privateAccess scene.window.mouseMode = Absolute;
+				@:privateAccess scene.events.stopCapture();
 			}
 		case EMove:
 			switch( pushing ) {
