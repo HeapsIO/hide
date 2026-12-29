@@ -430,7 +430,8 @@ class Prefab extends hide.view.FileView {
 			treeColumn.setAttribute("size", "" + ide.globalState.get("sceneEditor.treeWidth", 300));
 			partition.moveBefore(treeColumn, propsSplit);
 		}
-		columnLayoutToggle?.icon = val ? HideRes.icon.split_vertical.entry.path : HideRes.icon.split_horizontal.entry.path;
+		if( columnLayoutToggle != null )
+			columnLayoutToggle.icon = val ? HideRes.icon.split_vertical.entry.path : HideRes.icon.split_horizontal.entry.path;
 		ide.globalState.set("sceneEditor.colsCombined", val);
 		@:privateAccess if( scene.window != null) scene.window.checkResize();
 	}
