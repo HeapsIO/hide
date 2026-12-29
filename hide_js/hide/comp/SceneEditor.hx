@@ -2013,9 +2013,18 @@ class SceneEditor {
 						return false;
 					}
 
-					var idx = tChildren.indexOf(target);
-					if (operation.match(hide.comp.FancyTree.DropOperation.After))
-						idx++;
+					var idx = switch (operation) {
+						case Inside:
+							// reparentElement moves into the refInstance of References in edit mode
+							var ref = Std.downcast(parent, Reference);
+							var newParent = ref != null && ref.editMode != None ? ref.refInstance : parent;
+							newParent.children.length;
+						case After:
+							tChildren.indexOf(target) + 1;
+						case Before:
+							tChildren.indexOf(target);
+					}
+
 					reparentElement(prefabs, parent, idx);
 					refreshTree(targetTree);
 					return true;
