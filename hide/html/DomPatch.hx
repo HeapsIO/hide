@@ -14,6 +14,7 @@ class DomPatch {
 		patch("js.html.ShadowRoot", "shadowRoot");
 		patch("js.html.CSS", "css");
 		patch("js.html.Element", "element");
+		patch("js.html.Window", "window");
 	}
 
 	static function patch(cl : String, name : String) {
@@ -52,6 +53,12 @@ class DomPatch {
 			function replaceChildren(nodes : haxe.extern.Rest<haxe.extern.EitherType<js.html.Node, String>>) : Void;
 			function moveBefore(node : js.html.Node, child : js.html.Node) : Void;
 			function attachInternals() : hide.html.ElementInternals;
+		}).fields);
+	}
+
+	static function window() {
+		return merge((macro class {
+			function queueMicrotask(callback : Void -> Void) : Void;
 		}).fields);
 	}
 

@@ -41,6 +41,8 @@ class Scene extends hide.comp.Component implements h3d.IDrawable {
 
 	public var errorMessageBox : js.html.DivElement;
 	var unFocusedTime = 0.;
+	// since the last render
+	var renderTime = 0.;
 	#if dx12
 	var target : dx.SceneTarget;
 	#end
@@ -193,6 +195,14 @@ class Scene extends hide.comp.Component implements h3d.IDrawable {
 			if( s2d == null ) return;
 			setCurrent();
 			visible = engine.width > 32 && engine.height > 32; // 32x32 when hidden !
+			if( !visible ) {
+				// GPU memory only used by the visible scenes, reallocated by the next render
+				@:privateAccess s3d.ctx.textures.dispose();
+				#if dx12
+				dx.Display.release(canvas);
+				#end
+			}
+
 			s2d.scaleMode = Resize; // setter call
 			onResize();
 
@@ -399,11 +409,20 @@ class Scene extends hide.comp.Component implements h3d.IDrawable {
 		errorThisFrame = false;
 		setCurrent();
 		sevents.checkEvents();
-		s2d.setElapsedTime(dt);
-		s3d.setElapsedTime(dt);
+		renderTime += dt;
+		s2d.setElapsedTime(renderTime);
+		s3d.setElapsedTime(renderTime);
 		for( f in listeners )
 			f(dt);
 		onUpdate(dt);
+		#if dx12
+		if( !dx.Display.canRender(canvas, target.output) ) {
+			// the error of the last render remains
+			errorThisFrame = currentError != null;
+			return;
+		}
+		#end
+		renderTime = 0;
 		#if dx12
 		// the driver is shared by the scenes : rendered into the output texture, displayed in the canvas.
 		target.bind();
@@ -413,9 +432,7 @@ class Scene extends hide.comp.Component implements h3d.IDrawable {
 			render(e);
 			e.popTarget();
 		}});
-		dx.Display.copy(canvas, target.output);
-		engine.driver.present();
-		dx.Display.draw(canvas);
+		dx.Display.display(canvas, target.output);
 		@:privateAccess hxd.System.lastPresentTime = @:privateAccess engine.lastTime;
 		#else
 		engine.render(this);

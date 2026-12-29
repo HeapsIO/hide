@@ -3,16 +3,23 @@ package dx;
 import dx.Dx12;
 
 private class Target {
+	// one written by the GPU, one read by WebGPU, one for the next frame
+	public static inline var COUNT = 3;
+
 	public var width : Int;
 	public var height : Int;
 	public var textures : Array<GpuResource> = [];
 	public var imports : Array<Dynamic> = [];
-	// read by WebGPU work not completed yet : neither overwritten nor released
-	public var busy = [false, false];
+	// written by the GPU, or read by WebGPU work not completed yet : not overwritten
+	public var busy = [for( _ in 0...COUNT ) false];
 	// written this frame, -1 when the frame is skipped
 	public var current = -1;
+	public var displayed = false;
+	public var released = false;
 	// Display.generation at creation : recreated with the device
 	public var gen : Int;
+	// same with the device of the driver
+	public var driverGen = h3d.impl.DX12Driver.generation;
 	public function new( width, height, gen ) {
 		this.width = width;
 		this.height = height;
@@ -20,10 +27,14 @@ private class Target {
 	}
 }
 
+private typedef Frame = { canvas : js.html.CanvasElement, target : Target, index : Int };
+
 /**
 	Displays the scenes in the page : each scene renders into its own texture (see hide.comp.Scene),
-	copied into one of the two textures of its canvas shared with Chromium, imported once with
-	Electron's sharedTexture module and drawn with WebGPU into the canvas.
+	copied into one of the textures of its canvas shared with Chromium, imported once with
+	Electron's sharedTexture module and drawn with WebGPU into the canvas once the GPU has written it.
+	The scenes rendered in the same task are presented together, by a microtask : after the main loop
+	or the resize of a canvas, before the paint.
 **/
 class Display {
 
@@ -33,8 +44,16 @@ class Display {
 	static var format : String;
 	// incremented when the device is lost : the targets and contexts of the previous one are recreated
 	static var generation = 0;
+	// presents the GPU can be late of, without blocking the page in the driver
+	static inline var MAX_PENDING = 2;
+	static var pending = 0;
+	static var presentQueued = false;
+	// copied since the last present
+	static var frames : Array<Frame> = [];
+	static var releases : Array<Void -> Void> = [];
 
 	public static function init( tries = 5 ) {
+		h3d.impl.DX12Driver.BUFFER_COUNT = MAX_PENDING + 1;
 		if( device != null ) return;
 		var gpu : Dynamic = js.Syntax.code("navigator.gpu");
 		if( gpu == null ) {
@@ -81,18 +100,39 @@ class Display {
 		});
 	}
 
-	/** before the present : records the copy of `tex` into a shared texture of the canvas, (re)created when its size changes **/
-	public static function copy( canvas : js.html.CanvasElement, tex : h3d.mat.Texture ) {
+	static function isValid( target : Target, tex : h3d.mat.Texture ) {
+		return target != null && target.gen == generation && target.driverGen == h3d.impl.DX12Driver.generation
+			&& target.width == tex.width && target.height == tex.height;
+	}
+
+	/** false while the GPU is late : rendering another frame would block the page in the driver **/
+	public static function canRender( canvas : js.html.CanvasElement, tex : h3d.mat.Texture ) {
+		if( device == null )
+			return pending < MAX_PENDING;
+		var target : Target = (cast canvas).__dxTarget;
+		// a new size is rendered at once, the canvas would flicker during a resize
+		return !isValid(target, tex) || (pending < MAX_PENDING && target.busy.contains(false));
+	}
+
+	/** displays `tex` in the canvas with the next present : copied into a shared texture, (re)created when its size changes **/
+	public static function display( canvas : js.html.CanvasElement, tex : h3d.mat.Texture ) {
+		if( !presentQueued ) {
+			presentQueued = true;
+			js.Browser.window.queueMicrotask(present);
+		}
+		// the next scene of the task starts as after a present : a capture would restore the target of this one with another depth
+		h3d.impl.DX12Driver.inst.setRenderTarget(null);
+
 		// nothing is shown without WebGPU : not imported in a GPU process being restarted
 		if( device == null ) return;
 		var target : Target = (cast canvas).__dxTarget;
-		if( target == null || target.gen != generation || target.width != tex.width || target.height != tex.height ) {
+		if( !isValid(target, tex) ) {
 			release(canvas);
 			target = new Target(tex.width, tex.height, generation);
 			(cast canvas).__dxTarget = target;
 			var sharedTexture : Dynamic = js.Syntax.code("require('electron').sharedTexture");
 			try {
-				for( i in 0...2 ) {
+				for( i in 0...Target.COUNT ) {
 					var res : GpuResource = js.Syntax.code("__dx12.js_shared_texture_create({0}, {1})", tex.width, tex.height);
 					target.textures.push(res);
 					var handle : Float = js.Syntax.code("__dx12.js_shared_texture_handle({0})", res);
@@ -137,6 +177,8 @@ class Display {
 			src.subResourceIndex = 0;
 			driver.frame.commandList.copyTextureRegion(dst, 0, 0, 0, src, null);
 		}
+		frames = frames.filter(f -> f.canvas != canvas);
+		frames.push({ canvas : canvas, target : target, index : target.current });
 	}
 
 	static function getContext( canvas : js.html.CanvasElement ) : Dynamic {
@@ -150,14 +192,56 @@ class Display {
 		return context;
 	}
 
-	/** after the present : draws the last copy into the canvas **/
-	public static function draw( canvas : js.html.CanvasElement ) {
-		var target : Target = (cast canvas).__dxTarget;
-		if( device == null || target == null || target.current < 0 ) return;
+	static function present() {
+		var frames = frames, releases = releases;
+		Display.frames = [];
+		Display.releases = [];
+		presentQueued = false;
+		h3d.impl.DX12Driver.inst.present();
+
+		for( f in frames )
+			f.target.busy[f.index] = true;
+		var firstFrames = frames.filter(f -> !f.target.displayed);
+		var nextFrames = frames.filter(f -> f.target.displayed);
+		pending++;
+		onPresentDone(function() {
+			pending--;
+			for( f in nextFrames ) draw(f);
+			for( r in releases ) r();
+		});
+
+		// first frames at their size : displayed before the paint
+		if( firstFrames.length == 0 ) return;
+		js.Syntax.code("__dx12.js_present_wait({0})", getQueue());
+		for( f in firstFrames ) {
+			f.target.displayed = true;
+			draw(f);
+		}
+	}
+
+	static function getQueue() {
+		return @:privateAccess h3d.impl.DX12Driver.inst.directQueue;
+	}
+
+	static function onPresentDone( callback : Void -> Void ) {
+		js.Syntax.code("__dx12.js_on_present_done({0}, {1})", getQueue(), callback);
+	}
+
+	static function draw( f : Frame ) {
+		// resized, disposed or device lost since the present
+		if( f.target.released || device == null || f.target.gen != generation ) return;
+		try drawFrame(f.canvas, f.target, f.index) catch( e : Dynamic ) {
+			// not displayed, its texture is reused
+			f.target.busy[f.index] = false;
+			js.Browser.console.error("DX12 display", e);
+		}
+	}
+
+	static function drawFrame( canvas : js.html.CanvasElement, target : Target, index : Int ) {
 		if( canvas.width != target.width ) canvas.width = target.width;
 		if( canvas.height != target.height ) canvas.height = target.height;
 		var context = getContext(canvas);
-		var frame : Dynamic = target.imports[target.current].getVideoFrame();
+		var frame : Dynamic = target.imports[index].getVideoFrame();
 		var ext = device.importExternalTexture({ source : frame });
 		var bind = device.createBindGroup({ layout : pipeline.getBindGroupLayout(0), entries : [
 			{ binding : 0, resource : sampler },
@@ -173,21 +257,23 @@ class Display {
 		pass.end();
 		device.queue.submit([enc.finish()]);
 		frame.close();
-		var i = target.current;
-		target.busy[i] = true;
 		// rejected when the device is lost : the target is then recreated
-		device.queue.onSubmittedWorkDone().then(_ -> target.busy[i] = false, _ -> {});
+		device.queue.onSubmittedWorkDone().then(_ -> target.busy[index] = false, _ -> {});
 	}
 
 	public static function release( canvas : js.html.CanvasElement ) {
 		var target : Target = (cast canvas).__dxTarget;
 		if( target == null ) return;
 		(cast canvas).__dxTarget = null;
+		target.released = true;
 		function free( _ ) {
 			for( t in target.imports ) t.release();
 			for( r in target.textures ) js.Syntax.code("__dx12.js_shared_texture_release({0})", r);
 		}
-		// after the WebGPU work reading them, at once when their device is lost (its promises are rejected)
-		if( device != null && target.gen == generation ) device.queue.onSubmittedWorkDone().then(free, free) else free(null);
+		// after the copies writing them, then the WebGPU work reading them (none when their device is lost, its promises are rejected)
+		function freeUnused() {
+			if( device != null && target.gen == generation ) device.queue.onSubmittedWorkDone().then(free, free) else free(null);
+		}
+		if( presentQueued ) releases.push(freeUnused) else onPresentDone(freeUnused);
 	}
 }
