@@ -147,6 +147,7 @@ class Prefab extends hide.view.FileView {
 	var renderPropsEdition : js.html.Element;
 	var mainLayout : js.html.Element;
 	var sceneOverlayLeft : js.html.Element;
+	var sceneOverlayRight : js.html.Element;
 	var layoutToolbar : js.html.Element;
 	var columnLayoutToggle : hide.html.comp.Button;
 	var columnsToggle : hide.html.comp.Button;
@@ -276,6 +277,7 @@ class Prefab extends hide.view.FileView {
 					<hide-panel id="viewport" class="prefab-viewport">
 						<div class="viewport-overlay">
 							<div id="overlayLeft" class="viewport-overlay-left"></div>
+							<div id="overlayRight" class="viewport-overlay-right"></div>
 						</div>
 					</hide-panel>
 
@@ -310,6 +312,7 @@ class Prefab extends hide.view.FileView {
 		renderPropsEdition = renderPropsTab;
 		mainLayout = mainLayoutPanel;
 		sceneOverlayLeft = overlayLeft;
+		sceneOverlayRight = overlayRight;
 
 		layerToolbar = new hide.comp.Toolbar(null,element.find(".layer-buttons"));
 		currentVersion = undo.currentID;
@@ -404,13 +407,12 @@ class Prefab extends hide.view.FileView {
 	}
 
 	function setColumnsVisible(visible : Bool) {
+		mainLayout.classList.toggle("hide-columns", !visible);
 		treeColumn.hidden = !visible;
 		propsSplit.hidden = !visible;
 		if( columnsToggle != null ) {
 			columnsToggle.title = '${visible ? "Hide" : "Show"} Tree & Props (${config.get("key.sceneeditor.toggleLayout")})';
-			columnsToggle.querySelector("hide-icon").style.transform = visible ? "" : "scaleX(-1)";
 		}
-		columnLayoutToggle?.style.display = visible ? null : "none";
 		ide.globalState.set("sceneEditor.colsVisible", visible);
 		@:privateAccess if( scene.window != null) scene.window.checkResize();
 	}
@@ -471,6 +473,14 @@ class Prefab extends hide.view.FileView {
 					<hide-button title="Camera Settings" onmenu={popup((e) -> new hide.comp.CameraControllerEditor(sceneEditor, e))} icon={HideRes.icon.camera}/>
 				</hide-group>
 
+			</hide-toolbar>
+		);
+		sceneOverlayLeft.append(@:privateAccess sceneEditor.statusText);
+
+		hide.html.Html.build(sceneOverlayRight,
+			<hide-toolbar class="floating">
+				<hide-button title="Help" onmenu={popup((e) -> new hide.comp.SceneEditor.HelpPopup(e, sceneEditor))} icon={HideRes.icon.question_mark}/>
+
 				<hide-group>
 					<hide-button id="showViewportOverlays" title="Viewport Overlays" oncheck={(_, _) -> sceneEditor.updateViewportOverlays()} icon={HideRes.icon.visibility}/>
 					<hide-button class="small-dropdown" onmenu={popup((e) -> new hide.comp.SceneEditor.ViewportOverlaysPopup(e, sceneEditor))}></hide-button>
@@ -481,10 +491,8 @@ class Prefab extends hide.view.FileView {
 					<hide-button class="dropdown" onmenu={(e) -> filtersMenu(cast e.currentTarget)} label="Filters"/>
 					<hide-button class="dropdown" onmenu={(e) -> sceneEditor.openRenderPropsMenu(cast e.currentTarget)} label="Render props"/>
 				</hide-group>
-				<hide-button title="Help" onmenu={popup((e) -> new hide.comp.SceneEditor.HelpPopup(e, sceneEditor))} icon={HideRes.icon.question_mark}/>
 			</hide-toolbar>
-		);
-		sceneOverlayLeft.append(@:privateAccess sceneEditor.statusText);
+			);
 
 		hide.html.Html.build(mainLayout,
 			<hide-toolbar id="viewLayoutToolbar" class="floating layout-toolbar">
@@ -495,6 +503,7 @@ class Prefab extends hide.view.FileView {
 			</hide-toolbar>
 		);
 		layoutToolbar = viewLayoutToolbar;
+		new hide.comp.ResizeObserver((_, _) -> mainLayout.style.setProperty("--layout-toolbar-width", viewLayoutToolbar.offsetWidth + "px")).observe(viewLayoutToolbar);
 
 		columnLayoutToggle = columnLayout;
 		columnsToggle = columnsVisibility;
@@ -722,6 +731,11 @@ class Prefab extends hide.view.FileView {
 
 	function onUpdate(dt:Float) {
 		getTimeline()?.update();
+
+		@:privateAccess {
+			sceneEditor.viewportAxis.autoPos = false;
+			sceneEditor.viewportAxis.setPosition(sceneEditor.scene.width - 128, 16);
+		}
 
 		if(K.isDown(K.ALT)) {
 			posToolTip.visible = true;

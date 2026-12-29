@@ -3,7 +3,7 @@
 /*Temporary untill fx editor exist separated from the prefab editor*/
 .hide-scroll:has(kit-root):not(.prefab-main-layout *) {
 	flex: 1;
-	background-color: var(--inspector-bg);
+	/* background-color: var(--inspector-bg); */
 	overflow-y: auto;
 
 	&::-webkit-scrollbar {
@@ -188,7 +188,7 @@ kit-header {
 
 		min-height: 0;
 
-		background-color: var(--inspector-bg);
+		/* background-color: var(--inspector-bg); */
 
 		display: flex;
 		flex-direction: column;

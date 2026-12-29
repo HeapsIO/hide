@@ -3944,6 +3944,20 @@ body.kit-sub-window.popup-sub-window {
 	height: 100%;
 	position: relative;
 
+	&.hide-columns {
+		#columnsVisibility hide-icon {
+			transform: scaleX(-1);
+		}
+
+		#columnLayout {
+			display: none;
+		}
+
+		.viewport-overlay-right {
+			margin-inline-end: calc(var(--layout-toolbar-width, 0px) + 4px);
+		}
+	}
+
 	> .layout-toolbar {
 		position: absolute;
 		inset-block-start: 0;
@@ -3970,7 +3984,6 @@ body.kit-sub-window.popup-sub-window {
 		position: absolute;
 		inset-block-start: 0;
 		inset-inline: 0;
-		padding-inline-end: 128px;
 		z-index: 1;
 		display: flex;
 		justify-content: space-between;
@@ -3999,6 +4012,20 @@ body.kit-sub-window.popup-sub-window {
 
 		> .scene-stats {
 			position: static;
+		}
+	}
+
+	.viewport-overlay-right {
+		justify-self: flex-end;
+		display: flex;
+		flex-direction: column;
+		align-items: start;
+		min-inline-size: 0;
+		pointer-events: none;
+
+		> hide-toolbar {
+			--button-size: small;
+			pointer-events: auto;
 		}
 	}
 }

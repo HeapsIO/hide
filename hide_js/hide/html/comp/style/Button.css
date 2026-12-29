@@ -10,8 +10,6 @@
 	justify-content: center;
 	flex-shrink: 0;
 
-	gap: 2px;
-
 	height: var(--button-height);
 	min-width: var(--button-height);
 	overflow-y: clip;
@@ -78,15 +76,15 @@ hide-icon, ::slotted(hide-icon) {
 :host(.dropdown)::after,
 :host(.small-dropdown)::after {
 	content: "";
-	height: 1.5em;
+	height: calc(var(--button-height)*0.8);
+	margin-inline: -2px;
 	aspect-ratio: 1/1;
 	background-color: currentColor;
 	mask: url("res/icon/drop_down.svg") center / contain no-repeat;
 }
 
 :host(.small-dropdown)::after {
-	margin-right: -2px;
-	margin-left: -2px;
+	height: calc(var(--button-height)*0.8);
 }
 
 :host(.dropdown)::after {

@@ -2,7 +2,7 @@
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 0.5em;
+	gap: if(style(--button-size: small): 4px; style(--button-size: tiny): 2px; else: 8px);
 
 	background-color: #242424;
 	/* border-start-start-radius: var(--theme-border-radius); */
@@ -13,8 +13,8 @@
 	z-index: 1;
 	/* border-bottom: 1px solid #252525; */
 
-
-	padding: 4px;
+	--toolbar-padding: if(style(--button-size: small): 2px; style(--button-size: tiny): 1px; else: 4px);
+	padding: var(--toolbar-padding);
 }
 
 :host(.floating) {
