@@ -23,6 +23,9 @@ package hide.html;
 		attribute is set somewhere (carefull, oldValue can be equal to newValue).
 		This is the preferred way to setup values inside your WebComponent.
 
+	Labels :
+		Declare `static var formAssociated = true;` before the `register` call to link the component to its `<label>` : a click on the label sends a click to the component.
+
 	Example class : `hide.html.comp.Button`
 	Example container : SplitContainer
 
@@ -57,6 +60,7 @@ function register(cl : Class<IWebComponent>, htmlName : String, ?extendsTag : St
 		var c = class extends base { constructor() { super(); cl.call(this); } };
 		Object.setPrototypeOf(c.prototype, cl.prototype);
 		c.observedAttributes = attrs;
+		c.formAssociated = cl.formAssociated === true;
 		return c;
 	})({0}, {1})", cl, getObservedAttributes(cl));
 	if (extendsTag == null)
