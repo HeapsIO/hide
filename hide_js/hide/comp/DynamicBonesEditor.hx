@@ -304,50 +304,31 @@ class DynamicBonesEditor {
 
 	function toggleDynamicJoint(j : h3d.anim.Skin.Joint, isDynamic : Bool) {
 		var newJ = isDynamic ? new h3d.anim.Skin.DynamicJoint() : new h3d.anim.Skin.Joint();
-		newJ.index = j.index;
-		newJ.name = j.name;
-		newJ.bindIndex = j.bindIndex;
-		newJ.splitIndex = j.splitIndex;
-		newJ.defMat = j.defMat;
-		newJ.transPos = j.transPos;
-		newJ.parent = j.parent;
-		newJ.follow = j.follow;
-		newJ.subs = j.subs;
-		newJ.offsets = j.offsets;
-		newJ.offsetRay = j.offsetRay;
-		newJ.retargetAnim = j.retargetAnim;
-		skin.getSkinData().allJoints[j.index] = newJ;
-
-		var idx = j.parent?.subs.indexOf(j);
-		j.parent?.subs.remove(j);
-		j.parent?.subs.insert(idx, newJ);
-		if (j.subs != null)
-			for (sub in j.subs)
-				sub.parent = newJ;
+		skin.getSkinData().replaceJoint(j, newJ);
 
 		if (!isDynamic) {
 			// Dynamic bone can't exist with a non-dynamic parent. Check
 			// whether or not a sibling bone is dynamic too (meaning that
 			// we can't set parent to static bone)
 
-			if (j.parent != null) {
-				for (idx in 0...j.parent.subs.length) {
-					if (Std.isOfType(j.parent.subs[idx], h3d.anim.Skin.DynamicJoint))
-						toggleDynamicJoint(j.parent.subs[idx], isDynamic);
+			if (newJ.parent != null) {
+				for (idx in 0...newJ.parent.subs.length) {
+					if (Std.isOfType(newJ.parent.subs[idx], h3d.anim.Skin.DynamicJoint))
+						toggleDynamicJoint(newJ.parent.subs[idx], isDynamic);
 				}
 
-				if (Std.isOfType(j.parent, h3d.anim.Skin.DynamicJoint))
-					toggleDynamicJoint(j.parent, isDynamic);
+				if (Std.isOfType(newJ.parent, h3d.anim.Skin.DynamicJoint))
+					toggleDynamicJoint(newJ.parent, isDynamic);
 			}
 
 			if (isSynced) {
-				for (idx in 0...j.subs.length)
-					toggleDynamicJoint(j.subs[idx], isDynamic);
+				for (idx in 0...newJ.subs.length)
+					toggleDynamicJoint(newJ.subs[idx], isDynamic);
 			}
 		}
 		else {
-			for (idx in 0...j.subs.length)
-				toggleDynamicJoint(j.subs[idx], isDynamic);
+			for (idx in 0...newJ.subs.length)
+				toggleDynamicJoint(newJ.subs[idx], isDynamic);
 		}
 	}
 }
