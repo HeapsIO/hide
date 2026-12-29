@@ -1566,6 +1566,71 @@ class Model extends FileView {
 	// Scene editor bindings
 	inline function get_scene() return sceneEditor.scene;
 
+	function createDynamicChain(skin : h3d.scene.Skin, anchor : String) {
+		var skinData = skin.getSkinData();
+		var chain = new h3d.anim.skin.DynamicChain(anchor);
+		var firstJoint = Std.downcast(chain.getJoints(skinData)[0].joint, h3d.anim.skin.DynamicJoint);
+		if (firstJoint != null)
+			chain.load(firstJoint);
+		else
+			chain.load({ stiffness: 0.25, damping: 0.3 });
+
+		var previousJoints : Array<h3d.anim.skin.Joint> = [];
+		function exec(isUndo : Bool) {
+			if (isUndo) {
+				skinData.dynamicChains.remove(chain);
+				restoreJoints(skinData, previousJoints);
+			}
+			else {
+				skinData.dynamicChains.push(chain);
+				previousJoints = [for (j in chain.getJoints(skinData)) j.joint];
+				chain.apply(skinData);
+			}
+			refreshSkinJoints(skin);
+		}
+		exec(false);
+		undo.change(Custom(exec));
+	}
+
+	function deleteDynamicChain(skin : h3d.scene.Skin, chain : h3d.anim.skin.DynamicChain) {
+		var skinData = skin.getSkinData();
+		var index = skinData.dynamicChains.indexOf(chain);
+		var previousJoints : Array<h3d.anim.skin.Joint> = [];
+		function exec(isUndo : Bool) {
+			if (isUndo) {
+				skinData.dynamicChains.insert(index, chain);
+				restoreJoints(skinData, previousJoints);
+			}
+			else {
+				previousJoints = [for (j in chain.getJoints(skinData)) j.joint];
+				skinData.dynamicChains.remove(chain);
+				for (j in previousJoints)
+					skinData.replaceJoint(j, makeJointWithoutChain(skinData, j));
+			}
+			refreshSkinJoints(skin);
+		}
+		exec(false);
+		undo.change(Custom(exec));
+	}
+
+	function makeJointWithoutChain(skinData : h3d.anim.Skin, joint : h3d.anim.skin.Joint) : h3d.anim.skin.Joint {
+		for (chain in skinData.dynamicChains) {
+			if (Lambda.exists(chain.getJoints(skinData), (j) -> j.joint.index == joint.index))
+				return chain.makeJoint();
+		}
+		return new h3d.anim.skin.Joint();
+	}
+
+	function restoreJoints(skinData : h3d.anim.Skin, joints : Array<h3d.anim.skin.Joint>) {
+		for (j in joints)
+			skinData.replaceJoint(skinData.allJoints[j.index], j);
+	}
+
+	function refreshSkinJoints(skin : h3d.scene.Skin) {
+		skin.setSkinData(skin.getSkinData());
+		onTreeSelectionChanged(tree.getSelectedItems());
+	}
+
 	function onSceneReady() {
 		root = new hrt.prefab.Prefab(null, null);
 		sceneEditor.setPrefab(root);
@@ -1726,6 +1791,17 @@ class Model extends FileView {
 					hide.Ide.inst.quickMessage('Copied \'$name\' to the clipboard');
 				}}
 			];
+
+			var joint = Std.downcast(item, h3d.scene.Skin.Joint);
+			if (joint != null) {
+				var skinData = joint.skin.getSkinData();
+				var chain = Lambda.find(skinData.dynamicChains, (c) -> c.anchor == joint.name);
+				menuItems.push({ isSeparator: true });
+				if (chain == null)
+					menuItems.push({ label: "Create dynamic chain", enabled: skinData.allJoints[joint.index].subs.length > 0, click: () -> createDynamicChain(joint.skin, joint.name) });
+				else
+					menuItems.push({ label: "Delete dynamic chain", click: () -> deleteDynamicChain(joint.skin, chain) });
+			}
 
 			hide.comp.ContextMenu.createFromEvent(cast event, menuItems);
 		};

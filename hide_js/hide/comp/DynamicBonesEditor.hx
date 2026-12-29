@@ -255,6 +255,8 @@ class DynamicBonesEditor {
 		model.undo.change(Custom((isUndo) -> {
 			for (idx in 0...skinData.allJoints.length)
 				skinData.allJoints[idx] = isUndo ? oldValues[idx] : newValues[idx];
+			for (idx => j in cloneSkinData())
+				skinData.allJoints[idx] = j;
 			skin.setSkinData(skinData);
 			refreshEdition();
 		}));
