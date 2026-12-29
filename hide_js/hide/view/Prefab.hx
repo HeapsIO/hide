@@ -541,7 +541,9 @@ class Prefab extends hide.view.FileView {
 			initGraphicsFilters();
 			initSceneFilters();
 		}
-		onActivate();
+
+		if (isActive())
+			onActivate();
 	}
 
 	function transformMenu(items: Array<hrt.ui.HuiMenu.MenuItem>) {
