@@ -879,7 +879,7 @@ class SceneEditor {
 	var rootDebugCollider : h3d.scene.Object = null;
 
 	var statusText : js.html.Element;
-	var markBeforeBenchmark : String -> Void;
+	var benchmarkSeparator : h2d.Bitmap;
 	var ready = false;
 	var readyDelayed : Array<() -> Void> = [];
 
@@ -1070,7 +1070,13 @@ class SceneEditor {
 			for (measureCpu in [false, true]) {
 				var bench = new h3d.impl.Benchmark();
 				bench.measureCpu = measureCpu;
-				scene.s2d.add(bench, 10);
+				if (measureCpu) {
+					bench.saturation = 0.70;
+					bench.lightness = 0.70;
+				}
+
+				// The gpu tooltip overlaps the cpu benchmark
+				scene.s2d.add(bench, measureCpu ? 10 : 12);
 
 				// DX12 supports timestamp queries without reporting the feature
 				#if dx12 bench.enable = true; #end
@@ -1078,18 +1084,24 @@ class SceneEditor {
 				scene.benchmarks.push(bench);
 			}
 
-			markBeforeBenchmark = scene.s3d.mark;
-			scene.s3d.mark = (name) -> {
-				for (b in scene.benchmarks)
-					b.measure(name);
-				markBeforeBenchmark(name);
-			};
+			benchmarkSeparator = new h2d.Bitmap(h2d.Tile.fromColor(0xFFFFFF));
+			benchmarkSeparator.height = 1;
+			scene.s2d.add(benchmarkSeparator, 11);
+
+			scene.s3d.renderer.onMark.push(measureBenchmarks);
 		} else {
-			scene.s3d.mark = markBeforeBenchmark;
+			scene.s3d.renderer.onMark.remove(measureBenchmarks);
 			for (b in scene.benchmarks)
 				b.remove();
 			scene.benchmarks = [];
+			benchmarkSeparator.remove();
+			benchmarkSeparator = null;
 		}
+	}
+
+	function measureBenchmarks(name : String) {
+		for (b in scene.benchmarks)
+			b.measure(name);
 	}
 
 	public function updateJointsVisibility() {
@@ -2483,8 +2495,10 @@ class SceneEditor {
 	}
 
 	function teardownRenderer() {
+		var onMark = scene.s3d.renderer.onMark;
 		scene.s3d.renderer.dispose();
 		scene.s3d.renderer = h3d.mat.MaterialSetup.current.createRenderer();
+		scene.s3d.renderer.onMark = onMark;
 	}
 
 	@:access(hrt.prefab.RenderProps)
@@ -5476,6 +5490,11 @@ class SceneEditor {
 		for (b in scene.benchmarks) {
 			benchY -= b.height;
 			b.y = benchY;
+		}
+
+		if (benchmarkSeparator != null) {
+			benchmarkSeparator.y = scene.benchmarks[0].y - benchmarkSeparator.height;
+			benchmarkSeparator.width = scene.s2d.width;
 		}
 
 		updateGuide2d();

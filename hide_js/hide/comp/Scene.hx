@@ -388,7 +388,7 @@ class Scene extends hide.comp.Component implements h3d.IDrawable {
 		if( !visible || pendingCount > 0)
 			return;
 		var dt = isPaused ? 0 : hxd.Timer.tmod * speed / 60;
-		if( !Ide.inst.isFocused && Ide.inst.currentConfig.get("hide.unfocusCPUSavingMode") ) {
+		if( benchmarks.length == 0 && !Ide.inst.isFocused && Ide.inst.currentConfig.get("hide.unfocusCPUSavingMode") ) {
 			// refresh at 1FPS
 			unFocusedTime += dt;
 			if( unFocusedTime < 1 ) return;
