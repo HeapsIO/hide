@@ -16,6 +16,7 @@ class GizmoTools extends WebComponent {
 	var modeButtons : Array<{mode : EditMode, button : Button}>;
 	var localToggle : Button;
 	var transformDropdown : Button;
+	var pollTimer : haxe.Timer;
 
 	public function new() {
 		super();
@@ -25,6 +26,9 @@ class GizmoTools extends WebComponent {
 	}
 
 	override public function connectedCallback() {
+		pollTimer = new haxe.Timer(100);
+		pollTimer.run = pollTransformSpace;
+
 		// The constructor of an element created by the DOM can't add children
 		if (localToggle != null)
 			return;
@@ -62,6 +66,17 @@ class GizmoTools extends WebComponent {
 		}
 
 		refresh();
+	}
+
+	override public function disconnectedCallback() {
+		pollTimer?.stop();
+		pollTimer = null;
+	}
+
+	/** `isLocalTransform` can be stored in a state shared with other gizmos, which change it without notifying this one **/
+	function pollTransformSpace() {
+		if (gizmo != null && gizmo.isLocalTransform != localToggle.hasAttribute("checked"))
+			refresh();
 	}
 
 	function set_gizmo(v : Gizmo) {
