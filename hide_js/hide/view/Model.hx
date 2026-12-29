@@ -1569,17 +1569,13 @@ class Model extends FileView {
 	function createDynamicChain(skin : h3d.scene.Skin, anchor : String) {
 		var skinData = skin.getSkinData();
 		var chain = new h3d.anim.skin.DynamicChain(anchor);
-		var firstJoint = Std.downcast(chain.getJoints(skinData)[0].joint, h3d.anim.skin.DynamicJoint);
-		if (firstJoint != null)
-			chain.load(firstJoint);
-		else
-			chain.load({ stiffness: 0.25, damping: 0.3 });
 
 		var previousJoints : Array<h3d.anim.skin.Joint> = [];
 		function exec(isUndo : Bool) {
 			if (isUndo) {
 				skinData.dynamicChains.remove(chain);
-				restoreJoints(skinData, previousJoints);
+				for (j in previousJoints)
+					skinData.replaceJoint(skinData.allJoints[j.index], j);
 			}
 			else {
 				skinData.dynamicChains.push(chain);
@@ -1599,31 +1595,19 @@ class Model extends FileView {
 		function exec(isUndo : Bool) {
 			if (isUndo) {
 				skinData.dynamicChains.insert(index, chain);
-				restoreJoints(skinData, previousJoints);
+				for (j in previousJoints)
+					skinData.replaceJoint(skinData.allJoints[j.index], j);
 			}
 			else {
 				previousJoints = [for (j in chain.getJoints(skinData)) j.joint];
 				skinData.dynamicChains.remove(chain);
 				for (j in previousJoints)
-					skinData.replaceJoint(j, makeJointWithoutChain(skinData, j));
+					skinData.replaceJoint(j, new h3d.anim.skin.Joint());
 			}
 			refreshSkinJoints(skin);
 		}
 		exec(false);
 		undo.change(Custom(exec));
-	}
-
-	function makeJointWithoutChain(skinData : h3d.anim.Skin, joint : h3d.anim.skin.Joint) : h3d.anim.skin.Joint {
-		for (chain in skinData.dynamicChains) {
-			if (Lambda.exists(chain.getJoints(skinData), (j) -> j.joint.index == joint.index))
-				return chain.makeJoint();
-		}
-		return new h3d.anim.skin.Joint();
-	}
-
-	function restoreJoints(skinData : h3d.anim.Skin, joints : Array<h3d.anim.skin.Joint>) {
-		for (j in joints)
-			skinData.replaceJoint(skinData.allJoints[j.index], j);
 	}
 
 	function refreshSkinJoints(skin : h3d.scene.Skin) {
