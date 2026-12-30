@@ -1558,6 +1558,17 @@ class Model extends FileView {
 		if (joints.length == 0)
 			return;
 
+		if (joints.length == 1) {
+			var skin = joints[0].skin;
+			var skinData = skin.getSkinData();
+			var chain = Lambda.find(skinData.dynamicChains, (c) -> c.anchor == joints[0].name);
+			chain ??= Lambda.find(skinData.dynamicChains, (c) -> Lambda.exists(c.getJoints(skinData), (j) -> j.joint.name == joints[0].name));
+			if (chain != null) {
+				var chainEditor = new hide.comp.DynamicChainEditor(this, skin, chain);
+				sceneEditor.properties.add(new Element(chainEditor.element));
+			}
+		}
+
 		var editor = new hide.comp.DynamicBonesEditor(this, joints);
 		sceneEditor.properties.add(new Element(editor.element), null, function(pname) {});
 	}
@@ -1588,7 +1599,7 @@ class Model extends FileView {
 		undo.change(Custom(exec));
 	}
 
-	function deleteDynamicChain(skin : h3d.scene.Skin, chain : h3d.anim.skin.DynamicChain) {
+	public function deleteDynamicChain(skin : h3d.scene.Skin, chain : h3d.anim.skin.DynamicChain) {
 		var skinData = skin.getSkinData();
 		var index = skinData.dynamicChains.indexOf(chain);
 		var previousJoints : Array<h3d.anim.skin.Joint> = [];
