@@ -8136,6 +8136,11 @@ fancy-gallery-item {
 			margin-top: 5px;
 		}
 
+		.dynamic-chain .chain-row {
+			justify-content: space-between;
+			padding-inline: 8px;
+		}
+
 		.vector {
 			gap: 2px;
 		}

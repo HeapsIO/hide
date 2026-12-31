@@ -867,6 +867,23 @@ class Model extends FileView {
 				});
 			}
 
+			// Dynamic chains
+			var skin = Std.downcast(mesh, h3d.scene.Skin);
+			if (skin != null && skin.getSkinData().dynamicChains.length > 0) {
+				var skinData = skin.getSkinData();
+				var chainsEl = js.Browser.document.createDivElement();
+				hide.html.Html.build(chainsEl, <parent class="group dynamic-chain" name="Dynamic Chains"></parent>);
+				for (chain in skinData.dynamicChains) {
+					var count = chain.getJoints(skinData).length;
+					var countLabel = count == 1 ? "1 bone" : '$count bones';
+					hide.html.Html.build(chainsEl, <hide-button class="chain-row" onclick={() -> hide.comp.DynamicChainEditor.selectAnchor(this, skin, chain)}>
+						<span>${chain.anchor}</span>
+						<span>${countLabel}</span>
+					</hide-button>);
+				}
+				properties.add(new Element(chainsEl));
+			}
+
 			// LODs edition
 			var lodsEl = new Element('
 				<div class="group lods" name="LODs">

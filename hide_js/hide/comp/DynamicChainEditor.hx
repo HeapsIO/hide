@@ -37,7 +37,7 @@ class DynamicChainEditor {
 			</div>
 			<div if(hasChain && !isChainAnchor)>
 				<text>${joints[0].name} is set by the chain ${chain?.anchor}</text>
-				<hide-button label={'Go to ${chain.anchor}'} onclick={() -> selectAnchor()}/>
+				<hide-button label={'Go to ${chain.anchor}'} onclick={() -> selectAnchor(model, skin, chain)}/>
 			</div>
 			<div if(!hasChain)>
 				<hide-button label="Create Chain" onclick={() -> model.createDynamicChain(skin, joints[0].name)}/>
@@ -87,6 +87,16 @@ class DynamicChainEditor {
 		}
 	}
 
+	public static function selectAnchor(model : hide.view.Model, skin : h3d.scene.Skin, chain : h3d.anim.skin.DynamicChain) {
+		for (data in @:privateAccess model.tree.itemMap) {
+			var joint = Std.downcast(data.item, h3d.scene.Skin.Joint);
+			if (joint != null && joint.skin == skin && joint.name == chain.anchor) {
+				model.setSelection([joint]);
+				return;
+			}
+		}
+	}
+
 	function setParam(param : String, value : Dynamic) {
 		Reflect.setField(chain, param, value);
 		chain.apply(skin.getSkinData());
@@ -97,15 +107,5 @@ class DynamicChainEditor {
 			setParam(param, isUndo ? oldValue : newValue);
 			model.refreshSkinJoints(skin);
 		}));
-	}
-
-	function selectAnchor() {
-		for (data in @:privateAccess model.tree.itemMap) {
-			var joint = Std.downcast(data.item, h3d.scene.Skin.Joint);
-			if (joint != null && joint.skin == skin && joint.name == chain.anchor) {
-				model.setSelection([joint]);
-				return;
-			}
-		}
 	}
 }
