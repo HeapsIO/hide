@@ -57,6 +57,12 @@
 	// timeline
 
 	"key.timeline.switchUnit" : "U",
+	"key.timeline.goToStart" : "Ctrl-Space",
+	"key.timeline.goToEnd" : "End",
+	"key.timeline.previousFrame" : "Left",
+	"key.timeline.nextFrame" : "Right",
+	"key.timeline.speedUp" : "NumPad+",
+	"key.timeline.speedDown" : "NumPad-",
 
 	// view keys
 

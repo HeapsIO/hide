@@ -115,12 +115,10 @@ class GPUEmitter extends Object3D {
 				mesh.visible = false;
 				mesh.ignoreCollide = true;
 
-				emitter.customAnimations = [];
-				var shaders = t.prefab.findAll(hrt.prefab.Shader);
-				for (shader in shaders) {
-					if (!shader.enabled) continue;
-					hrt.prefab.fx.BaseFX.BaseFXTools.getCustomAnimations(shader, emitter.customAnimations, emitter.find(o -> Std.downcast(o, h3d.scene.MeshBatch)));
-				}
+				var shaders = t.prefab.findAll(hrt.prefab.Shader, s -> s.enabled);
+				var batch = emitter.find(o -> Std.downcast(o, h3d.scene.MeshBatch));
+				var animData = hrt.prefab.fx.BaseFX.AnimData.ofShaders(shaders);
+				emitter.paramAnims = animData.bindParams(null, batch);
 				emitter.init();
 				emitter.bakeAnimations();
 			}

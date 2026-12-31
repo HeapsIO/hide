@@ -45,7 +45,7 @@ class SwarmObject extends h3d.scene.Object {
 
 	public var swarmElementTemplate: Object3D = null;
 
-	public var customAnims : Array<hrt.prefab.fx.BaseFX.CustomAnimation>;
+	public var paramAnims : Array<hrt.prefab.fx.BaseFX.ParamAnimation>;
 
 	public var shader : PerObjectRandom;
 
@@ -143,33 +143,31 @@ class SwarmObject extends h3d.scene.Object {
 			}
 
 			// Setup shaders
-			customAnims = [];
-			var shaders = prefab.findAll(hrt.prefab.Shader);
-			for( shader in shaders ) {
-				// Remove shaders that are not directly parented to this Swarm
-				var p = shader.parent;
-				while (p != null && Std.downcast(p, Swarm) == null) {
-					p = p.parent;
+			var anims = @:privateAccess prefab.animData;
+			var reuseAnims = #if (editor || editor_hl) false #else anims != null #end; // in the editor, the shaders may have been edited
+			if( !reuseAnims ) {
+				var shaders = [];
+				for( shader in prefab.findAll(hrt.prefab.Shader) ) {
+					// Remove shaders that are not directly parented to this Swarm
+					var p = shader.parent;
+					while (p != null && Std.downcast(p, Swarm) == null) {
+						p = p.parent;
+					}
+					if (this.prefab == p && shader.enabled)
+						shaders.push(shader);
 				}
-				if (this.prefab == p) {
-					if( !shader.enabled ) continue;
-					@:privateAccess shader.makeShaderInstance();
-					hrt.prefab.fx.BaseFX.BaseFXTools.getCustomAnimations(shader, customAnims, batch);
-				}
+				@:privateAccess prefab.animData = anims = hrt.prefab.fx.BaseFX.AnimData.ofShaders(shaders);
 			}
+			var fx = hrt.prefab.fx.FX.FXAnimation.getParent(this);
+			paramAnims = anims.bindShaders(@:privateAccess fx?.evaluator, batch);
 
 			// Pre-heat the swarm system
 			stepTime = 2.0 * stepSize + hxd.Math.EPSILON;
 			//updateMeshBatch();
 		}
 
-		if (prefab.relativeToRoot) {
-			var cur = parent;
-			while(cur != null && Std.downcast(cur, hrt.prefab.fx.FX.FXAnimation) == null) {
-				cur = cur.parent;
-			}
-			relativeTo = cur;
-		}
+		if (prefab.relativeToRoot)
+			relativeTo = hrt.prefab.fx.FX.FXAnimation.getParent(this);
 	}
 
 	static var tmpVector = new h3d.Vector();
@@ -491,6 +489,8 @@ class Swarm extends Object3D {
 	// Override child creation
 	override function makeChild(p:Prefab) {
 	}
+
+	@:persist var animData : hrt.prefab.fx.BaseFX.AnimData;
 
 	override function makeObject(parent:h3d.scene.Object) {
 		return new SwarmObject(parent, this);

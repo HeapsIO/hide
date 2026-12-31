@@ -1,17 +1,85 @@
 package hrt.prefab.fx;
 
+import hrt.prefab.fx.Value;
+
+
+class ParamValues {
+	var names : Array<String> = [];
+	var values : Array<Float> = [];
+
+	public function new() {
+	}
+
+	public function init(params: Array<hrt.prefab.fx.FX.Parameter>) {
+		names.resize(0);
+		values.resize(0);
+		if (params != null)
+			for (p in params) {
+				names.push(p.name);
+				values.push(p.def);
+			}
+	}
+
+	public function indexOf(name: String) {
+		for(i in 0...names.length)
+			if(names[i] == name)
+				return i;
+		return -1;
+	}
+
+	public inline function getAt(i: Int) : Float {
+		return values[i];
+	}
+
+	public inline function setAt(i: Int, v: Float) {
+		values[i] = v;
+	}
+
+	public function exists(name: String) {
+		return indexOf(name) >= 0;
+	}
+
+	public function get(name: String) : Float {
+		var i = indexOf(name);
+		return i < 0 ? 0.0 : values[i];
+	}
+
+	public function set(name: String, v: Float) {
+		var i = indexOf(name);
+		if(i < 0) {
+			names.push(name);
+			values.push(v);
+		} else
+			values[i] = v;
+	}
+
+	public function clear() {
+		init(null);
+	}
+
+	public function keys() {
+		return names.iterator();
+	}
+
+	public function keyValueIterator() : KeyValueIterator<String, Float> {
+		return [for(i in 0...names.length) { key: names[i], value: values[i] }].iterator();
+	}
+}
+
 class Evaluator {
-	public var parameters: Map<String, Float> = [];
+	public var parameters = new ParamValues();
+	public var randomSlots = 0;
 
 	public static inline var RAND_SIZE = 4096;
 	public static inline var RAND_STEP = 0x9E3779B1;
 	public static var RAND : haxe.ds.Vector<Float> = makeRand();
+	static var tmpColor = new h3d.Vector4();
 
 	static function makeRand() {
 		var r = new hxd.Rand(0x5EED);
 		var v = new haxe.ds.Vector<Float>(RAND_SIZE);
 		for(i in 0...RAND_SIZE)
-			v[i] = r.srand();
+			v[i] = (r.srand() + 1) * 0.5;  // VRandom needs rnd in [0-1]
 		return v;
 	}
 
@@ -22,6 +90,10 @@ class Evaluator {
 	public function new() {
 	}
 
+	public function makeRandom(min: Float, max: Float) : Value {
+		return VRandom(randomSlots++, min, max);
+	}
+
 	public static function vVal(f: Float) : Value {
 		return switch(f) {
 			case 0.0: VZero;
@@ -29,148 +101,68 @@ class Evaluator {
 		}
 	}
 
-	static function canRemap(v: Value) : Bool {
-		return switch(v) {
-			case VZero, VConst(_), VRandom(_): true; // only values that we are sure do not use time
-			default: false;
-		}
-	}
-
-	static inline function commute(a: Value, b: Value, fn: (Value, Value) -> Null<Value>) : Null<Value> {
-		var r = fn(a, b);
-		return r != null ? r : fn(b, a);
-	}
-
-	public static function vMult(a: Value, b: Value) : Value {
-		if(a == VZero || b == VZero) return VZero;
-		var r = commute(a, b, (a, b) -> switch [a, b] {
-			case [VConst(1.0), _]: b;
-			case [VConst(va), VConst(vb)]: VConst(va * vb);
-			case [VConst(va), VCurve(c)]: VCurveT(c, va, 0.0);
-			case [VConst(va), VCurveT(c, scale, add)]: VCurveT(c, scale * va, add * va);
-			case [VRandom(rid, scale, add), VCurve(c)]: VRandMultCurve(rid, scale, add, c);
-			case [VRandom(rid, scale, 0.0), VCurveT(c, cscale, 0.0)]: VRandMultCurve(rid, scale * cscale, 0.0, c);
-			case [VRandom(rid, scale, add), VBlendCurves(1.0, 0.0, ca, cb, bv)]:
-				VRandomBlendCurves(rid, scale, add, ca, cb, bv);
-			case [VConst(va), VBlendCurves(scale, add, ca, cb, bv)]:
-				VBlendCurves(scale * va, add * va, ca, cb, bv);
-			case [VConst(va), VRandomBlendCurves(rid, scale, add, ca, cb, bv)]:
-				VRandomBlendCurves(rid, scale * va, add * va, ca, cb, bv);
-			case [_, VParamRemap(v, param)] if(canRemap(a)): VParamRemap(vMult(a, v), param);
-			case [_, VValueRemap(v, remap)] if(canRemap(a)): VValueRemap(vMult(a, v), remap);
-			default: null;
-		});
-		return r != null ? r : VMult(a, b);
-	}
-
-	public static function vAdd(a: Value, b: Value) : Value {
-		if(a == VZero) return b;
-		if(b == VZero) return a;
-		var r = commute(a, b, (a, b) -> switch [a, b] {
-			case [VConst(va), VConst(vb)]: VConst(va + vb);
-			case [VConst(va), VRandom(rid, scale, add)]: VRandom(rid, scale, add + va);
-			case [VConst(va), VCurve(c)]: VCurveT(c, 1.0, va);
-			case [VConst(va), VCurveT(c, scale, add)]: VCurveT(c, scale, add + va);
-			case [VRandom(rid, scale, add), VCurve(c)]: VRandAddCurve(rid, scale, add, c);
-			case [VRandom(rid, scale, add), VCurveT(c, 1.0, cadd)]: VRandAddCurve(rid, scale, add + cadd, c);
-			case [VConst(va), VBlendCurves(scale, add, ca, cb, bv)]: VBlendCurves(scale, add + va, ca, cb, bv);
-			case [_, VParamRemap(v, param)] if(canRemap(a)): VParamRemap(vAdd(a, v), param);
-			case [_, VValueRemap(v, remap)] if(canRemap(a)): VValueRemap(vAdd(a, v), remap);
-			default: null;
-		});
-		return r != null ? r : VAdd(a, b);
-	}
-
-	inline function getRandom(pidx: Int, ridx: Int) {
-		return RAND[(pidx + ridx * RAND_STEP) & (RAND_SIZE - 1)];
+	inline function getRandom(pidx: Int, rid: Int) {
+		return RAND[(pidx + rid * RAND_STEP) & (RAND_SIZE - 1)];
 	}
 
 	public function setAllParameters(params: Array<hrt.prefab.fx.FX.Parameter>) {
-		parameters.clear();
-		if (params == null)
-			return;
-		for (p in params) {
-			parameters[p.name] = p.def;
-		}
+		parameters.init(params);
 	}
 
-	public function getFast(pidx: Int, val: Value, time: Float) : Float {
+	public function getAtRandom(val: Value, time: Float, u: Float) : Float {
+		return eval(val, time, _ -> u);
+	}
+
+	public inline function getMean(val: Value, time: Float) : Float {
+		return eval(val, time, _ -> 0.5);
+	}
+
+	public inline function getFloat(val: Value, time: Float) : Float {
+		return getFast(0, val, time);
+	}
+
+	// no optional argument, causes boxing on HL
+	public inline function getFast(pidx: Int, val: Value, time: Float) : Float {
+		return eval(val, time, rid -> getRandom(pidx, rid));
+	}
+
+	inline function eval(val: Value, time: Float, rand: Int -> Float) : Float {
 		return switch(val) {
-			case null: 0.0;
-			case VZero: 0.0;
+			case null, VZero: 0.0;
 			case VConst(v): v;
+			case VRandom(rid, min, max): hxd.Math.lerp(min, max, rand(rid));
 			case VCurve(c): c.getVal(time);
-			case VCurveT(c, scale, add): c.getVal(time) * scale + add;
-			case VRandom(rid, scale, add): getRandom(pidx, rid) * scale + add;
-			case VRandMultCurve(rid, scale, add, c):
-				(getRandom(pidx, rid) * scale + add) * c.getVal(time);
-			case VRandAddCurve(rid, scale, add, c):
-				getRandom(pidx, rid) * scale + add + c.getVal(time);
-			case VBlendCurves(scale, add, a, b, blendVar):
-				var va = a.getVal(time);
-				var vb = b.getVal(time);
-				hxd.Math.lerp(va, vb, parameters[blendVar] ?? 0.0) * scale + add;
-			case VRandomBlendCurves(rid, scale, add, a, b, blendVar):
-				var rnd = getRandom(pidx, rid) * scale + add;
-				var va = a.getVal(time);
-				var vb = b.getVal(time);
-				rnd * hxd.Math.lerp(va, vb, parameters[blendVar] ?? 0.0);
-			case VRandomBetweenCurves(rid, a, b):
-				var va = a.getVal(time);
-				var vb = b.getVal(time);
-				va + (vb - va) * ((getRandom(pidx, rid) + 1) * 0.5);
-			case VParamRemap(a, param):
-				getFast(pidx, a, parameters[param] ?? 0.0);
-			case VValueRemap(a, remap):
-				getFast(pidx, a, getFast(pidx, remap, time));
-			default:
-				throw "getFast: non-flat Value " + Type.enumConstructor(val);
+			case VParamCurve(pc): getParamCurve(pc, time);
+			case VRandomCurve(rid, c, spread, slope):
+				var v = c.getVal(time);
+				v + (spread + slope * v) * (rand(rid) * 2 - 1);
+			case VRandomParamCurve(rid, pc, spread, slope):
+				var v = getParamCurve(pc, time);
+				v + (spread + slope * v) * (rand(rid) * 2 - 1);
+			case VCurveRange(rid, a, b): hxd.Math.lerp(a.getVal(time), b.getVal(time), rand(rid));
+			case VVector(_), VGradient(_): throw "getFloat: vector value";
 		}
 	}
 
-	public function getFloat(pidx: Int=0, val: Value, time: Float) : Float {
-		switch(val) {
-			case VParamRemap(a, param):
-				var time = parameters[param] ?? 0.0;
-				return getFloat(pidx, a, time);
-			case VValueRemap(a, remap):
-				var time = getFloat(pidx, remap, time);
-				return getFloat(pidx, a, time);
-			case VAdd(a, b):
-				return getFloat(pidx, a, time) + getFloat(pidx, b, time);
-			case VMult(a, b):
-				return getFloat(pidx, a, time) * getFloat(pidx, b, time);
-			default:
-				return getFast(pidx, val, time);
-		}
+	inline function paramValue(pc: ParamCurve) : Float {
+		#if editor
+		return parameters.get(pc.param);
+		#else
+		return parameters.getAt(pc.idx);
+		#end
+	}
+
+	function getParamCurve(pc: ParamCurve, time: Float) : Float {
+		var p = paramValue(pc);
+		return pc.c2 != null ? hxd.Math.lerp(pc.c1.getVal(time), pc.c2.getVal(time), p) : pc.c1.getVal(p);
 	}
 
 	public function getVector(pidx: Int=0, v: Value, time: Float, vec: h3d.Vector4) {
 		switch(v) {
-			case VMult(a, b):
-				throw "need optimization";
-			case VVector(x, y, z, null):
-				vec.set(getFloat(pidx, x, time), getFloat(pidx, y, time), getFloat(pidx, z, time), 1.0);
-			case VVector(x, y, z, w):
-				vec.set(getFloat(pidx, x, time), getFloat(pidx, y, time), getFloat(pidx, z, time), getFloat(pidx, w, time));
-			case VHsl(h, s, l, a):
-				vec.makeColor(getFloat(pidx, h, time), getFloat(pidx, s, time), getFloat(pidx, l, time));
-				vec.a = getFloat(pidx, a, time);
-			case VZero:
-				vec.set(0,0,0,1);
-			default:
-				var f = getFloat(pidx, v, time);
-				vec.set(f, f, f, 1.0);
-		}
-		return vec;
-	}
-
-	public inline function getFastVec(pidx: Int, v: Value, time: Float, vec: h3d.Vector4) {
-		switch(v) {
-			case VVector(x, y, z, null):
+			case VVector(x, y, z):
 				vec.set(getFast(pidx, x, time), getFast(pidx, y, time), getFast(pidx, z, time), 1.0);
-			case VVector(x, y, z, w):
-				vec.set(getFast(pidx, x, time), getFast(pidx, y, time), getFast(pidx, z, time), getFast(pidx, w, time));
+			case VGradient(g):
+				g.eval(time, vec);
 			case VZero:
 				vec.set(0,0,0,1);
 			default:
@@ -180,18 +172,43 @@ class Evaluator {
 		return vec;
 	}
 
+	public inline function getFastVec(pidx: Int, v: Value, time: Float, vec: h3d.Vector4) {
+		switch(v) {
+			case VVector(x, y, z):
+				vec.set(getFast(pidx, x, time), getFast(pidx, y, time), getFast(pidx, z, time), 1.0);
+			case VZero:
+				vec.set(0,0,0,1);
+			default:
+				var f = getFast(pidx, v, time);
+				vec.set(f, f, f, 1.0);
+		}
+		return vec;
+	}
+
+	public function getVector3(pidx: Int=0, v: Value, time: Float, vec: h3d.Vector) {
+		switch(v) {
+			case VVector(x, y, z):
+				vec.set(getFast(pidx, x, time), getFast(pidx, y, time), getFast(pidx, z, time));
+			case VGradient(g):
+				g.eval(time, tmpColor);
+				vec.set(tmpColor.r, tmpColor.g, tmpColor.b);
+			case VZero:
+				vec.set(0,0,0);
+			default:
+				var f = getFast(pidx, v, time);
+				vec.set(f, f, f);
+		}
+		return vec;
+	}
+
 	public function getVector2(pidx: Int=0, v: Value, time: Float, vec: h2d.col.Point) {
 		switch(v) {
-			case VMult(a, b):
-				throw "need optimization";
-			case VVector(x, y, z, null):
-				vec.set(getFloat(pidx, x, time), getFloat(pidx, y, time));
-			case VVector(x, y, z, w):
-				vec.set(getFloat(pidx, x, time), getFloat(pidx, y, time));
+			case VVector(x, y, _):
+				vec.set(getFast(pidx, x, time), getFast(pidx, y, time));
 			case VZero:
 				vec.set(0,0);
 			default:
-				var f = getFloat(pidx, v, time);
+				var f = getFast(pidx, v, time);
 				vec.set(f, f);
 		}
 		return vec;
