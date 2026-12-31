@@ -343,7 +343,8 @@ class GenerateLodPopup extends hide.comp.Popup {
 		var text = 'LOD $index';
 		if (previewLabel.textContent != text)
 			previewLabel.textContent = text;
-		setPreviewPrimitive(computedLods[index - 1]?.result?.prim ?? view.original);
+		var prim : h3d.prim.Primitive = computedLods[index - 1]?.result?.prim;
+		setPreviewPrimitive(prim ?? view.original);
 	}
 
 	function setPreviewPrimitive( prim : h3d.prim.Primitive ) {
@@ -576,7 +577,9 @@ class GenerateLodPopup extends hide.comp.Popup {
 
 	function saveLods( lods : Array<hxd.fmt.fbx.HMDOut.GeneratedLod> ) @:privateAccess {
 		var db = h3d.prim.ModelDatabase.current;
-		var data : Dynamic = db.getModelData(directory, fileName, meshName) ?? {};
+		var data : Dynamic = db.getModelData(directory, fileName, meshName);
+		if (data == null)
+			data = {};
 		if (lods == null)
 			Reflect.deleteField(data, h3d.prim.ModelDatabase.GENERATED_LODS);
 		else
