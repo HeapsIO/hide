@@ -1605,8 +1605,10 @@ class Model extends FileView {
 			else {
 				previousJoints = [for (j in chain.getJoints(skinData)) j.joint];
 				skinData.dynamicChains.remove(chain);
+
+				var parentChain = Lambda.find(skinData.dynamicChains, (c) -> Lambda.exists(c.getJoints(skinData), (j) -> j.joint.name == chain.anchor));
 				for (j in previousJoints)
-					skinData.replaceJoint(j, new h3d.anim.skin.Joint());
+					skinData.replaceJoint(j, parentChain != null ? parentChain.makeJoint() : new h3d.anim.skin.Joint());
 			}
 			refreshSkinJoints(skin);
 		}
