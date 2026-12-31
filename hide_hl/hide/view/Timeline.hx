@@ -131,7 +131,7 @@ class Timeline extends HuiView<{path: String, mode: hrt.ui.HuiFileBrowser.Browse
 	var zoom = new h2d.col.Point(1, 1);
 	var pan = new h2d.col.Point(0, 0);
 	var onPanDrag : (e : hxd.Event) -> Void;
-	var labels = [];
+	var labels : Array<HuiText> = [];
 	var hstep = MIN_STEP;
 	var vstep = MIN_STEP;
 	var playBtnIcon : HuiIcon;

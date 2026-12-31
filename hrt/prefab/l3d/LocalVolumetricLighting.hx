@@ -26,7 +26,7 @@ class LocalVolumetricShader extends hxsl.Shader {
 		@param var fogColor : Vec4;
 		@param var fogDensity : Float;
 
-		@param var cubeCornerRound : Float;
+		@param var softness : Float;
 		@param var coneTipRadius : Float;
 		@param var capsuleZscale : Float;
 
@@ -263,10 +263,20 @@ class LocalVolumetricShader extends hxsl.Shader {
 			return f;
 		}
 
+		function coneDensity(o : Vec3, d : Vec3, t : Float) : Float {
+			var a = o.z + 0.5;
+			var b = a + d.z * t;
+			return t * (a*a + a*b + b*b) * (1.0 / 3.0);
+		}
+
 		function sampleFog(pos : Vec3, dir : Vec3, dist : Float) : Float {
 			var density = fogDensity;
-			if(isBox()){
-				density = clamp(fogDensity * boxDensity(pos, dir, dist) / cubeCornerRound, 0.0, fogDensity);
+			if(softness > 0.0 && (isBox() || isCone())) {
+				if(isBox()) {
+					density = clamp(fogDensity * boxDensity(pos, dir, dist) / softness, 0.0, fogDensity);
+				} else {
+					density = clamp(fogDensity * coneDensity(pos, dir, dist) / softness, 0.0, fogDensity);
+				}
 			}
 			return density;
 		}
@@ -391,7 +401,7 @@ class LocalVolumetricLightingObject extends h3d.scene.Object {
 
 		shader.fogColor.setColor(localVolume.color);
 		shader.fogDensity = localVolume.fogDensity;
-		shader.cubeCornerRound = localVolume.cubeRoundCorner;
+		shader.softness = localVolume.cubeRoundCorner;
 		shader.capsuleZscale = scaleZ / Math.min(scaleX, scaleY);
 
 		if(localVolume.showBounds){
@@ -461,7 +471,7 @@ class LocalVolumetricLighting extends hrt.prefab.Object3D {
 							 {"label":"Cone","value":1},
 							 {"label":"Capsule","value":2}])
 							 field={shape} onValueChange={(_)->ctx.rebuildInspector()}/>
-					<range(0,1) field={cubeRoundCorner} label="Round Corner" if(shape == 0)/>
+					<range(0,1) field={cubeRoundCorner} label="Softness" if(shape == 0 || shape == 1)/>
 					<range(0.0, 1.0) field={coneTipRadius} if(shape == 1)/>
 				</category>
 				<category("Rendering")>

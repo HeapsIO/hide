@@ -29,6 +29,7 @@ class SubWindow {
 	var timer : haxe.Timer;
 	var parentWindow : js.html.Window;
 	var win : electron.Window;
+	var closing = false;
 
 	static inline var TITLE_BAR_HEIGHT = 22; // .sub-window-title-bar height
 
@@ -83,19 +84,24 @@ class SubWindow {
 
 		window.addEventListener("resize", (_) -> onResize());
 		window.addEventListener("keydown", (e) -> onKeyDown(e));
-		window.addEventListener("beforeunload", (_) -> {
+		window.addEventListener("beforeunload", (e) -> {
+			if (!closing && onBeforeClose != null) {
+				e.preventDefault();
+				haxe.Timer.delay(close, 0);
+				return;
+			}
 			// window.open takes the content bounds, screenX includes the invisible resize border on the left
 			if (key != null)
 				hide.Ide.inst.globalState.set(key,{ x: window.screenX + (window.outerWidth - window.innerWidth) / 2, y: window.screenY, w: window.innerWidth, h: window.innerHeight });
-			main.removeEventListener("beforeunload", close);
+			main.removeEventListener("beforeunload", forceClose);
 			timer.stop();
 			onClose();
 		});
-		main.addEventListener("beforeunload", close);
+		main.addEventListener("beforeunload", forceClose);
 
 		// Manage closing of the window if anchor disappear
 		timer = new haxe.Timer(300);
-		timer.run = () -> if (anchor != null && !js.Browser.document.body.contains(anchor)) close();
+		timer.run = () -> if (anchor != null && !js.Browser.document.body.contains(anchor)) forceClose();
 	}
 
 	public function setContent(content: js.html.Element) {
@@ -103,6 +109,12 @@ class SubWindow {
 	}
 
 	public function close() {
+		if (onBeforeClose == null || onBeforeClose())
+			forceClose();
+	}
+
+	public function forceClose() {
+		closing = true;
 		// not when closed by a focus loss
 		if (doc.hasFocus() && !parentWindow.closed) {
 			// the DOM focus() does not activate the native window
@@ -122,5 +134,6 @@ class SubWindow {
 
 	public dynamic function onKeyDown(e: js.html.KeyboardEvent) {}
 	public dynamic function onResize() {}
+	public var onBeforeClose : Void -> Bool;
 	public dynamic function onClose() {}
 }

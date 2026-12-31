@@ -12,42 +12,6 @@ import hide.comp.cdb.DataFiles;
 
 
 
-class FiltersPopup extends hide.comp.Popup {
-	var editor:Prefab;
-	public function new(?parent:Element, editor:Prefab, filters:Map<String, Bool>, type:String) {
-		super(parent);
-		this.editor = editor;
-		element.addClass("settings-popup");
-		element.css("max-width", "300px");
-
-		var form_div = new Element("<div>").addClass("form-grid").appendTo(element);
-
-		{
-			for (typeid in filters.keys()) {
-				var on = filters[typeid];
-				var input = new Element('<input type="checkbox" id="$typeid" value="$typeid"/>');
-				if (on)
-					input.get(0).toggleAttribute("checked", true);
-
-				input.change((e) -> {
-					@:privateAccess editor.sceneFiltersChanged();
-					var on = !filters[typeid];
-					filters.set(typeid, on);
-
-					switch (type) {
-						case "Graphics":
-							@:privateAccess editor.applyGraphicsFilter(typeid, on);
-						case "Scene":
-							@:privateAccess editor.applySceneFilter(typeid, on);
-					}
-				});
-				form_div.append(input);
-				var nameCap = typeid.substr(0, 1).toUpperCase() + typeid.substr(1);
-				form_div.append(new Element('<label for="$typeid" class="left">$nameCap</label>'));
-			}
-		}
-	}
-}
 @:access(hide.view.Prefab)
 class PrefabSceneEditor extends hide.comp.SceneEditor {
 	var parent : Prefab;
@@ -177,7 +141,16 @@ class Prefab extends hide.view.FileView {
 	var layerToolbar : hide.comp.Toolbar;
 	var layerButtons : Map<PrefabElement, hide.comp.Toolbar.ToolToggle>;
 
-	var resizablePanel : hide.comp.ResizablePanel;
+	var partition : js.html.Element;
+	var treeColumn : js.html.Element;
+	var propsSplit : js.html.Element;
+	var renderPropsEdition : js.html.Element;
+	var mainLayout : js.html.Element;
+	var sceneOverlayLeft : js.html.Element;
+	var sceneOverlayRight : js.html.Element;
+	var layoutToolbar : js.html.Element;
+	var columnLayoutToggle : hide.html.comp.Button;
+	var columnsToggle : hide.html.comp.Button;
 
 	// autoSync
 	var autoSync : Bool;
@@ -190,9 +163,7 @@ class Prefab extends hide.view.FileView {
 	var matLibPath : String;
 	var renameMatsHistory : Array<Dynamic>;
 
-	@:state(projectState) var localTransform : Bool = false;
 	@:state(projectState) var selfOnlyTransform : Bool = false;
-	var localTransformToggle: hide.html.comp.Button;
 
 	var scene(get, null):  hide.comp.Scene;
 	function get_scene() return sceneEditor.scene;
@@ -299,114 +270,77 @@ class Prefab extends hide.view.FileView {
 			currentSign = ide.makeSignature(content);
 		}
 
-		element.html('
-			<div class="flex vertical">
-				<div id="prefab-toolbar"></div>
-
-				<div class="scene-partition" style="display: flex; flex-direction: row; flex: 1; overflow: hidden;">
-					<div class="heaps-scene"></div>
-					<div class="tree-column">
-						<div class="flex vertical">
-							<div class="hide-toolbar">
-								<div class="toolbar-label">
-									<div class="icon ico ico-sitemap"></div>
-									Scene
-								</div>
-								<div class="button collapse-btn" title="Collapse all">
-									<div class="icon ico ico-reply-all"></div>
-								</div>
-
-								<div class="button combine-btn layout-btn" title="Toggle columns layout">
-									<div class="icon ico ico-compress"></div>
-								</div>
-								<div class="button separate-btn layout-btn" title="Toggle columns layout">
-									<div class="icon ico ico-expand"></div>
-								</div>
-
-								<div
-									class="button hide-cols-btn close-btn"
-									title="Hide Tree & Props (${config.get("key.sceneeditor.toggleLayout")})"
-								>
-									<div class="icon ico ico-chevron-right"></div>
-								</div>
-							</div>
-							<div class="hide-scenetree"></div>
-
-							<div class="render-props-edition">
-								<div class="hide-toolbar">
-									<div class="toolbar-label">
-										<div class="icon ico ico-sun-o"></div>
-										Render props
-									</div>
-								</div>
-								<div class="hide-scenetree"></div>
-							</div>
+		var root = element.get(0);
+		root.replaceChildren();
+		hide.html.Html.build(root,
+			<hide-panel-base id="mainLayoutPanel" class="prefab-main-layout">
+				<hide-split-container id="scenePartition" class="scene-partition">
+					<hide-panel id="viewport" class="prefab-viewport">
+						<div class="viewport-overlay">
+							<div id="overlayLeft" class="viewport-overlay-left"></div>
+							<div id="overlayRight" class="viewport-overlay-right"></div>
 						</div>
-					</div>
+					</hide-panel>
 
-					<div class="props-column" style="min-width: 320px">
-						<div class="hide-toolbar">
-							<div class="toolbar-label">
-								<div class="icon ico ico-sitemap"></div>
-								Properties
-							</div>
-						</div>
-							<div class="hide-scroll"></div>
-					</div>
+					<hide-split-container id="sceneTreeColumn" class="tree-column" direction="vertical" anchor="next" size={ide.globalState.get("sceneEditor.treeWidth", 300)} style="--min-panel-size: 200px">
+						<hide-tab-container fixed style="--min-panel-size: 100px">
+							<hide-panel label="Scene Tree">
+								<div id="sceneTreeContainer" class="hide-scenetree"></div>
+							</hide-panel>
+						</hide-tab-container>
 
-					<div
-						class="button show-cols-btn close-btn"
-						title="Show Tree & Props (${config.get("key.sceneeditor.toggleLayout")})"
-					>
-						<div class="icon ico ico-chevron-left"></div>
-					</div>
-				</div>
-			</div>
-		');
+						<hide-tab-container id="renderPropsTab" class="render-props-edition" fixed anchor="next" size={ide.globalState.get("sceneEditor.renderPropsHeight", 300)} style="--min-panel-size: 100px">
+							<hide-panel label="Render Props">
+								<div id="renderPropsTreeContainer" class="hide-scenetree"></div>
+							</hide-panel>
+						</hide-tab-container>
+					</hide-split-container>
+
+					<hide-split-container id="inspectorColumn" class="props-split" direction="vertical" anchor="next" size={ide.globalState.get("sceneEditor.propsWidth", 320)} style="--min-panel-size: 320px">
+						<hide-tab-container fixed style="--min-panel-size: 200px">
+							<hide-panel label="Inspector" class="props-column">
+								<div id="inspectorScroll" class="hide-scroll"></div>
+							</hide-panel>
+						</hide-tab-container>
+					</hide-split-container>
+				</hide-split-container>
+			</hide-panel-base>
+		);
+
+		partition = scenePartition;
+		treeColumn = sceneTreeColumn;
+		propsSplit = inspectorColumn;
+		renderPropsEdition = renderPropsTab;
+		mainLayout = mainLayoutPanel;
+		sceneOverlayLeft = overlayLeft;
+		sceneOverlayRight = overlayRight;
 
 		layerToolbar = new hide.comp.Toolbar(null,element.find(".layer-buttons"));
 		currentVersion = undo.currentID;
 
 		createEditor();
-		element.find(".hide-scenetree").first().append(sceneEditor.sceneTree.element);
-		element.find(".render-props-edition").find('.hide-scenetree').append(sceneEditor.renderPropsTree.element);
-		element.find(".hide-scroll").first().append(properties.element);
-		element.find(".heaps-scene").first().append(scene.element);
+		sceneTreeContainer.append(sceneEditor.sceneTree.element.get(0));
+		renderPropsTreeContainer.append(sceneEditor.renderPropsTree.element.get(0));
+		inspectorScroll.append(properties.element.get(0));
+		viewport.prepend(scene.element.get(0));
 
-		var treeColumn = element.find(".tree-column").first();
-		resizablePanel = new hide.comp.ResizablePanel(Horizontal, treeColumn);
-		resizablePanel.displayState.setParent(globalState, "treeColumn");
-		resizablePanel.onResize = () -> @:privateAccess if( scene.window != null) scene.window.checkResize();
-
-		var propsColumn = element.find(".props-column").first();
-		var resizablePanel2 = new hide.comp.ResizablePanel(Horizontal, propsColumn);
-		resizablePanel2.displayState.setParent(globalState, "propsColunm");
-		resizablePanel2.onResize = () -> @:privateAccess if( scene.window != null) scene.window.checkResize();
-
+		partition.addEventListener("split-resize", (_) -> {
+			if( treeColumn.parentElement == partition )
+				ide.globalState.set("sceneEditor.treeWidth", treeColumn.offsetWidth);
+			ide.globalState.set("sceneEditor.propsWidth", propsSplit.offsetWidth);
+		});
+		propsSplit.addEventListener("split-resize", (_) -> ide.globalState.set("sceneEditor.treeHeight", treeColumn.offsetHeight));
+		treeColumn.addEventListener("split-resize", (_) -> ide.globalState.set("sceneEditor.renderPropsHeight", renderPropsEdition.offsetHeight));
 
 		sceneEditor.sceneTree.element.addClass("small");
 		sceneEditor.renderPropsTree.element.addClass("small");
 
 		refreshColLayout();
-		element.find(".combine-btn").first().click((_) -> setCombine(true));
-		element.find(".separate-btn").first().click((_) -> setCombine(false));
-
-		element.find(".show-cols-btn").first().click(showColumns);
-		element.find(".hide-cols-btn").first().click(hideColumns);
-
-		element.find(".collapse-btn").click(function(e) {
-			sceneEditor.collapseTree();
-		});
 
 		var rpEditionvisible = Ide.inst.currentConfig.get("sceneeditor.renderprops.edit", false);
 		setRenderPropsEditionVisibility(rpEditionvisible);
 
-		keys.register("sceneeditor.toggleLayout", () -> {
-			if( element.find(".tree-column").first().css('display') == 'none' )
-				showColumns();
-			else
-				hideColumns();
-		});
+		keys.register("sceneeditor.toggleLayout", toggleColumns);
 
 		refreshSceneFilters();
 		refreshGraphicsFilters();
@@ -427,15 +361,15 @@ class Prefab extends hide.view.FileView {
 			showColumns();
 		else
 			hideColumns();
-		if (resizablePanel != null) resizablePanel.setSize();
 	}
 
 	override function onActivate() {
 		super.onActivate();
 		if( element == null )
 			return;
-		if( sceneEditor != null )
-			refreshColLayout();
+		if (sceneEditor == null)
+			return;
+		refreshColLayout();
 		refreshToggles();
 
 		setRenderPropsEditionVisibility(Ide.inst.currentConfig.get("sceneeditor.renderprops.edit", false));
@@ -462,37 +396,43 @@ class Prefab extends hide.view.FileView {
 	}
 
 	public function hideColumns(?_ : Dynamic) {
-		element.find(".tree-column").first().hide();
-		element.find(".props-column").first().hide();
-		element.find(".splitter").first().hide();
-		element.find(".show-cols-btn").first().show();
-		ide.globalState.set("sceneEditor.colsVisible", false);
-		@:privateAccess if( scene.window != null) scene.window.checkResize();
+		setColumnsVisible(false);
 	}
 
 	public function showColumns(?_ : Dynamic) {
-		element.find(".tree-column").first().show();
-		element.find(".props-column").first().show();
-		element.find(".splitter").first().show();
-		element.find(".show-cols-btn").first().hide();
-		ide.globalState.set("sceneEditor.colsVisible", true);
+		setColumnsVisible(true);
+	}
+
+	function toggleColumns() {
+		setColumnsVisible(propsSplit.hidden);
+	}
+
+	function setColumnsVisible(visible : Bool) {
+		mainLayout.classList.toggle("hide-columns", !visible);
+		treeColumn.hidden = !visible;
+		propsSplit.hidden = !visible;
+		if( columnsToggle != null ) {
+			columnsToggle.title = '${visible ? "Hide" : "Show"} Tree & Props (${config.get("key.sceneeditor.toggleLayout")})';
+		}
+		ide.globalState.set("sceneEditor.colsVisible", visible);
 		@:privateAccess if( scene.window != null) scene.window.checkResize();
 	}
 
+	/**
+		Moves the tree above the properties (`val`) or back to its own column. The properties column keeps its width.
+	**/
 	function setCombine(val) {
-		var fullscene = element.find(".scene-partition").first();
-		var props = element.find(".props-column").first();
-		fullscene.toggleClass("reduced-columns", val);
 		if( val ) {
-			element.find(".hide-scenetree").first().parent().append(props);
-			element.find(".combine-btn").first().hide();
-			element.find(".separate-btn").first().show();
-			resizablePanel.setSize();
+			treeColumn.setAttribute("anchor", "previous");
+			treeColumn.setAttribute("size", "" + ide.globalState.get("sceneEditor.treeHeight", 300));
+			propsSplit.moveBefore(treeColumn, propsSplit.firstElementChild);
 		} else {
-			fullscene.append(props);
-			element.find(".combine-btn").first().show();
-			element.find(".separate-btn").first().hide();
+			treeColumn.setAttribute("anchor", "next");
+			treeColumn.setAttribute("size", "" + ide.globalState.get("sceneEditor.treeWidth", 300));
+			partition.moveBefore(treeColumn, propsSplit);
 		}
+		if( columnLayoutToggle != null )
+			columnLayoutToggle.icon = val ? HideRes.icon.split_vertical.entry.path : HideRes.icon.split_horizontal.entry.path;
 		ide.globalState.set("sceneEditor.colsCombined", val);
 		@:privateAccess if( scene.window != null) scene.window.checkResize();
 	}
@@ -507,6 +447,7 @@ class Prefab extends hide.view.FileView {
 		refreshGraphicsFilters();
 		refreshViewModes();
 		var gizmo = @:privateAccess sceneEditor.gizmo;
+		gizmo.state = projectState;
 
 		function popup(open : hide.Element -> hide.comp.Popup) {
 			var p : hide.comp.Popup = null;
@@ -520,54 +461,57 @@ class Prefab extends hide.view.FileView {
 		}
 
 		var renderer = Std.downcast(@:privateAccess scene.s3d.renderer, h3d.scene.pbr.Renderer);
-		hide.html.Html.build(element.find("#prefab-toolbar").get(0),
-			<hide-toolbar>
-				<hide-group>
-					<hide-button id="selectionMode" title="Gizmo selection Mode" onclick={gizmo.selectionMode} icon={HideRes.icon.selection}/>
-					<hide-button id="translationMode" title="Gizmo translation Mode" onclick={gizmo.translationMode} icon={HideRes.icon.translation}/>
-					<hide-button id="rotationMode" title="Gizmo rotation Mode" onclick={gizmo.rotationMode} icon={HideRes.icon.rotation}/>
-					<hide-button id="scalingMode" title="Gizmo scaling Mode" onclick={gizmo.scalingMode} icon={HideRes.icon.scale}/>
-				</hide-group>
+		hide.html.Html.build(sceneOverlayLeft,
+			<hide-toolbar class="floating">
+				<hide-gizmo-tools gizmo={gizmo} onTransformMenu={transformMenu}/>
 
 				<hide-group>
-					<hide-button title="Perspective camera" onclick={() -> resetCamera(false)} icon={HideRes.icon.camera}/>
-					<hide-button title="Camera Settings" onmenu={popup((e) -> new hide.comp.CameraControllerEditor(sceneEditor, e))} icon={HideRes.icon.settings}/>
-					<hide-button title="Top camera" onclick={() -> resetCamera(true)}><hide-icon icon={HideRes.icon.camera} style="transform: rotateZ(90deg)"/></hide-button>
-				</hide-group>
-
-				<hide-button id="snapToGroundToggle" title="Snap to ground" oncheck={(_, v) -> sceneEditor.snapToGround = v} icon={HideRes.icon.snap_to_ground}></hide-button>
-
-
-				<hide-group>
+					<hide-button id="snapToGroundToggle" title="Snap to ground" oncheck={(_, v) -> sceneEditor.snapToGround = v} icon={HideRes.icon.snap_to_ground}></hide-button>
 					<hide-button id="toggleSnap" title="Snap Toggle" oncheck={(_, v) -> { sceneEditor.snapToggle = v; sceneEditor.updateGrid(); }} icon={HideRes.icon.grid_snap}/>
 					<hide-button class="small-dropdown" onmenu={popup((e) -> new hide.comp.SceneEditor.SnapSettingsPopup(e, sceneEditor))}></hide-button>
 				</hide-group>
 
 				<hide-group>
-					<hide-button id="localTransformsToggle" title="Local transforms" oncheck={(_, v) -> localTransform = v}></hide-button>
-					<hide-button class="small-dropdown" onmenu={(e) -> transformMenu(cast e.currentTarget)}></hide-button>
+					<hide-button title="Camera Settings" onmenu={popup((e) -> new hide.comp.CameraControllerEditor(sceneEditor, e))} icon={HideRes.icon.camera}/>
 				</hide-group>
 
-				<hide-button id="ruler" title="Ruler mode" oncheck={(_, v) -> sceneEditor.toggleRuler(v)} icon={HideRes.icon.ruler}/>
+			</hide-toolbar>
+		);
+		sceneOverlayLeft.append(@:privateAccess sceneEditor.statusText);
+
+		hide.html.Html.build(sceneOverlayRight,
+			<hide-toolbar class="floating">
+				<hide-button title="Help" onmenu={popup((e) -> new hide.comp.SceneEditor.HelpPopup(e, sceneEditor))} icon={HideRes.icon.question_mark}/>
 
 				<hide-group>
 					<hide-button id="showViewportOverlays" title="Viewport Overlays" oncheck={(_, _) -> sceneEditor.updateViewportOverlays()} icon={HideRes.icon.visibility}/>
 					<hide-button class="small-dropdown" onmenu={popup((e) -> new hide.comp.SceneEditor.ViewportOverlaysPopup(e, sceneEditor))}></hide-button>
 				</hide-group>
 
-
-
 				<hide-group>
 					<hide-button class="dropdown" onmenu={popup((e) -> new hide.comp.SceneEditor.ViewModePopup(e, renderer, sceneEditor))} label="View Modes"/>
-					<hide-button class="dropdown" onmenu={popup((e) -> new FiltersPopup(e, this, graphicsFilters, "Graphics"))} label="Graphics filters"/>
-					<hide-button class="dropdown" onmenu={popup((e) -> new FiltersPopup(e, this, sceneFilters, "Scene"))} label="Scene filters"/>
-					<hide-button class="dropdown" onmenu={popup((e) -> new hide.comp.SceneEditor.RenderPropsPopup(e, this, sceneEditor, true))} label="Render props"/>
+					<hide-button class="dropdown" onmenu={(e) -> filtersMenu(cast e.currentTarget)} label="Filters"/>
+					<hide-button class="dropdown" onmenu={(e) -> sceneEditor.openRenderPropsMenu(cast e.currentTarget)} label="Render props"/>
 				</hide-group>
-				<hide-button title="Help" onmenu={popup((e) -> new hide.comp.SceneEditor.HelpPopup(e, sceneEditor))} icon={HideRes.icon.question_mark}/>
+			</hide-toolbar>
+			);
+
+		hide.html.Html.build(mainLayout,
+			<hide-toolbar id="viewLayoutToolbar" class="floating layout-toolbar">
+				<hide-group>
+					<hide-button id="columnLayout" title="Toggle columns layout" onclick={(_) -> setCombine(ide.globalState.get("sceneEditor.colsCombined", false) == false)} icon={HideRes.icon.split_vertical}/>
+					<hide-button id="columnsVisibility" onclick={toggleColumns}><hide-icon icon={HideRes.icon.chevron_right}/></hide-button>
+				</hide-group>
 			</hide-toolbar>
 		);
+		layoutToolbar = viewLayoutToolbar;
+		new hide.comp.ResizeObserver((_, _) -> mainLayout.style.setProperty("--layout-toolbar-width", viewLayoutToolbar.offsetWidth + "px")).observe(viewLayoutToolbar);
 
-		localTransformToggle = localTransformsToggle;
+		columnLayoutToggle = columnLayout;
+		columnsToggle = columnsVisibility;
+		setColumnsVisible(!propsSplit.hidden);
+
+		setCombine(ide.globalState.get("sceneEditor.colsCombined", false));
 
 		toggles = [snapToGroundToggle, toggleSnap, showViewportOverlays];
 		for (b in toggles) {
@@ -579,7 +523,7 @@ class Prefab extends hide.view.FileView {
 		}
 		refreshToggles(true);
 
-		for (b in [selectionMode, translationMode, rotationMode, scalingMode, toggleSnap, localTransformsToggle, ruler]) {
+		for (b in [toggleSnap]) {
 			var key = config.get("key.sceneeditor." + b.id);
 			if (key == null)
 				continue;
@@ -592,16 +536,6 @@ class Prefab extends hide.view.FileView {
 		posToolTip.dropShadow = { dx : 1, dy : 1, color : 0, alpha : 0.5 };
 
 
-		var onSetGizmoMode = function(mode: hrt.tools.Gizmo.EditMode) {
-			selectionMode.toggleAttribute("checked", mode == Selection);
-			translationMode.toggleAttribute("checked", mode == Translation);
-			rotationMode.toggleAttribute("checked", mode == Rotation);
-			scalingMode.toggleAttribute("checked", mode == Scale);
-		};
-
-		gizmo.onChangeMode = onSetGizmoMode;
-		onSetGizmoMode(gizmo.mode);
-
 		initGraphicsFilters();
 
 		initSceneFilters();
@@ -610,14 +544,38 @@ class Prefab extends hide.view.FileView {
 			initSceneFilters();
 		}
 
+		if (isActive())
+			onActivate();
 	}
 
-	function transformMenu(e: js.html.Element) {
-		hide.comp.ContextMenu.createDropdown(
-			e, [
-				{checked: selfOnlyTransform, click: () -> selfOnlyTransform = !selfOnlyTransform, label:"Keep Child Transforms", tooltip: "Transforming an object via the gizmo will keep its children in place. Doesn't work for objects that have", stayOpen: true}
-			]
-		);
+	function transformMenu(items: Array<hrt.ui.HuiMenu.MenuItem>) {
+		items.push({checked: selfOnlyTransform, click: () -> selfOnlyTransform = !selfOnlyTransform, label:"Keep Child Transforms", tooltip: "Transforming an object via the gizmo will keep its children in place. Doesn't work for objects that have", stayOpen: true});
+	}
+
+	function filtersMenu(e: js.html.Element) {
+		var items : Array<hrt.ui.HuiMenu.MenuItem> = [];
+
+		function addCategory(label: String, filters: Map<String, Bool>, apply: (String, Bool) -> Void) {
+			items.push({label: label, isSeparator: true});
+			for (typeid in filters.keys()) {
+				items.push({
+					label: typeid.substr(0, 1).toUpperCase() + typeid.substr(1),
+					checked: filters[typeid],
+					stayOpen: true,
+					click: () -> {
+						sceneFiltersChanged();
+						var on = !filters[typeid];
+						filters.set(typeid, on);
+						apply(typeid, on);
+					},
+				});
+			}
+		}
+
+		addCategory("Graphics", graphicsFilters, applyGraphicsFilter);
+		addCategory("Scene", sceneFilters, applySceneFilter);
+
+		hide.comp.ContextMenu.createDropdown(e, items);
 	}
 
 	function resetCamera( top : Bool ) {
@@ -778,6 +736,11 @@ class Prefab extends hide.view.FileView {
 	function onUpdate(dt:Float) {
 		getTimeline()?.update();
 
+		@:privateAccess {
+			sceneEditor.viewportAxis.autoPos = false;
+			sceneEditor.viewportAxis.setPosition(sceneEditor.scene.width - 128, 16);
+		}
+
 		if(K.isDown(K.ALT)) {
 			posToolTip.visible = true;
 			var proj = sceneEditor.screenToGround(scene.s2d.mouseX, scene.s2d.mouseY);
@@ -788,12 +751,7 @@ class Prefab extends hide.view.FileView {
 			posToolTip.visible = false;
 		}
 
-		{
-			sceneEditor.localTransform = localTransform;
-			localTransformToggle.icon = localTransform ? HideRes.icon.cube.entry.path : HideRes.icon.prefab.object3d.entry.path;
-
-			sceneEditor.selfOnlyTransform = selfOnlyTransform;
-		}
+		sceneEditor.selfOnlyTransform = selfOnlyTransform;
 
 		// if( autoSync && (currentVersion != undo.currentID || lastSyncChange != properties.lastChange) ) {
 		// 	save();
@@ -921,73 +879,6 @@ class Prefab extends hide.view.FileView {
 		}
 	}
 
-	function filtersToMenuItem(filters : Map<String, Bool>, type : String) : Array<hrt.ui.HuiMenu.MenuItem> {
-		var content : Array<hrt.ui.HuiMenu.MenuItem> = [];
-		var initDone = false;
-		for(typeid in filters.keys()) {
-			if ( type == "View" ) {
-				content.push({label : typeid, click : function() {
-					var r = Std.downcast(scene.s3d.renderer, h3d.scene.pbr.Renderer);
-					if ( r == null )
-						return;
-					var slides = @:privateAccess r.slides;
-					if ( slides == null )
-						return;
-					switch(typeid) {
-						case "LIT":
-							r.displayMode = Pbr;
-						case "Full":
-							r.displayMode = Debug;
-							slides.shader.mode = Full;
-						case "Albedo":
-							r.displayMode = Debug;
-							slides.shader.mode = Albedo;
-						case "Normal":
-							r.displayMode = Debug;
-							slides.shader.mode = Normal;
-						case "Roughness":
-							r.displayMode = Debug;
-							slides.shader.mode = Roughness;
-						case "Metalness":
-							r.displayMode = Debug;
-							slides.shader.mode = Metalness;
-						case "Emissive":
-							r.displayMode = Debug;
-							slides.shader.mode = Emissive;
-						case "AO":
-							r.displayMode = Debug;
-							slides.shader.mode = AO;
-						case "Shadows":
-							r.displayMode = Debug;
-							slides.shader.mode = Shadow;
-						case "Performance":
-							r.displayMode = Performance;
-						case "Velocity":
-							r.displayMode = Performance;
-						default:
-					}
-				}
-				});
-			} else {
-				content.push({label : typeid, checked : filters[typeid], click : function() {
-					var on = !filters[typeid];
-					filters.set(typeid, on);
-				if(initDone)
-					switch (type){
-						case "Graphics":
-							applyGraphicsFilter(typeid, on);
-						case "Scene":
-							applySceneFilter(typeid, on);
-					}
-
-				content.find(function(item) return item.label == typeid).checked = on;
-				}});
-			}
-		}
-		initDone = true;
-		return content;
-	}
-
 	function onPrefabChange(p: PrefabElement, ?pname: String) {
 
 	}
@@ -1042,14 +933,7 @@ class Prefab extends hide.view.FileView {
 	}
 
 	public function setRenderPropsEditionVisibility(visible : Bool) {
-		var renderPropsEditionEl = this.element.find('.render-props-edition');
-
-		if (!visible) {
-			renderPropsEditionEl.css({ display : 'none' });
-			return;
-		}
-
-		renderPropsEditionEl.css({ display : 'block' });
+		renderPropsEdition.hidden = !visible;
 	}
 
 	function getDisplayColor(p: PrefabElement) : Null<Int> {

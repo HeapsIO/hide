@@ -10,6 +10,8 @@ import hide.html.WebComponent;
 **/
 @:keep
 class Slider extends WebComponent {
+	static var formAssociated = true;
+
 	@:attr public var unit : Null<String>;
 
 	public var value(default, set) : Float;
@@ -180,9 +182,22 @@ class Slider extends WebComponent {
 				onValueChange(slideValue, false, true);
 		});
 
+		// Clicks inside the shadow root have another origin
+		addEventListener("click", (e : js.html.MouseEvent) -> {
+			if (e.composedPath()[0] != this)
+				return;
+			input.focus();
+			input.select();
+		});
+
+		var internals = attachInternals();
 		var inputSave = null;
 		input.addEventListener("focus", (e : js.html.FocusEvent) -> {
 			inputSave = input.value;
+
+			// The label only names the host
+			if (internals.labels.length > 0)
+				input.setAttribute("aria-label", [for (l in internals.labels) StringTools.trim(l.textContent)].join(" "));
 		});
 
 		input.addEventListener("keydown", (e : js.html.KeyboardEvent) -> {

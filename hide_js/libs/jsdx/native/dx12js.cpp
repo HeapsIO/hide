@@ -10,6 +10,7 @@
 #include <dxgi1_6.h>
 
 #include <delayimp.h>
+#include <deque>
 
 hl_type hlt_bytes, hlt_i32, hlt_bool, hlt_dyn, hlt_abstract;
 
@@ -128,11 +129,14 @@ static void js_log_removed() {
 
 // the pages of the renderer process share the addon : they use the same device
 
+static void js_release_presents( ID3D12Device *lost );
+
 static dx_driver *js_create( HWND window, DriverInitFlag flags, uchar *dev_desc ) {
 	if( static_driver && static_driver->device ) {
 		if( static_driver->device->GetDeviceRemovedReason() == S_OK )
 			return static_driver;
 		js_log_removed();
+		js_release_presents(static_driver->device);
 	}
 	js_enable_dred();
 	dx_driver *drv = HL_NAME(create)(window, flags, dev_desc);
@@ -183,7 +187,6 @@ struct js_swapchain {
 
 static std::map<ID3D12CommandQueue*, js_swapchain> js_swaps;
 static js_swapchain *js_cur = NULL;
-static HANDLE js_event = NULL;
 
 static void js_release_buffers( js_swapchain *sc ) {
 	for( int i = 0; i < sc->count; i++ ) {
@@ -257,16 +260,10 @@ static int js_get_current_back_buffer_index() {
 	return js_current()->index;
 }
 
-// No shared fence with Chromium: wait for the GPU so that the page can display the
-// shared textures as soon as present returns.
+// does not wait for the GPU : see js_on_present_done / js_present_wait
 static void js_command_queue_present( ID3D12CommandQueue *q, bool vsync ) {
 	js_swapchain *sc = js_select(q);
-	if( !js_event ) js_event = CreateEvent(NULL, FALSE, FALSE, NULL);
 	CHKERR(q->Signal(sc->fence, ++sc->fenceValue));
-	if( sc->fence->GetCompletedValue() < sc->fenceValue ) {
-		sc->fence->SetEventOnCompletion(sc->fenceValue, js_event);
-		WaitForSingleObject(js_event, INFINITE);
-	}
 	js_log_removed();
 	if( sc->count == 0 ) return;
 	sc->index = (sc->index + 1) % sc->count;
@@ -276,6 +273,135 @@ static hl_shim::Register js_reg_resize("resize", hl_shim::wrap<&js_resize>());
 static hl_shim::Register js_reg_get_back_buffer("get_back_buffer", hl_shim::wrap<&js_get_back_buffer>());
 static hl_shim::Register js_reg_get_current_back_buffer_index("get_current_back_buffer_index", hl_shim::wrap<&js_get_current_back_buffer_index>());
 static hl_shim::Register js_reg_command_queue_present("command_queue_present", hl_shim::wrap<&js_command_queue_present>());
+
+// ---- end of the presents : no fence is shared with Chromium, the page must not read the shared
+// textures before the GPU has written them
+
+struct js_present_callback {
+	ID3D12Fence *fence; // NULL : nothing to wait for
+	UINT64 value;
+	napi_ref callback;
+};
+
+struct js_present_queue {
+	napi_threadsafe_function notify;
+	HANDLE event;
+	HANDLE wait;
+	std::deque<js_present_callback> pending;
+};
+
+static std::map<napi_env, js_present_queue> js_presents;
+
+// on a thread of the Windows pool
+static void CALLBACK js_present_reached( void *notify, BOOLEAN ) {
+	napi_call_threadsafe_function((napi_threadsafe_function)notify, NULL, napi_tsfn_nonblocking);
+}
+
+// on the page thread : in the order of the presents, several can be reached by a single event
+static void js_present_dispatch( napi_env env, napi_value, void*, void* ) {
+	auto it = env ? js_presents.find(env) : js_presents.end();
+	if( it == js_presents.end() ) return;
+	js_present_queue &p = it->second;
+	while( !p.pending.empty() ) {
+		js_present_callback c = p.pending.front();
+		if( c.fence && c.fence->GetCompletedValue() < c.value ) return;
+		p.pending.pop_front();
+		if( c.fence ) c.fence->Release();
+
+		napi_value callback, global;
+		napi_get_reference_value(env, c.callback, &callback);
+		napi_delete_reference(env, c.callback);
+		napi_get_global(env, &global);
+		if( napi_call_function(env, global, callback, 0, NULL, NULL) != napi_ok ) {
+			// the exception is reported when returning, the next callbacks are called after
+			SetEvent(p.event);
+			return;
+		}
+	}
+}
+
+static void js_present_init( napi_env env ) {
+	js_present_queue &p = js_presents[env];
+	napi_value name;
+	napi_create_string_utf8(env, "js_present", NAPI_AUTO_LENGTH, &name);
+	napi_create_threadsafe_function(env, NULL, NULL, name, 0, 1, NULL, NULL, NULL, js_present_dispatch, &p.notify);
+	napi_unref_threadsafe_function(env, p.notify);
+	p.event = CreateEvent(NULL, FALSE, FALSE, NULL);
+	RegisterWaitForSingleObject(&p.wait, p.event, js_present_reached, p.notify, INFINITE, WT_EXECUTEINWAITTHREAD);
+}
+
+static void js_present_release( napi_env env ) {
+	auto it = js_presents.find(env);
+	if( it == js_presents.end() ) return;
+	// returns once no callback is running
+	UnregisterWaitEx(it->second.wait, INVALID_HANDLE_VALUE);
+	CloseHandle(it->second.event);
+	for( auto &c : it->second.pending )
+		if( c.fence ) c.fence->Release();
+	js_presents.erase(it);
+}
+
+// device lost : its fences and swapchains would keep it alive, the callbacks waiting for it are called
+static void js_release_presents( ID3D12Device *lost ) {
+	for( auto &it : js_presents ) {
+		for( auto &c : it.second.pending ) {
+			if( c.fence == NULL ) continue;
+			ID3D12Device *dev = NULL;
+			c.fence->GetDevice(IID_PPV_ARGS(&dev));
+			if( dev ) dev->Release();
+			if( dev != lost ) continue;
+			c.fence->Release();
+			c.fence = NULL;
+		}
+		SetEvent(it.second.event);
+	}
+
+	for( auto it = js_swaps.begin(); it != js_swaps.end(); ) {
+		auto next = std::next(it);
+		if( it->second.device == lost ) {
+			js_release_buffers(&it->second);
+			if( it->second.fence ) it->second.fence->Release();
+			if( js_cur == &it->second ) js_cur = NULL;
+			js_swaps.erase(it);
+		}
+		it = next;
+	}
+}
+
+// js_on_present_done(queue, callback) : called asynchronously once the GPU has completed the presents of the queue
+static napi_value js_on_present_done( napi_env env, napi_callback_info info ) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+	js_present_queue &p = js_presents[env];
+	js_present_callback c = {};
+	napi_create_reference(env, argv[1], 1, &c.callback);
+
+	auto sc = js_swaps.find(hl_shim::fromJs<ID3D12CommandQueue*>(env, argv[0]));
+	if( sc != js_swaps.end() && sc->second.fence ) {
+		c.fence = sc->second.fence;
+		c.value = sc->second.fenceValue;
+		c.fence->AddRef();
+	}
+	p.pending.push_back(c);
+
+	// fails when the device is removed : its fences are then completed
+	if( c.fence == NULL || FAILED(c.fence->SetEventOnCompletion(c.value, p.event)) )
+		SetEvent(p.event);
+	return nullptr;
+}
+
+// blocks until the GPU has completed the presents of the queue
+static void js_present_wait( ID3D12CommandQueue *q ) {
+	auto sc = js_swaps.find(q);
+	if( sc == js_swaps.end() || sc->second.fence == NULL ) return;
+	// without event, returns once the value is reached
+	sc->second.fence->SetEventOnCompletion(sc->second.fenceValue, NULL);
+	js_log_removed();
+}
+
+static hl_shim::Register js_reg_on_present_done("js_on_present_done", &js_on_present_done);
+static hl_shim::Register js_reg_present_wait("js_present_wait", hl_shim::wrap<&js_present_wait>());
 
 // ---- textures shared with the page : each scene copies its output into them, the page draws
 // them into the canvas of the scene with WebGPU (see dx.Display).
@@ -528,6 +654,7 @@ static void js_wait_page_queues( napi_env env ) {
 
 // env cleanup hook : the copies recorded since the last present are never submitted
 static void js_release_page( void *env ) {
+	js_present_release((napi_env)env);
 	if( static_driver && static_driver->device ) js_wait_page_queues((napi_env)env);
 
 	for( auto it = js_shared.begin(); it != js_shared.end(); ) {
@@ -613,6 +740,8 @@ NAPI_MODULE_INIT() {
 	js_preload_dxil();
 	js_high_qos();
 	hl_shim::onOwned = js_own;
+	// before the hook : they run in reverse order, js_release_page needs the function still alive
+	js_present_init(env);
 	napi_add_env_cleanup_hook(env, js_release_page, env);
 	for( auto &p : hl_shim::registry() ) {
 		napi_value f;

@@ -5,16 +5,9 @@ using hrt.prefab.Object3D; // GetLocal3D
 using hrt.prefab.Object2D; // GetLocal2D
 
 using Lambda;
-import hrt.tools.MapUtils;
 
 import hrt.prefab.Reference;
 import h3d.scene.Mesh;
-import h3d.col.FPoint;
-import h3d.col.Ray;
-import h3d.col.PolygonBuffer;
-import h3d.prim.HMDModel;
-import h3d.col.Collider.OptimizedCollider;
-import h3d.Vector;
 import hxd.Key as K;
 import hxd.Math as M;
 
@@ -22,15 +15,12 @@ import h3d.shader.pbr.Slides.DebugMode;
 import h3d.scene.pbr.Renderer.DisplayMode;
 
 import hrt.prefab.Prefab as PrefabElement;
-import hrt.prefab.Object2D;
-import hrt.prefab.Object3D;
 import h3d.scene.Object;
 
 import hide.comp.cdb.DataFiles;
 import hide.tools.CameraController;
 
 using hide.tools.Extensions.ArrayExtensions;
-import hide.comp.CameraControllerEditor;
 
 enum SelectMode {
 	/**
@@ -52,106 +42,9 @@ enum SelectMode {
 }
 
 @:access(hide.comp.SceneEditor)
-class RulerTool {
-	var editor : SceneEditor;
-
-	var interactive : h2d.Interactive;
-	var graphics : h3d.scene.Graphics;
-	var text : h2d.Text;
-
-	var current : h3d.Vector;
-	var start : h3d.Vector;
-	var end : h3d.Vector;
-
-	public function new(editor: SceneEditor) {
-		this.editor = editor;
-
-		interactive = new h2d.Interactive(10000,10000, editor.scene.s2d);
-		interactive.propagateEvents = true;
-		interactive.cancelEvents = false;
-
-		interactive.onPush = function(e) {
-			if (e.button == 0) {
-				e.propagate = false;
-				if ((end == null) == (start == null)) {
-					start = editor.screenToGround(editor.scene.s2d.mouseX, editor.scene.s2d.mouseY);
-					end = null;
-				} else {
-					end = editor.screenToGround(editor.scene.s2d.mouseX, editor.scene.s2d.mouseY);
-				}
-			}
-		}
-
-		interactive.onClick = function(e) {
-			if (e.button == 0) {
-				e.propagate = false;
-			}
-		}
-
-		interactive.onRelease = function(e) {
-			if (e.button == 0) {
-				e.propagate = false;
-			}
-		}
-
-		interactive.onMove = function(e) {
-			current = editor.screenToGround(editor.scene.s2d.mouseX, editor.scene.s2d.mouseY);
-		};
-
-		graphics = new h3d.scene.Graphics(editor.scene.s3d);
-		graphics.material.mainPass.setPassName("ui");
-		graphics.material.mainPass.depth(false, Always);
-		text = new h2d.Text(hxd.res.DefaultFont.get(), editor.scene.s2d);
-		text.dropShadow = {
-			dx: 1,
-			dy: 1,
-			color: 0,
-			alpha: 0.5,
-		};
-	}
-
-	public function update(dt: Float) {
-		graphics.clear();
-		text.visible = false;
-
-		var start = start ?? current;
-		var endPt = end ?? current;
-		if (endPt != null) {
-			graphics.lineStyle(10.0, 0x00AEFF);
-			graphics.moveTo(start.x, start.y, start.z);
-			graphics.lineTo(endPt.x, endPt.y, endPt.z);
-
-			var to : h3d.Vector = (endPt - start);
-			var dist : Float = to.length();
-
-			var screenStart = editor.worldToScreen(start.x, start.y, start.z);
-			var screenEnd = editor.worldToScreen(endPt.x, endPt.y, endPt.z);
-
-			var screenMid = (screenStart + screenEnd) * 0.5;
-			text.setPosition(screenMid.x, screenMid.y-8.0);
-
-			var str = SceneEditor.splitCentainesFloat(dist, 2);
-			text.text = str;
-			text.visible = true;
-		}
-
-	}
-
-	public function dispose() {
-		interactive.remove();
-		graphics.remove();
-		text.remove();
-	}
-
-}
-
-@:access(hide.comp.SceneEditor)
 class ViewportOverlaysPopup extends hide.comp.Popup {
-	var editor:SceneEditor;
-
 	public function new(?parent : Element, editor: SceneEditor) {
 		super(parent);
-		this.editor = editor;
 
 		element.addClass("settings-popup");
 		element.css("max-width", "300px");
@@ -258,8 +151,9 @@ class ViewportOverlaysPopup extends hide.comp.Popup {
 
 		{
 			var group = content.find("#debug");
-			var btn = addButton("Scene Info", "info-circle", "sceneInformationToggle", () -> editor.updateStatusTextVisibility()).appendTo(group);
+			addButton("Scene Info", "info-circle", "sceneInformationToggle", () -> editor.updateStatusTextVisibility()).appendTo(group);
 			addButton("Wireframe", "connectdevelop", "wireframeToggle", () -> editor.updateWireframe()).appendTo(group);
+			addButton("Benchmark", "tachometer", "benchmarkToggle", () -> editor.updateBenchmark()).appendTo(group);
 			addButton("Disable Scene Render", "eye-slash", "tog-scene-render", () -> {}).appendTo(group);
 		}
 
@@ -310,11 +204,8 @@ class ViewportOverlaysPopup extends hide.comp.Popup {
 }
 
 class SnapSettingsPopup extends hide.comp.Popup {
-	var editor : SceneEditor;
-
 	public function new(?parent : Element, editor: SceneEditor) {
 		super(parent);
-		this.editor = editor;
 
 		element.append(new Element("<p>Snap Settings</p>"));
 		element.addClass("settings-popup");
@@ -439,15 +330,6 @@ class SceneEditorContext extends hide.prefab.EditContext {
 		return cur != null && cur.elements[0] == p ? editor.properties.element : new Element();
 	}
 
-	/*function getContextRec( p : hrt.prefab.Prefab ) {
-		if( p == null )
-			return editor.context;
-		var c = editor.context.shared.contexts.get(p);
-		if( c == null )
-			return getContextRec(p.parent);
-		return c;
-	}*/
-
 	override function rebuildPropertiesImpl() {
 		editor.scene.setCurrent();
 		editor.selectElements(elements, NoHistory);
@@ -473,12 +355,6 @@ class SceneEditorContext extends hide.prefab.EditContext {
 	}
 }
 
-enum RefreshMode {
-	Partial;
-	Full;
-}
-
-typedef CustomPivot = { elt : PrefabElement, mesh : Mesh, locPos : Vector };
 typedef TagInfo = {id: String, color: String};
 
 class ViewModePopup extends hide.comp.Popup {
@@ -705,10 +581,8 @@ class ViewModePopup extends hide.comp.Popup {
 	}
 
 	public function isDisplacementDisplay() {
-		var hasShader = false;
 		for ( m in editor.scene.s3d.getMaterials() ) {
 			if ( m.mainPass.getShader(h3d.shader.DisplacementDisplay) != null ) {
-				hasShader = true;
 				return true;
 			}
 		}
@@ -716,41 +590,9 @@ class ViewModePopup extends hide.comp.Popup {
 	}
 }
 
-class IconVisibilityPopup extends hide.comp.Popup {
-	 var editor : SceneEditor;
-
-	 public function new(?parent : Element, editor: SceneEditor) {
-		  super(parent);
-		  this.editor = editor;
-
-		  element.append(new Element("<p>Icon Visibility</p>"));
-		  element.addClass("settings-popup");
-		  element.css("max-width", "300px");
-
-		  var form_div = new Element("<div>").addClass("form-grid").appendTo(element);
-
-		var ide = hide.Ide.inst;
-		  for (k => v in ide.show3DIconsCategory) {
-				var input = new Element('<input type="checkbox" name="snap" id="$k" value="$k"/>');
-				if (v)
-					 input.get(0).toggleAttribute("checked", true);
-				input.change((e) -> {
-				var val = !ide.show3DIconsCategory.get(k);
-				ide.show3DIconsCategory.set(k, val);
-				ide.globalState.set(hrt.impl.EditorTools.iconVisibilityKey(k), val);
-				});
-				form_div.append(input);
-				form_div.append(new Element('<label for="$k" class="left">$k</label>'));
-		  }
-	 }
-}
-
 class HelpPopup extends hide.comp.Popup {
-	var editor : SceneEditor;
-
 	public function new(?parent : Element, editor: SceneEditor, ?shortcuts: Array<{name:String, shortcut:String}>) {
 		  super(parent);
-		  this.editor = editor;
 
 		  element.append(new Element("<p>Shortcuts</p>"));
 		  element.addClass("settings-popup");
@@ -957,12 +799,6 @@ class CustomEditor {
 		return null;
 	}
 
-	function refresh( ?callb: Void->Void ) {
-		editor.queueRebuild(editor.sceneData);
-		editor.queueRebuildCallback(callb);
-		//editor.refresh(Full, callb);
-	}
-
 	function show( elt : hide.Element ) {
 		element = new hide.Element('<div class="custom-editor"></div>');
 		editor.scene.element.append(element);
@@ -1000,7 +836,14 @@ class SceneEditor {
 	public var snapScaleStep = 1.0;
 	public var snapForceOnGrid = false;
 
-	public var localTransform = true;
+	@:isVar public var localTransform(get, set) : Bool = true;
+	function get_localTransform() return gizmo != null ? gizmo.isLocalTransform : localTransform;
+	function set_localTransform(v) {
+		if (gizmo != null)
+			gizmo.isLocalTransform = v;
+		return localTransform = v;
+	}
+
 	public var selfOnlyTransform = false;
 	public var cameraController : CameraControllerBase;
 	public var cameraController2D : hide.tools.CameraController2D;
@@ -1014,7 +857,6 @@ class SceneEditor {
 	var showGizmo = true;
 	var gizmo : hrt.tools.Gizmo;
 	var gizmo2d : hrt.tools.Gizmo2D;
-	static var customPivot : CustomPivot;
 	var interactives : Map<PrefabElement, h3d.scene.Interactive> = [];
 	var interactives2d : Map<PrefabElement, h2d.Interactive> = [];
 	public var ide : hide.Ide;
@@ -1036,9 +878,8 @@ class SceneEditor {
 	var grid : hrt.tools.Grid;
 	var rootDebugCollider : h3d.scene.Object = null;
 
-	var currentRenderProps: hrt.prefab.RenderProps;
-
-	var statusText : h2d.Text;
+	var statusText : js.html.Element;
+	var benchmarkSeparator : h2d.Bitmap;
 	var ready = false;
 	var readyDelayed : Array<() -> Void> = [];
 
@@ -1046,16 +887,6 @@ class SceneEditor {
 		var arr = [];
 		for (e in selectedPrefabs) {
 			var loc = e.getLocal3d();
-			if (loc != null)
-				arr.push(loc);
-		}
-		return arr;
-	}
-
-	function getRootObjects2d() : Array<h2d.Object> {
-		var arr = [];
-		for (e in selectedPrefabs) {
-			var loc = e.getLocal2d();
 			if (loc != null)
 				arr.push(loc);
 		}
@@ -1071,8 +902,6 @@ class SceneEditor {
 	var savedCamera2D : String;
 
 	var customEditor : CustomEditor;
-
-	var ruler : RulerTool;
 
 	public var lastFocusObjects : Array<Object> = [];
 
@@ -1157,8 +986,11 @@ class SceneEditor {
 				reparentElement(children, parent, 0);
 			}
 		});
-		//view.keys.register("sceneeditor.editPivot", {name: "Edit Pivot", category: "Scene"}, editPivot);
 		view.keys.register("sceneeditor.gatherToMouse", {name: "Gather to mouse", category: "Scene"}, gatherToMouse);
+		view.keys.register("sceneeditor.benchmarkToggle", {name: "Toggle benchmark", category: "Scene"}, function() {
+			ide.projectUserConfig.set("sceneeditor.benchmarkToggle", !ide.currentConfig.get("sceneeditor.benchmarkToggle", false));
+			updateBenchmark();
+		});
 		view.keys.register("sceneeditor.radialViewModes", {name: "Radial view modes", category: "Scene"}, function() {
 			var renderer = Std.downcast(@:privateAccess scene.s3d.renderer, h3d.scene.pbr.Renderer);
 			var shader = @:privateAccess renderer.slides.shader;
@@ -1187,26 +1019,6 @@ class SceneEditor {
 		}
 	}
 
-	public function toggleRuler(?force: Bool) {
-		var enable : Bool = force ?? (ruler == null);
-		if (scene.s3d != null) {
-			if (ruler != null)
-			{
-				ruler.dispose();
-				ruler = null;
-			}
-
-			if (enable) {
-				ruler = new RulerTool(this);
-			}
-		}
-	}
-
-	public function setViewportOverlaysVisibility(visible: Bool) {
-		ide.projectUserConfig.set("sceneeditor.showViewportOverlays", visible);
-		updateViewportOverlays();
-	}
-
 	function getOrInitConfig(key:String, def:Dynamic) : Dynamic {
 		var v = ide.currentConfig.get(key);
 		if (v == null) {
@@ -1229,6 +1041,7 @@ class SceneEditor {
 		updateIconsVisibility();
 		updateStatusTextVisibility();
 		updateWireframe();
+		updateBenchmark();
 		updateBackgroundColor();
 	}
 
@@ -1239,12 +1052,56 @@ class SceneEditor {
 	}
 
 	public function updateStatusTextVisibility() {
-		statusText.visible = getOrInitConfig("sceneeditor.sceneInformationToggle", false) && showOverlays;
+		statusText.hidden = !(getOrInitConfig("sceneeditor.sceneInformationToggle", false) && showOverlays);
 	}
 
 	public function updateWireframe() {
 		var visible = getOrInitConfig("sceneeditor.wireframeToggle", false) && showOverlays;
 		setWireframe(visible);
+	}
+
+	public function updateBenchmark() {
+		var visible = getOrInitConfig("sceneeditor.benchmarkToggle", false) && showOverlays;
+		if (visible == (scene.benchmarks.length > 0))
+			return;
+
+		if (visible) {
+			scene.setCurrent();
+			for (measureCpu in [false, true]) {
+				var bench = new h3d.impl.Benchmark();
+				bench.measureCpu = measureCpu;
+				if (measureCpu) {
+					bench.saturation = 0.70;
+					bench.lightness = 0.70;
+				}
+
+				// The gpu tooltip overlaps the cpu benchmark
+				scene.s2d.add(bench, measureCpu ? 10 : 12);
+
+				// DX12 supports timestamp queries without reporting the feature
+				#if dx12 bench.enable = true; #end
+
+				scene.benchmarks.push(bench);
+			}
+
+			benchmarkSeparator = new h2d.Bitmap(h2d.Tile.fromColor(0xFFFFFF));
+			benchmarkSeparator.height = 1;
+			scene.s2d.add(benchmarkSeparator, 11);
+
+			scene.s3d.renderer.onMark.push(measureBenchmarks);
+		} else {
+			scene.s3d.renderer.onMark.remove(measureBenchmarks);
+			for (b in scene.benchmarks)
+				b.remove();
+			scene.benchmarks = [];
+			benchmarkSeparator.remove();
+			benchmarkSeparator = null;
+		}
+	}
+
+	function measureBenchmarks(name : String) {
+		for (b in scene.benchmarks)
+			b.measure(name);
 	}
 
 	public function updateJointsVisibility() {
@@ -1330,24 +1187,6 @@ class SceneEditor {
 		grid.color = col.toColor();
 	}
 
-	static public function splitCentainesFloat(v: Float, precision: Int) {
-		var str = Std.string(hxd.Math.round(v * hxd.Math.pow(10, precision)));
-		var endStr = "";
-		var reset = 0;
-		for (char in 0...str.length) {
-			if (char == precision) {
-				endStr = "." + endStr;
-				reset = char + 1;
-			}
-
-			if ((char - reset) % 3 == 0 && (char - reset) > 0) {
-				endStr = " " + endStr;
-			}
-			endStr = str.charAt(str.length - char - 1) + endStr;
-		}
-		return endStr;
-	}
-
 	static public function splitCentaines(v: Int) {
 		var str = Std.string(v);
 		var endStr = "";
@@ -1360,26 +1199,65 @@ class SceneEditor {
 		return endStr;
 	}
 
+	/**
+		Format `value` rounded as an int of at most `precision` digits, followed by the smallest SI prefix (one per power of `multiplier`) that fits.
+		Left padded so results of the same precision and unit have the same length.
+	**/
+	static public function displayMetric(value : Float, unit = "", precision = 4, multiplier = 1000) : String {
+		var prefixes = [" ", "k", "M", "G", "T", "P", "E"];
+
+		var abs = Math.abs(value);
+		var maxMantissa = Math.pow(10, precision);
+		var exp = 0;
+		var mantissa = Math.fround(abs);
+		while (mantissa >= maxMantissa && exp < prefixes.length - 1) {
+			exp++;
+			mantissa = Math.fround(abs / Math.pow(multiplier, exp));
+		}
+
+		var digits = Std.string(mantissa);
+		var str = value < 0 ? "-" : "";
+		for (i in 0...digits.length) {
+			if (i > 0 && (digits.length - i) % 3 == 0)
+				str += " ";
+			str += digits.charAt(i);
+		}
+
+		if (exp > 0 || unit != "")
+			str += " " + prefixes[exp] + unit;
+
+		var groupSpaces = Std.int((precision - 1) / 3);
+		return StringTools.lpad(str, " ", precision + groupSpaces + 2 + unit.length);
+	}
+
 	function updateStats() {
-		if( statusText.visible ) {
+		if( !statusText.hidden ) {
 			var memStats = scene.engine.mem.stats();
 
 
-			@:privateAccess
-			var lines : Array<String> = [
-				'Scene objects: ${splitCentaines(scene.s3d.getObjectsCount())}',
-				'Interactives: ' + splitCentaines(interactives.count()),
-				'Interactives 2d: ' + splitCentaines(interactives2d.count()),
-				'Triangles: ${splitCentaines(Std.int(scene.engine.drawTriangles))}',
-				'Buffers: ${splitCentaines(memStats.bufferCount)}',
-				'Textures: ${splitCentaines(memStats.textureCount)}',
-				'FPS: ${Math.round(scene.engine.realFps)}',
-				'Draw Calls: ${splitCentaines(scene.engine.drawCalls)}',
-				'V Ram: ${Std.int(memStats.totalMemory / (1024 * 1024))} Mb',
-			];
-			statusText.text = lines.join("\n");
+			statusText.replaceChildren();
+			addStat("FPS", '${Math.round(@:privateAccess scene.engine.realFps)}');
+			addStat("V Ram", displayMetric(memStats.totalMemory, "B", 4, 1024));
+			addStat("Buffers", displayMetric(memStats.bufferCount));
+			addStat("Textures", displayMetric(memStats.textureCount));
+			addStat("Triangles", displayMetric(scene.engine.drawTriangles));
+			addStat("Draw Calls", displayMetric(scene.engine.drawCalls));
+			addStat("Scene objects", displayMetric(scene.s3d.getObjectsCount()));
+			addStat("Interactives", displayMetric(interactives.count()));
+			addStat("Interactives 2d", displayMetric(interactives2d.count()));
 		}
 		haxe.Timer.delay(function() event.wait(0.5, updateStats), 0);
+	}
+
+	function addStat(label : String, value : String) {
+		var valueElement = js.Browser.document.createSpanElement();
+		valueElement.className = "value";
+		valueElement.textContent = value;
+
+		var labelElement = js.Browser.document.createSpanElement();
+		labelElement.textContent = label;
+
+		statusText.append(valueElement, labelElement);
 	}
 
 	public function getSnapStatus() : Bool {
@@ -1409,8 +1287,6 @@ class SceneEditor {
 
 	public function dispose() {
 		scene.dispose();
-		ruler?.dispose();
-		ruler = null;
 		clearWatches();
 	}
 
@@ -1447,11 +1323,6 @@ class SceneEditor {
 
 	public function getSelection() {
 		return selectedPrefabs != null ? selectedPrefabs : [];
-	}
-
-	function makeCamController() : CameraControllerBase {
-		var c = new hide.tools.CameraController.FlightController(scene.s3d, this);
-		return c;
 	}
 
 	public function setFullScreen( b : Bool ) {
@@ -1570,32 +1441,6 @@ class SceneEditor {
 		undo.change(Custom(exec));
 	}
 
-	function splitMenu(menu : Array<hrt.ui.HuiMenu.MenuItem>, name : String, entries : Array<hrt.ui.HuiMenu.MenuItem>, len : Int = 30) {
-		entries.sort((a,b) -> Reflect.compare(a.label, b.label));
-
-		var pos = 0;
-		while(true) {
-			var arr = entries.slice(pos, pos+len);
-			if (arr.length == 0) {
-				break;
-			}
-			var label = name;
-			var firstChar = arr[0].label.charAt(0);
-			var endChar = (entries.length < pos+len) ? "Z" : arr[arr.length-1].label.charAt(0);
-
-			var label = name + " " + firstChar + "-" + endChar;
-			if (pos == 0 && arr.length < len) {
-				label = name;
-			}
-			menu.push({
-				label: label,
-				menu: arr
-			});
-
-			pos += len;
-		}
-	}
-
 	function getTagMenu(prefabs: Array<PrefabElement>) : Array<hrt.ui.HuiMenu.MenuItem> {
 		var tags = getAvailableTags();
 		if(tags == null) return null;
@@ -1605,11 +1450,6 @@ class SceneEditor {
 		tags.unshift(noTag);
 		for(tag in tags) {
 			var style = 'background-color: ${tag.color};';
-			var checked = false;
-			for (p in prefabs) {
-				if (getTag(p) == tag)
-					checked = true;
-			}
 			ret.push({
 				label: '<span class="tag-disp-expand"><span class="tag-disp" style="$style">${tag.id}</span></span>',
 				click: function () {
@@ -1733,9 +1573,7 @@ class SceneEditor {
 		};
 
 		var startDrag : Array<Float> = null;
-		var curDrag = null;
 		var dragBtn = -1;
-		var lastPush : Array<Float> = null;
 		var delaySelection : Bool = true;
 
 		function doPickSelect(allowCycle: Bool, ?elts: Array<{d: Float, prefab: PrefabElement}>) {
@@ -1793,7 +1631,6 @@ class SceneEditor {
 						doPickSelect(true);
 				}
 				startDrag = null;
-				curDrag = null;
 				dragBtn = -1;
 				delaySelection = true;
 				if (e.button == K.MOUSE_LEFT) {
@@ -1805,7 +1642,6 @@ class SceneEditor {
 					if(dragBtn == K.MOUSE_LEFT && selectedPrefabs.length > 0) {
 						if( selectedPrefabs[0].to(Object3D) != null ) {
 							moveGizmoToSelection();
-							// @:privateAccess gizmo.startMove(MoveXY);
 						}
 						if( selectedPrefabs[0].to(Object2D) != null ) {
 							moveGizmoToSelection();
@@ -1848,8 +1684,6 @@ class SceneEditor {
 				}
 
 				startDrag = [scene.s2d.mouseX, scene.s2d.mouseY];
-				if( e.button == K.MOUSE_RIGHT )
-					lastPush = startDrag;
 				dragBtn = e.button;
 
 				// ensure we get onMove even if outside our interactive, allow fast click'n'drag
@@ -1903,41 +1737,20 @@ class SceneEditor {
 		view.globalState.set("snapForceOnGrid", snapForceOnGrid);
 	}
 
-	function toggleSnap(?force: Bool) {
-		if (force != null)
-			snapToggle = force;
-		else
-			snapToggle = !snapToggle;
-
-		var snap = new Element("#snap").get(0);
-		if (snap != null) {
-			snap.toggleAttribute("checked", snapToggle);
-		}
-
-		updateGrid();
-	}
-
 	public function setPrefab(prefab: hrt.prefab.Prefab) {
 		sceneData = prefab;
 		refreshScene();
 	}
 
 	function onSceneReadyInternal() {
+		var isLocal = localTransform;
 		gizmo = new hrt.tools.Gizmo(scene.s3d);
-		view.keys.register("sceneeditor.selectionMode", gizmo.selectionMode);
-		view.keys.register("sceneeditor.translationMode", gizmo.translationMode);
-		view.keys.register("sceneeditor.rotationMode", gizmo.rotationMode);
-		view.keys.register("sceneeditor.scalingMode", gizmo.scalingMode);
-		view.keys.register("sceneeditor.switchMode", gizmo.switchMode);
+		gizmo.isLocalTransform = isLocal;
+		gizmo.bindHideKeys(view.keys);
 
-		statusText = new h2d.Text(hxd.res.DefaultFont.get(), scene.s2d);
-		statusText.setPosition(5, 5);
-		statusText.dropShadow = {
-			dx: 1,
-			dy: 1,
-			color: 0,
-			alpha: 0.5
-		};
+		statusText = js.Browser.document.createDivElement();
+		statusText.className = "scene-stats";
+		scene.element.get(0).append(statusText);
 		updateStats();
 
 		gizmo2d = new hrt.tools.Gizmo2D();
@@ -2025,18 +1838,6 @@ class SceneEditor {
 		}
 		tree.getUniqueName = (p : hrt.prefab.Prefab) -> {
 			return p.getAbsPath(true, true);
-			// var path = "";
-			// var self = p;
-			// while(p != null) {
-			// 	path = path
-			// }
-			// var path = p.getUniqueName();
-			// var parent = p.parent;
-			// while(parent != null) {
-			// 	path = parent.getUniqueName() + "/" + path;
-			// 	parent = parent.parent ?? parent.shared.parentPrefab;
-			// }
-			// return path;
 		}
 		tree.getIcon = (p: hrt.prefab.Prefab) -> {
 			var icon = p.getHideProps().icon;
@@ -2212,9 +2013,18 @@ class SceneEditor {
 						return false;
 					}
 
-					var idx = tChildren.indexOf(target);
-					if (operation.match(hide.comp.FancyTree.DropOperation.After))
-						idx++;
+					var idx = switch (operation) {
+						case Inside:
+							// reparentElement moves into the refInstance of References in edit mode
+							var ref = Std.downcast(parent, Reference);
+							var newParent = ref != null && ref.editMode != None ? ref.refInstance : parent;
+							newParent.children.length;
+						case After:
+							tChildren.indexOf(target) + 1;
+						case Before:
+							tChildren.indexOf(target);
+					}
+
 					reparentElement(prefabs, parent, idx);
 					refreshTree(targetTree);
 					return true;
@@ -2288,11 +2098,10 @@ class SceneEditor {
 					}
 					tree.collapseItem(curItem.item);
 				} },
-				{ label : "Collapse All", enabled : p != null, click : collapseTree },
+				{ label : "Collapse All", click : collapseTree },
 			];
 
 			var isObj = p != null && (p.to(Object3D) != null || p.to(Object2D) != null);
-			var isRef = isReference(p);
 
 			if( p != null ) {
 				menuItems.push({ label : "Enable", checked : p.enabled, stayOpen : true, click : function() setEnabled(selectedPrefabs, !p.enabled) });
@@ -2588,7 +2397,6 @@ class SceneEditor {
 		var isOverride = false;
 		var isOverriden = false;
 		var isOverridenNew = false;
-		var inRef = false;
 		if (p.shared.parentPrefab != null) {
 			var parentRef = Std.downcast(p.shared.parentPrefab, Reference);
 			if (parentRef != null) {
@@ -2624,8 +2432,6 @@ class SceneEditor {
 						}
 					}
 
-				} else {
-					inRef = true;
 				}
 			}
 		}
@@ -2698,8 +2504,10 @@ class SceneEditor {
 	}
 
 	function teardownRenderer() {
+		var onMark = scene.s3d.renderer.onMark;
 		scene.s3d.renderer.dispose();
 		scene.s3d.renderer = h3d.mat.MaterialSetup.current.createRenderer();
+		scene.s3d.renderer.onMark = onMark;
 	}
 
 	@:access(hrt.prefab.RenderProps)
@@ -2966,11 +2774,9 @@ class SceneEditor {
 		guide2d = new h2d.Object();
 		scene.s2d.add(guide2d, 1);
 		grid2d = new h2d.Graphics(guide2d);
-		//guide2d.visible = false;
 	}
 
 	function updateGuide2d() {
-		//var any2DSelected = selectedPrefabs.find((p) -> Std.downcast(p, Object2D) != null) != null;
 		guide2d.visible = camera2D && getOrInitConfig("sceneeditor.gridToggle", false) && showOverlays;
 
 		if (!guide2d.visible)
@@ -3024,29 +2830,6 @@ class SceneEditor {
 		};
 	}
 
-	function refreshGuide2d() {
-		var any2DSelected = selectedPrefabs.find((p) -> Std.downcast(p, Object2D) != null) != null;
-		//guide2d.visible = any2DSelected;
-	}
-
-	function getAllWithRefs<T:PrefabElement>( p : PrefabElement, cl : Class<T>, ?arr : Array<T>, forceLoad: Bool = false ) : Array<T> {
-		if( arr == null ) arr = [];
-		var v = p.to(cl);
-		if( v != null ) arr.push(v);
-		for( c in p.children )
-			getAllWithRefs(c, cl, arr);
-		var ref = p.to(Reference);
-
-		@:privateAccess
-		if (ref != null && ref.enabled) {
-			if (forceLoad) {
-				ref.resolve();
-			}
-			if (ref.refInstance != null) getAllWithRefs(ref.refInstance, cl, arr, forceLoad);
-		}
-		return arr;
-	}
-
 	public dynamic function onRefresh() {
 	}
 
@@ -3056,7 +2839,6 @@ class SceneEditor {
 			initInteractive(elt,cast int);
 			if( elt.isLocked() ) toggleInteractive(elt, false);
 		}
-		var ref = Std.downcast(elt,Reference);
 	}
 
 	function toggleInteractive( e : PrefabElement, visible : Bool ) {
@@ -3678,10 +3460,6 @@ class SceneEditor {
 		return elt.getLocal2d() ?? root2d;
 	}
 
-	public function getSelfObject(elt: PrefabElement) {
-		return getObject(elt);
-	}
-
 	function removeInstance(elt : PrefabElement, checkRebuild: Bool = true) : Void {
 		function recRemove(e:PrefabElement) {
 			for (c in e.children) {
@@ -3731,7 +3509,6 @@ class SceneEditor {
 			return;
 
 		function exec(undo) {
-			var fullRefresh = false;
 			if(undo) {
 				beginRebuild();
 				for (e in elts) {
@@ -3758,64 +3535,6 @@ class SceneEditor {
 		if (enableUndo) {
 			undo.change(Custom(exec));
 		}
-	}
-
-	function serializeProps(fields : Array<hide.comp.PropsEditor.PropsField>) : String {
-		var out = new Array<String>();
-		for (field in fields) {
-			@:privateAccess var accesses = field.getAccesses();
-			for (a in accesses) {
-				var v = Reflect.getProperty(a.obj, a.name);
-				var json = haxe.Json.stringify(v);
-				out.push('${a.name}:$json');
-			}
-		}
-		return haxe.Json.stringify(out);
-	}
-
-	// Return true if unseialization was successfull
-	function unserializeProps(fields : Array<hide.comp.PropsEditor.PropsField>, s : String) : Bool {
-		var data : Null<Array<Dynamic>> = null;
-		try {
-			data = cast(haxe.Json.parse(s), Array<Dynamic>);
-		}
-		catch(_) {
-
-		}
-		if (data != null) {
-			var map = new Map<String, Dynamic>();
-			for (field in data) {
-				var field : String = cast field;
-				var delimPos = field.indexOf(":");
-				var fieldName = field.substr(0, delimPos);
-				var fieldData = field.substr(delimPos+1);
-
-				var subdata : Dynamic = null;
-				try {
-					subdata = haxe.Json.parse(fieldData);
-				}
-				catch (_) {
-
-				}
-
-				if (subdata != null) {
-					map.set(fieldName, subdata);
-				}
-			}
-
-			for (field in fields) {
-				@:privateAccess var accesses = field.getAccesses();
-				for (a in accesses) {
-					if (map.exists(a.name)) {
-						@:privateAccess field.propagateValueChange(map.get(a.name), true);
-						field.onChange(true);
-					}
-				}
-			}
-
-			return true;
-		}
-		return false;
 	}
 
 	function fillProps(edit : SceneEditorContext, e : PrefabElement, others: Array<PrefabElement> ) {
@@ -3989,13 +3708,6 @@ class SceneEditor {
 		return edit;
 	}
 
-	public function showProps(e: PrefabElement) {
-		scene.setCurrent();
-		var edit = makeEditContext([e]);
-		properties.clear();
-		fillProps(edit, e, null);
-	}
-
 	function setElementSelected( p : PrefabElement, b : Bool ) {
 		if( customEditor != null && !customEditor.setElementSelected(p, b) )
 			return false;
@@ -4028,10 +3740,6 @@ class SceneEditor {
 					doRefreshRenderProps = true;
 					break;
 				}
-			}
-
-			if (elts.length == 0 || (customPivot != null && customPivot.elt != selectedPrefabs[0])) {
-				customPivot = null;
 			}
 
 
@@ -4118,7 +3826,7 @@ class SceneEditor {
 					baseRoot.postEditStep();
 
 					if (isMultiEdit) {
-						for (i => select in selectedPrefabs) {
+						for (select in selectedPrefabs) {
 							var ectx2 = new hide.prefab.EditContext.HideJsEditContext2(ectx2, edit);
 							@:privateAccess ectx2.saveKey = Type.getClassName(commonClass);
 							var childRoot = new hide.kit.KitRoot(null, null, select, ectx2);
@@ -4191,8 +3899,6 @@ class SceneEditor {
 				}
 			curEdit = edit;
 			setupGizmo();
-
-			refreshGuide2d();
 
 			onSelectionChanged(elts, mode);
 
@@ -4283,7 +3989,6 @@ class SceneEditor {
 				// Do not update every frame because it can be very heavy on large prefabs
 				if (hxd.Timer.frameCount % 2 != 0)
 					return;
-				// previewDraggedObj.setTransform();
 				previewDraggedObj.setTransform(getDragPreviewTransform());
 			case Enter:
 			case Leave:
@@ -4568,7 +4273,6 @@ class SceneEditor {
 		}];
 		if( objects3d.length == 0 ) return;
 
-		var sceneObjs = [for(o in objects3d) o.getLocal3d()];
 		var prevState = [for(o in objects3d) o.saveTransform()];
 
 		for( obj3d in objects3d ) {
@@ -5188,21 +4892,6 @@ class SceneEditor {
 		}));
 	}
 
-	function setTransform(elt: PrefabElement, ?mat: h3d.Matrix, ?position: h3d.Vector) {
-		var obj3d = Std.downcast(elt, hrt.prefab.Object3D);
-		if(obj3d == null)
-			return;
-		if(mat != null) {
-			obj3d.loadTransform(makeTransform(mat));
-		}
-		else {
-			obj3d.x = roundSmall(position.x);
-			obj3d.y = roundSmall(position.y);
-			obj3d.z = roundSmall(position.z);
-		}
-		obj3d.updateInstance();
-	}
-
 	public function deleteElements(elts : Array<PrefabElement>, ?then: Void->Void, doRefresh : Bool = true, enableUndo : Bool = true) {
 		var undoes = [];
 		beginRebuild();
@@ -5456,6 +5145,76 @@ class SceneEditor {
 	}
 
 	var queuedRefreshRenderProps = false;
+	public function openRenderPropsMenu(element: js.html.Element) {
+		var items : Array<hrt.ui.HuiMenu.MenuItem> = [];
+		var options : hide.comp.ContextMenu.MenuOptions = { search: Visible };
+
+		if (previousSceneRenderProps != null) {
+			var path = previousSceneRenderProps.getAbsPath(false, true);
+			items.push({ label: 'A render props ($path) already exists in the scene.', enabled: false });
+			hide.comp.ContextMenu.createDropdown(element, items, options);
+			return;
+		}
+
+		var tmpView : Dynamic = cast Std.downcast(view, hide.view.Prefab);
+		if (tmpView == null)
+			tmpView = cast Std.downcast(view, hide.view.FXEditor);
+
+		if (tmpView != null) {
+			var editRp : Bool = Ide.inst.currentConfig.get("sceneeditor.renderprops.edit", false);
+			items.push({
+				label: "Edit render props",
+				checked: editRp,
+				stayOpen: true,
+				click: () -> {
+					editRp = !editRp;
+					Ide.inst.projectUserConfig.set("sceneeditor.renderprops.edit", editRp);
+					tmpView.setRenderPropsEditionVisibility(editRp);
+
+					if (renderPropsRoot != null) {
+						removeInstance(renderPropsRoot);
+
+						selectElements([]);
+						renderPropsRoot = null;
+						queueRefreshRenderProps();
+					}
+				},
+			});
+			items.push({ isSeparator: true });
+		}
+
+		var renderProps = view.config.get("scene.renderProps");
+
+		if (renderProps is String) {
+			items.push({ label: (renderProps : String), tooltip: (renderProps : String), radio: () -> true, stayOpen: true, searchInclude: true });
+		}
+		else if (renderProps is Array) {
+			var a_renderProps = cast (renderProps, Array<Dynamic>);
+			for (idx in 0...a_renderProps.length) {
+				var rp = a_renderProps[idx];
+				items.push({
+					label: rp.name,
+					tooltip: rp.value,
+					radio: () -> {
+						var selected : Dynamic = view.fileState.get("renderProps");
+						return selected == null ? idx == 0 : rp.value == selected.value;
+					},
+					stayOpen: true,
+					searchInclude: true,
+					click: () -> {
+						view.fileState.set("renderProps", rp);
+						queueRefreshRenderProps();
+					},
+				});
+			}
+		}
+		else {
+			items.push({ label: "No render props detected in .json file.", enabled: false });
+		}
+
+		hide.comp.ContextMenu.createDropdown(element, items, options);
+	}
+
 	var queuedRenderProps : hrt.prefab.RenderProps = null;
 	var refreshRenderPropsStack = 0;
 	public function queueRefreshRenderProps(?rp: hrt.prefab.RenderProps) {
@@ -5721,7 +5480,6 @@ class SceneEditor {
 			if(!gizmo.isDragged) {
 				moveGizmoToSelection();
 			}
-			gizmo.isLocalTransform = localTransform;
 			gizmo.update(dt);
 		}
 		event.update(dt);
@@ -5737,7 +5495,16 @@ class SceneEditor {
 		if( customEditor != null )
 			customEditor.update(dt);
 
-		ruler?.update(dt);
+		var benchY = scene.s2d.height;
+		for (b in scene.benchmarks) {
+			benchY -= b.height;
+			b.y = benchY;
+		}
+
+		if (benchmarkSeparator != null) {
+			benchmarkSeparator.y = scene.benchmarks[0].y - benchmarkSeparator.height;
+			benchmarkSeparator.width = scene.s2d.width;
+		}
 
 		updateGuide2d();
 
@@ -5842,7 +5609,6 @@ class SceneEditor {
 			click : function() {
 				function make(?sourcePath) {
 					var p = Type.createInstance(prefabInfo.prefabClass, [parent]);
-					//p.proto = new hrt.prefab.ProtoPrefab(p, sourcePath);
 					if(sourcePath != null) {
 						var ref = Std.downcast(p, hrt.prefab.Reference);
 						if (ref != null)
@@ -6161,125 +5927,6 @@ class SceneEditor {
 			} else break;
 		}
 		return mat;
-	}
-
-	function editPivot() {
-		if (selectedPrefabs.length == 1) {
-			var ray = scene.s3d.camera.rayFromScreen(scene.s2d.mouseX, scene.s2d.mouseY);
-			var polyColliders = new Array<PolygonBuffer>();
-			var meshes = new Array<Mesh>();
-			for (m in getRootObjects3d()[0].getMeshes()) {
-				var hmdModel = Std.downcast(m.primitive, HMDModel);
-				if (hmdModel != null) {
-					var optiCollider = Std.downcast(hmdModel.getCollider(), OptimizedCollider);
-					var polyCollider = Std.downcast(optiCollider.b, PolygonBuffer);
-					if (polyCollider != null) {
-						polyColliders.push(polyCollider);
-						meshes.push(m);
-					}
-				}
-			}
-			if (polyColliders.length > 0) {
-				var pivot = getClosestVertex(polyColliders, meshes, ray);
-				if (pivot != null) {
-					pivot.elt = selectedPrefabs[0];
-					customPivot = pivot;
-				} else {
-					// mouse outside
-				}
-			} else {
-				// no collider found
-			}
-		} else {
-			throw "Can't edit when multiple objects are selected";
-		}
-	}
-
-	function getClosestVertex( colliders : Array<PolygonBuffer>, meshes : Array<Mesh>, ray : Ray ) : CustomPivot {
-
-		var best = -1.;
-		var bestVertex : CustomPivot = null;
-		for (idx in 0...colliders.length) {
-			var c = colliders[idx];
-			var m = meshes[idx];
-			var r = ray.clone();
-			r.transform(m.getInvPos());
-			var rdir = new FPoint(r.lx, r.ly, r.lz);
-			var r0 = new FPoint(r.px, r.py, r.pz);
-			@:privateAccess var i = c.startIndex;
-			@:privateAccess for( t in 0...c.triCount ) {
-				var i0 = c.indexes[i++] * 3;
-				var p0 = new FPoint(c.buffer[i0++], c.buffer[i0++], c.buffer[i0]);
-				var i1 = c.indexes[i++] * 3;
-				var p1 = new FPoint(c.buffer[i1++], c.buffer[i1++], c.buffer[i1]);
-				var i2 = c.indexes[i++] * 3;
-				var p2 = new FPoint(c.buffer[i2++], c.buffer[i2++], c.buffer[i2]);
-
-				var e1 = p1.sub(p0);
-				var e2 = p2.sub(p0);
-				var p = rdir.cross(e2);
-				var det = e1.dot(p);
-				if( det < hxd.Math.EPSILON ) continue; // backface culling (negative) and near parallel (epsilon)
-
-				var invDet = 1 / det;
-				var T = r0.sub(p0);
-				var u = T.dot(p) * invDet;
-
-				if( u < 0 || u > 1 ) continue;
-
-				var q = T.cross(e1);
-				var v = rdir.dot(q) * invDet;
-
-				if( v < 0 || u + v > 1 ) continue;
-
-				var t = e2.dot(q) * invDet;
-
-				if( t < hxd.Math.EPSILON ) continue;
-
-				if( best < 0 || t < best ) {
-					best = t;
-					var ptIntersection = r.getPoint(t);
-					var pI = new FPoint(ptIntersection.x, ptIntersection.y, ptIntersection.z);
-					inline function distanceFPoints(a : FPoint, b : FPoint) : Float {
-						var dx = a.x - b.x;
-						var dy = a.y - b.y;
-						var dz = a.z - b.z;
-						return dx * dx + dy * dy + dz * dz;
-					}
-					var test0 = distanceFPoints(p0, pI);
-					var test1 = distanceFPoints(p1, pI);
-					var test2 = distanceFPoints(p2, pI);
-					var locBestVertex : FPoint;
-					if (test0 <= test1 && test0 <= test2) {
-						locBestVertex = p0;
-					} else if (test1 <= test0 && test1 <= test2) {
-						locBestVertex = p1;
-					} else {
-						locBestVertex = p2;
-					}
-					bestVertex = { elt : null, mesh: m, locPos: new Vector(locBestVertex.x, locBestVertex.y, locBestVertex.z) };
-				}
-			}
-		}
-		return bestVertex;
-	}
-
-	static function isReference( what : PrefabElement ) : Bool {
-		return what != null && what.to(hrt.prefab.Reference) != null;
-	}
-
-	static function getPivot(objects: Array<Object>) {
-		if (customPivot != null) {
-			return customPivot.mesh.localToGlobal(customPivot.locPos.toPoint());
-		}
-		var pos = new h3d.col.Point();
-		for(o in objects) {
-			if ( o == null )
-				continue;
-			pos = pos.add(o.getAbsPos().getPosition().toPoint());
-		}
-		pos.scale(1.0 / objects.length);
-		return pos;
 	}
 
 	static function getPivot2D( objects : Array<h2d.Object> ) {

@@ -94,6 +94,10 @@
 
 	border-radius: var(--border-radius) var(--border-radius) 0 0;
 
+	hide-icon {
+		--icon-size: 14px;
+	}
+
 	&[hidden] {
 		display: none;
 	}

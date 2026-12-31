@@ -24,9 +24,9 @@ class HuiMaterialInspector extends HuiElement {
 	var model : hide.view.Model;
 	var mat : h3d.mat.Material;
 	var props : Dynamic = null;
-	var selectedLib = null;
-	var selectedMat = null;
-	var materials = [];
+	var selectedLib : Dynamic = null;
+	var selectedMat : String = null;
+	var materials : Array<{ path : String, mat : hrt.prefab.Material }> = [];
 
 	public function new(mat : h3d.mat.Material, model: hide.view.Model, ?parent: h2d.Object) {
 		super(parent);

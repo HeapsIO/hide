@@ -22,6 +22,14 @@ class ShaderGlobalInput extends ShaderNode {
 		variableIdx = idx ?? variableIdx;
 	}
 
+	override function loadProperties(props:Dynamic) {
+		// fix wrongly formatted variableIdx values
+		var idx : Dynamic = props.variableIdx;
+		if (idx is String)
+			props.variableIdx = Std.parseInt(idx) ?? 0;
+		super.loadProperties(props);
+	}
+
 	var outputs : Array<ShaderNode.OutputInfo>;
 	override public function getOutputs() {
 		if (outputs == null) {
@@ -75,7 +83,7 @@ class ShaderGlobalInput extends ShaderNode {
 			}
 		}
 		input.on("change", function(e) {
-			var value = input.val();
+			var value = Std.parseInt(input.val()) ?? 0;
 			outputs = null;
 			this.variableIdx = value;
 			requestRecompile();

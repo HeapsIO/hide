@@ -1,0 +1,22 @@
+:host {
+	display: grid;
+	grid-template-columns: fit-content(100px) 1fr;
+	gap: 2px 8px;
+}
+
+::slotted(*) {
+	grid-column: 1 / -1;
+}
+
+::slotted(label) {
+	display: grid;
+	grid-template-columns: subgrid;
+	align-items: center;
+	min-height: 22px;
+	text-align: right;
+	line-height: 0.9em;
+}
+
+::slotted([hidden]) {
+	display: none;
+}

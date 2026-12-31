@@ -28,6 +28,10 @@ class RadialMenu {
 
 		rootElement.classList.add("radial-menu");
 
+		// Top layer, above the scene canvas
+		rootElement.popover = "manual";
+		rootElement.showPopover();
+
 		var width = Std.parseInt(js.Browser.window.getComputedStyle(rootElement).width);
 		var height = Std.parseInt(js.Browser.window.getComputedStyle(rootElement).height);
 		rootElement.style.left = '${absPos.x - width / 2}px';

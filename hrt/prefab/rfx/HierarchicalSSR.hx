@@ -21,7 +21,7 @@ class HierarchicalSSR extends RendererFX {
 	}
 
 	override function end( r : h3d.scene.Renderer, step : h3d.impl.RendererFX.Step ) {
-		#if !editor
+		#if (dx12 || hlvk)
 		var r = Std.downcast(r, h3d.scene.pbr.Renderer);
 		if( step == Forward && r != null && checkEnabled() ) {
 			ssr.stepCount = stepCount;

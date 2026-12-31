@@ -263,7 +263,7 @@ class HuiElement extends h2d.Flow #if hui implements h2d.domkit.Object #end impl
 		}
 	}
 
-	public function getView() {
+	public function getView() : HuiView<Dynamic> {
 		return findParent(HuiView);
 	}
 

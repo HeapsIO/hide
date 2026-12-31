@@ -390,7 +390,7 @@ class IdeData {
 		}, 0);
 	}
 
-	public function saveDatabase( ?forcePrefabs ) {
+	public function saveDatabase( ?forcePrefabs : Bool ) {
 		if (readOnlyConfig)
 			return;
 		#if js

@@ -6,7 +6,7 @@ import js.html.*;
 import hrt.ui.HuiMenu.MenuItem;
 
 /**
-	Shows a tab bar with one tab per child (text from its `label` attribute, tooltip from `tab-title`) and only displays the child of the selected tab.
+	Shows a tab bar with one tab per child (text from its `label` attribute, icon from `icon` (path from `res`), tooltip from `tab-title`) and only displays the child of the selected tab.
 	Tabs from the first one that doesn't fit in the bar are hidden and listed in a dropdown. A hidden tab is moved to the front when selected.
 	Children with the `hidden` attribute have no tab. When the selected one gets hidden, the first visible one is selected.
 	With `auto-hide-empty`, it is hidden while it has no visible child, except during a tab drag it accepts.
@@ -66,7 +66,7 @@ class TabContainer extends WebComponent {
 				if (!tabs.children[i].hidden || children[i].hidden)
 					continue;
 				var pane = children[i];
-				items.push({label: tabs.children[i].firstChild.textContent, click: () -> select(pane)});
+				items.push({label: getLabel(i), click: () -> select(pane)});
 			}
 			hide.comp.ContextMenu.createDropdown(more, items);
 		};
@@ -89,7 +89,7 @@ class TabContainer extends WebComponent {
 		observer.disconnect();
 		observer.observe(this, {childList: true});
 		for (i in 0...children.length)
-			observer.observe(children[i], {attributes: true, attributeFilter: ["label", "tab-title", "hidden"]});
+			observer.observe(children[i], {attributes: true, attributeFilter: ["label", "icon", "tab-title", "hidden"]});
 
 		var panes = [for (i in 0...children.length) children[i]];
 		// Removed without close() : it may be destroyed, or shown by another container
@@ -109,7 +109,13 @@ class TabContainer extends WebComponent {
 			var tab = document.createDivElement();
 			tab.className = pane == selected ? "tab selected" : "tab";
 			tab.setAttribute("part", "tab");
-			tab.textContent = pane.getAttribute("label") ?? 'Tab ${i + 1}';
+			tab.textContent = getLabel(i);
+			var iconPath = pane.getAttribute("icon");
+			if (iconPath != null) {
+				var icon = Icon.create();
+				icon.setAttribute("icon", iconPath);
+				tab.prepend(icon);
+			}
 			tab.title = pane.getAttribute("tab-title") ?? "";
 
 			tab.onclick = () -> select(pane);
@@ -148,6 +154,10 @@ class TabContainer extends WebComponent {
 
 		updateOverflow();
 		revealSelected();
+	}
+
+	function getLabel(index : Int) {
+		return children[index].getAttribute("label") ?? 'Tab ${index + 1}';
 	}
 
 	/** Moves the selected pane to the front if its tab overflows **/

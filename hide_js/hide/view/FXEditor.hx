@@ -77,7 +77,7 @@ private class FXSceneEditor extends hide.comp.SceneEditor {
 	override function updateStats() {
 		super.updateStats();
 
-		if( statusText.visible ) {
+		if( !statusText.hidden ) {
 			var emitters = scene.s3d.findAll(o -> Std.downcast(o, hrt.prefab.fx.Emitter.EmitterObject));
 			var totalParts = 0;
 			for(e in emitters) {
@@ -95,12 +95,9 @@ private class FXSceneEditor extends hide.comp.SceneEditor {
 			for (trail in trails)
 				trailTime += trail.lastUpdateDuration;
 
-			var text : Array<String> = [
-				'Particles: $totalParts',
-				'Particles CPU time: ${FXEditor.floatToStringPrecision(emitterTime*1000.0, 2)} ms',
-				'Trails CPU time: ${FXEditor.floatToStringPrecision(trailTime * 1000.0, 2)} ms',
-			];
-			statusText.text += "\n" + text.join("\n");
+			addStat("Particles", '$totalParts');
+			addStat("Particles CPU time", '${FXEditor.floatToStringPrecision(emitterTime*1000.0, 2)} ms');
+			addStat("Trails CPU time", '${FXEditor.floatToStringPrecision(trailTime * 1000.0, 2)} ms');
 		}
 	}
 
@@ -567,7 +564,8 @@ class FXEditor extends hide.view.FileView {
 
 		tools.addSeparator();
 
-		tools.addPopup(null, "Render Props", (e) -> new hide.comp.SceneEditor.RenderPropsPopup(e, this, sceneEditor, true), null);
+		var renderPropsButton = tools.addButton(null, "Render Props").get(0);
+		renderPropsButton.addEventListener("click", (_) -> sceneEditor.openRenderPropsMenu(renderPropsButton));
 
 
 		tools.addSeparator();

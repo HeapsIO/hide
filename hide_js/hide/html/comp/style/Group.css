@@ -3,14 +3,12 @@
 	flex-direction: row;
 	align-items: center;
 	gap: 1px;
+
+	/* Mixed radii on the children make Chromium bleed AA pixels above them */
+	border-radius: var(--theme-border-radius);
+	overflow: clip;
 }
 
-::slotted(:not(:last-child)) {
-	border-start-end-radius: 0;
-	border-end-end-radius: 0;
-}
-
-::slotted(:not(:first-child)) {
-	border-start-start-radius: 0;
-	border-end-start-radius: 0;
+::slotted(*) {
+	border-radius: 0;
 }

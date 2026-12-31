@@ -1103,6 +1103,13 @@ class FancyTree<TreeItem> extends hide.comp.Component {
 		collapseData(data);
 	}
 
+	public function expandAll() {
+		for (data in itemMap) {
+			if (data.children.length > 0)
+				toggleDataOpen(data, true);
+		}
+	}
+
 	function childOf(child: TreeItemData<TreeItem>, parent: TreeItemData<TreeItem>) {
 		var current = child;
 		while (current != null) {

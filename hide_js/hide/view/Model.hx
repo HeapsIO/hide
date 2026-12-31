@@ -1,5 +1,25 @@
 package hide.view;
 
+private enum abstract CollisionMode(Int) from Int to Int {
+	var Default = 0;
+	var None    = 1;
+	var Auto    = 2;
+	var Mesh    = 3;
+	var Shapes  = 4;
+	var Count   = 5;
+
+	public function toString() {
+		return switch (this) {
+			case Default: "Default";
+			case None: "None";
+			case Auto: "Auto";
+			case Mesh: "Mesh";
+			case Shapes: "Shapes";
+			default: "Undefined";
+		}
+	}
+}
+
 class CollisionSettings {
 	public var mode : Int;
 	public var params : hxd.fmt.fbx.HMDOut.CollideParams;
@@ -180,26 +200,6 @@ class CollisionSettings {
 	}
 }
 
-private enum abstract CollisionMode(Int) from Int to Int {
-	var Default = 0;
-	var None    = 1;
-	var Auto    = 2;
-	var Mesh    = 3;
-	var Shapes  = 4;
-	var Count   = 5;
-
-	public function toString() {
-		return switch (this) {
-			case Default: "Default";
-			case None: "None";
-			case Auto: "Auto";
-			case Mesh: "Mesh";
-			case Shapes: "Shapes";
-			default: "Undefined";
-		}
-	}
-}
-
 @:access(hide.view.Model)
 @:allow(hide.view.Model)
 class ModelSceneEditor extends hide.comp.SceneEditor {
@@ -316,14 +316,14 @@ class ModelSceneEditor extends hide.comp.SceneEditor {
 class Model extends FileView {
 	static var KEY_ANIM_PLAYING = "AnimationPlaying";
 	static var KEY_PREVIEW_MODEL = "AnimPreviewModel";
+	static var TREES_DEFAULT_SIZE = 300;
+	static var INSPECTOR_DEFAULT_SIZE = 320;
+	static var LOD_POW : Float = 0.3;
 
 	var tools : hide.comp.Toolbar;
 	var obj : h3d.scene.Object;
 	var sceneEditor : ModelSceneEditor;
 	var tree : hide.comp.FancyTree<Dynamic>;
-	var tabs : hide.comp.Tabs;
-	var overlay : Element;
-	var eventList : Element;
 	var collisionList : hide.comp.FancyArray<CollisionSettings>;
 	var collisionSettings : Map<String, Array<CollisionSettings>>;
 
@@ -341,14 +341,12 @@ class Model extends FileView {
 	var timeline : Timeline;
 	var cameraMove : Void -> Void;
 	var scene(get,never) : hide.comp.Scene;
-	var rootPath : String;
 	var root : hrt.prefab.Prefab;
-	var selectedAxes : h3d.scene.Object;
-	var showSelectionAxes : Bool = false;
 	var lastSelectedObject : h3d.scene.Object = null;
 	var ignoreReload : Int = 0;
 
 	var maxLod: Float = 1.0;
+	var generateLodPopup : GenerateLodPopup;
 
 	var highlightSelection : Bool = true;
 	var shader = new h3d.shader.FixedColor(0xffffff);
@@ -356,57 +354,49 @@ class Model extends FileView {
 
 	var shapesEditor = new Map<String, hide.comp.ShapeEditor>();
 
+	var def = false;
+
+	var selectedMesh : h3d.scene.Mesh = null;
+	public var dynamicJointsScope : hide.comp.DynamicBonesEditor.DynamicBonesScope = null;
+	public var dynamicJointsConfFolder : String = null;
+
 	override function onDisplay() {
 		animPicker = null;
+		buildTree();
 
-		element.html('
+		hide.html.Html.build(element[0],
 			<div class="flex vertical">
 				<div id="toolbar"></div>
-				<div class="flex-elt">
-					<div class="heaps-scene">
-						<div class="hide-scroll hide-scene-layer">
-							<div class="tree"></div>
-						</div>
+				<hide-split-container id="partition" class="model-partition">
+					<div id="heaps-scene" class="heaps-scene"></div>
+					<div id="trees-panel" class="model-trees" anchor="next" size={globalState.get("treesSize") ?? TREES_DEFAULT_SIZE}>
+						<hide-tab-container fixed>
+							<hide-panel label="Scene" icon={HideRes.icon.list.entry.path}>
+								<div id="scene-tree" class="hide-scenetree"></div>
+							</hide-panel>
+						</hide-tab-container>
+						<hide-tab-container fixed class="render-props-edition">
+							<hide-panel label="Render props" icon={HideRes.icon.world.entry.path}>
+								<div id="render-props-tree" class="hide-scenetree"></div>
+							</hide-panel>
+						</hide-tab-container>
 					</div>
-					<div class="tabs">
-						<div class="tab expand" name="Model" icon="sitemap">
-							<div class="hide-block">
-							<div class="render-props-edition">
-								<div class="hide-toolbar">
-									<div class="toolbar-label">
-										<div class="icon ico ico-sun-o"></div>
-										Render props
-									</div>
-								</div>
-								<div class="hide-scenetree"></div>
-								</div>
-							</div>
-							<div class="props hide-scroll">
-							</div>
-						</div>
-						<div class="tab expand" name="Animation" icon="cog">
-							<div class="event-editor"> </div>
-						</div>
-						<div class="tab expand" name="Collision" icon="codepen">
-							<div class="hide-block">
-							<div class="props hide-scroll">
-								<div class="collision-editor">
-								</div>
-							</div>
-						</div>
-					</div>
-				</div>
+					<hide-tab-container fixed id="inspector" class="model-inspector" anchor="next" size={globalState.get("inspectorSize") ?? INSPECTOR_DEFAULT_SIZE}>
+						<hide-panel label="Properties" icon={HideRes.icon.settings.entry.path}>
+							<div id="model-props" class="props hide-scroll"></div>
+						</hide-panel>
+					</hide-tab-container>
+				</hide-split-container>
 			</div>
-		');
+		);
 
-		tools = new hide.comp.Toolbar(null, element.find("#toolbar"));
-		overlay = element.find(".hide-scene-layer .tree");
-		tabs = new hide.comp.Tabs(null, element.find(".tabs"));
-		eventList = element.find(".event-editor");
+		partition.addEventListener("split-resize", (_) -> {
+			globalState.set("treesSize", treesPanel.offsetWidth);
+			globalState.set("inspectorSize", inspector.offsetWidth);
+		});
 
-		var def = new hrt.prefab.Prefab(null, null);
-		new hrt.prefab.RenderProps(def, null).name = "renderer";
-		var l = new hrt.prefab.Light(def, null);
+		tools = new hide.comp.Toolbar(null, new Element(toolbar));
+
 		sceneEditor = new ModelSceneEditor(this);
 		sceneEditor.onSceneReady = onSceneReady;
 
@@ -414,7 +404,7 @@ class Model extends FileView {
 		sceneEditor.onRefresh = onRefresh;
 		sceneEditor.onUpdate = onUpdate;
 		sceneEditor.onSelectionChanged = function(elts : Array<hrt.prefab.Prefab>, ?mode : hide.comp.SceneEditor.SelectMode = Default) {
-			if (tree != null) tree.clearSelection();
+			tree.clearSelection();
 			refreshSelectionHighlight(null);
 		}
 		sceneEditor.view.keys = new hide.ui.Keys(null); // Remove SceneEditor Shortcuts
@@ -453,13 +443,12 @@ class Model extends FileView {
 			]);
 		});
 
-		element.find(".hide-scene-tree").first().append(sceneEditor.sceneTree.element);
-		element.find(".render-props-edition").find('.hide-scenetree').append(sceneEditor.renderPropsTree.element);
-		element.find(".props").first().append(sceneEditor.properties.element);
-		element.find(".heaps-scene").first().append(sceneEditor.scene.element);
+		sceneTree.append(tree.element[0]);
+		renderPropsTree.append(sceneEditor.renderPropsTree.element[0]);
+		modelProps.append(sceneEditor.properties.element[0]);
+		heapsScene.append(sceneEditor.scene.element[0]);
 		sceneEditor.view.keys.register("sceneeditor.focus", {name: "Focus Selection", category: "Scene"},
 			function() {if (lastSelectedObject != null) refreshSelectionHighlight(lastSelectedObject);});
-		sceneEditor.sceneTree.element.addClass("small");
 		sceneEditor.renderPropsTree.element.addClass("small");
 
 		var rpEditionvisible = Ide.inst.currentConfig.get("sceneeditor.renderprops.edit", false);
@@ -470,6 +459,7 @@ class Model extends FileView {
 		@:privateAccess hxd.fmt.hmd.Library.defaultModelConfigs.clear();
 
 		sceneEditor.delayReady(() -> {
+			tree.expandAll();
 			var root = @:privateAccess tree.rootData;
 			if (root.length > 0) {
 				tree.selectItem(root[0].item);
@@ -494,6 +484,12 @@ class Model extends FileView {
 		getTimeline()?.clear();
 	}
 
+	override function onBeforeClose() {
+		if (generateLodPopup != null && !generateLodPopup.confirmClose())
+			return false;
+		return super.onBeforeClose();
+	}
+
 	override function destroy() {
 		for (s in shapesEditor)
 			s.remove();
@@ -511,7 +507,6 @@ class Model extends FileView {
 		sceneEditor.saveRenderProps();
 
 		// Save model props
-		var dynamicJointScope = this.sceneEditor.properties.element.find("#scope").val();
 		// the preview model of an animation file is not edited
 		for (o in (animOnly ? [] : obj.findAll(o -> Std.downcast(o, h3d.scene.Mesh)))) {
 			var hmd = Std.downcast(o.primitive, h3d.prim.HMDModel);
@@ -550,33 +545,48 @@ class Model extends FileView {
 			@:privateAccess hxd.res.Loader.currentInstance.cache.remove(path);
 			needRefresh = true;
 
-			if (dynamicJointScope == "folder") {
-				// Check if data were saved in a local model.props, and in this case, delete it
-				var modelPropsFile = ide.getPath(input.resourceDirectory + "/" + h3d.prim.ModelDatabase.FILE_NAME);
-				if (sys.FileSystem.exists(modelPropsFile)) {
-					var content = haxe.Json.parse(sys.io.File.getContent(modelPropsFile));
-					var entry = '${input.resourceName}/${input.objectName}';
-					if (Reflect.field(content, entry) != null) {
-						Reflect.deleteField(content, entry);
-						if (Reflect.fields(content).length == 0)
-							sys.FileSystem.deleteFile(modelPropsFile);
-						else
-							sys.io.File.saveContent(modelPropsFile, hide.Ide.inst.toJSON(content));
-					}
+			if (dynamicJointsScope == hide.comp.DynamicBonesEditor.DynamicBonesScope.Folder && input.skin != null) @:privateAccess {
+				var database = h3d.prim.ModelDatabase.current;
+				var bonesField = h3d.prim.ModelDatabase.DYN_BONES_CONFIG;
+				var defaultField = h3d.prim.ModelDatabase.DEFAULT_CONFIG_ENTRY;
+
+				// Dynamic bones are saved in the folder, remove them from the local model.props
+				var modelData : Dynamic = database.getModelData(input.resourceDirectory, input.resourceName, input.objectName);
+				if (modelData != null) {
+					Reflect.deleteField(modelData, bonesField);
+					database.saveModelData(input.resourceDirectory, input.resourceName, input.objectName, modelData);
 				}
 
-				// Create a global model.props file in the target scope folder
-				var content = {};
-				var propsFile = ide.getPath(sceneEditor.properties.element.find(".file").val()) + "/" + h3d.prim.ModelDatabase.FILE_NAME;
-				if (sys.FileSystem.exists(propsFile))
-					content = haxe.Json.parse(sys.io.File.getContent(propsFile));
-				var defaultConf = Reflect.field(content, h3d.prim.ModelDatabase.DEFAULT_CONFIG_ENTRY);
-				if (defaultConf == null)
-					defaultConf = {};
-				@:privateAccess h3d.prim.ModelDatabase.current.saveDynamicBonesConfig(input, defaultConf);
-				Reflect.setField(content, h3d.prim.ModelDatabase.DEFAULT_CONFIG_ENTRY, defaultConf);
-				sys.io.File.saveContent(ide.getPath(propsFile), hide.Ide.inst.toJSON(content));
-				@:privateAccess hxd.fmt.hmd.Library.defaultModelConfigs.clear();
+				// Update the global model.props file in the target scope folder
+				var folder = dynamicJointsConfFolder ?? "";
+				var propsFile = ide.getPath(database.getFilePath(folder));
+				var content : Dynamic = sys.FileSystem.exists(propsFile) ? haxe.Json.parse(sys.io.File.getContent(propsFile)) : {};
+				var defaultConf : Dynamic = Reflect.field(content, defaultField) ?? {};
+				var previousBones : Array<Dynamic> = Reflect.field(defaultConf, bonesField) ?? [];
+
+				var changes = {};
+				database.saveDynamicBonesConfig(input, changes);
+				var bones : Array<Dynamic> = Reflect.field(changes, bonesField) ?? previousBones;
+
+				// The folder can also contain bones of other skeletons
+				var joints = input.skin.getSkinData().allJoints;
+				bones = bones.filter((bone) -> {
+					var joint = Lambda.find(joints, (j) -> j.name == bone.name);
+					return joint == null || Std.isOfType(joint, h3d.anim.Skin.DynamicJoint);
+				});
+
+				if (haxe.Json.stringify(bones) != haxe.Json.stringify(previousBones)) {
+					if (bones.length == 0)
+						Reflect.deleteField(defaultConf, bonesField);
+					else
+						Reflect.setField(defaultConf, bonesField, bones);
+					Reflect.setField(content, defaultField, defaultConf);
+					sys.io.File.saveContent(propsFile, ide.toJSON(content));
+
+					h3d.prim.ModelDatabase.db.remove(folder);
+					database.fileConfig.cache.clear();
+					hxd.fmt.hmd.Library.defaultModelConfigs.clear();
+				}
 			}
 		}
 
@@ -612,9 +622,11 @@ class Model extends FileView {
 		}
 		else if (ignoreReload > 0) {
 			onRefresh();
+			generateLodPopup?.onModelChanged();
 		} else {
 			super.onFileChanged(wasDeleted, false);
 			onRefresh();
+			generateLodPopup?.onModelChanged();
 		}
 	}
 
@@ -646,15 +658,6 @@ class Model extends FileView {
 		return menu.concat(arr);
 	}
 
-	// Scene tree bindings
-	var def = false;
-	static var lodPow : Float = 0.3;
-	var selectedMesh : h3d.scene.Mesh = null;
-	var dynamicJointsScope : String = null;
-	var dynamicJointsConfFolder : String = null;
-	var selectedCount = 0;
-	var selectedElements : Array<Dynamic>;
-
 	function onTreeSelectionChanged(elts : Array<Dynamic>) {
 		function canMultiEdit<T>(cl : Class<T>) {
 			for (e in elts)
@@ -665,7 +668,6 @@ class Model extends FileView {
 		}
 
 		refreshSelectionHighlight(null);
-		selectedElements = elts;
 
 		collisionList?.remove();
 		collisionList = null;
@@ -784,21 +786,6 @@ class Model extends FileView {
 			colliderInfo += '<dt>Collider triangle</dt><dd>$colliderTriangle</dd>';
 		}
 		var e = properties.add(new Element('
-			<div class="group" name="Properties">
-				<dl>
-					<dt>X</dt><dd><input field="x"/></dd>
-					<dt>Y</dt><dd><input field="y"/></dd>
-					<dt>Z</dt><dd><input field="z"/></dd>
-					<dt>Attach</dt><dd><div class="follow">
-					<div class="select">
-						<div class="header">
-							<span class="label">-- None --</span>
-							<div class="icon ico ico-caret-right"></div>
-						</div>
-						<div class="dropdown"/>
-					</div></dd>
-				</dl>
-			</div>
 			<div class="group" name="Info">
 				<dl>
 					<dt>Objects</dt><dd>$objectCount</dd>
@@ -809,7 +796,7 @@ class Model extends FileView {
 					<dt>Vertexes</dt><dd>$vertexCount</dd>
 					<dt>Triangles</dt><dd>$triangleCount</dd>
 					' + vertexFormat + colliderInfo +
-					if (transform != null) {
+					(if (transform != null) {
 						var size : h3d.col.Point = roundVec(obj.getBounds().getSize());
 
 						size.x = hxd.Math.max(0, size.x);
@@ -844,10 +831,24 @@ class Model extends FileView {
 						<dt>Local Scale</dt><dd>X: ${scale.x}, Y: ${scale.y}, Z: ${scale.z}</dd>
 						<dt>Total Size</dt><dd>X: ${size.x}, Y: ${size.y}, Z: ${size.z}</dd>
 						${meshSize != null ? '<dt>Mesh Size</dt><dd>X: ${meshSize.x}, Y: ${meshSize.y}, Z: ${meshSize.z}</dd>' : ""}';
-					} else '' +
+					} else '') +
 				'</dl>
 			</div>
-
+			<div class="group" name="Properties">
+				<dl>
+					<dt>X</dt><dd><input field="x"/></dd>
+					<dt>Y</dt><dd><input field="y"/></dd>
+					<dt>Z</dt><dd><input field="z"/></dd>
+					<dt>Attach</dt><dd><div class="follow">
+					<div class="select">
+						<div class="header">
+							<span class="label">-- None --</span>
+							<div class="icon ico ico-caret-right"></div>
+						</div>
+						<div class="dropdown"/>
+					</div></dd>
+				</dl>
+			</div>
 		'),obj);
 
 		selectedMesh = mesh;
@@ -870,15 +871,21 @@ class Model extends FileView {
 			var lodsEl = new Element('
 				<div class="group lods" name="LODs">
 					<dt>LOD Count</dt><dd>${hmd.lodCount()}</dd>
-					<dt>Force display LOD</dt>
+					<dt>Force display</dt>
 					<dd>
 						<select id="select-lods">
 							<option value="-1">None</option>
-							${[ for(idx in 0...hmd.lodCount() + 1) '<option value="${idx}">LOD ${idx}</option>'].join("")}
+							${[ for(idx in 0...hmd.lodCount()) '<option value="${idx}">LOD ${idx}</option>'].join("")}
 						</select>
 					</dd>
 					<dt>LOD Vertexes</dt><dd id="vertexes-count">-</dd>
-					<dt>Max Lod</dt><dd><input value="100" id="max-lod"/></dd>
+					<div class="ratios-header">
+						<span>Max Lod</span>
+						<input value="100" id="max-lod"/>
+						<fancy-button class="quieter" id="copy-lods" title="Copy screen ratios"><div class="ico ico-copy"></div></fancy-button>
+						<fancy-button class="quieter" id="paste-lods" title="Paste screen ratios"><div class="ico ico-paste"></div></fancy-button>
+						<fancy-button class="quieter" id="reset-lods" title="Reset screen ratios to defaults"><div class="ico ico-undo"></div></fancy-button>
+					</div>
 					<div class="lods-line" title="Change the maximum range of lod editable in the editor">
 						<div class="line"></div>
 						<div class="cursor">
@@ -886,14 +893,27 @@ class Model extends FileView {
 							<p class="ratio">100%</p>
 						</div>
 					</div>
-					<div id="buttons">
-						<input type="button" value="Copy" id="copy-lods"/>
-						<input type="button" value="Paste" id="paste-lods"/>
-						<input type="button" value="Reset defaults" id="reset-lods"/>
+					<div>
+						<input type="button" value="Generate LODs..." id="generate-lods" title="LODs generated from LOD 0 at conversion, saved for this mesh in model.props"/>
+						<div class="own-lods" hidden>FBX already has its own LODs</div>
 					</div>
 				</div>
 			');
 			properties.add(lodsEl, null, null);
+
+			var generateLodsButton = lodsEl.find("#generate-lods");
+			if (animOnly || !GenerateLodPopup.canGenerate(state.path, mesh))
+				generateLodsButton.closest("div").hide();
+			else if (GenerateLodPopup.hasOwnLods(state.path, hmd)) {
+				generateLodsButton.prop("disabled", true);
+				lodsEl.find(".own-lods").prop("hidden", false);
+			}
+			else
+				generateLodsButton.on("click", function(_) {
+					if (generateLodPopup != null && !generateLodPopup.tryClose())
+						return;
+					generateLodPopup = new GenerateLodPopup(generateLodsButton.parent(), this, mesh.name);
+				});
 
 			function getLodRatioFromIdx(idx : Int) {
 				var lodConfig = hmd.getLodConfig();
@@ -905,12 +925,12 @@ class Model extends FileView {
 
 			function getLodRatioFromPx(px : Float) {
 				var ratio = 1.0 - (px / lodsEl.find(".line").width());
-				return Math.pow(ratio, 1.0 / lodPow) * getLodRatioFromIdx(0);
+				return Math.pow(ratio, 1.0 / LOD_POW) * getLodRatioFromIdx(0);
 			}
 
 			function getLodRatioPowedFromIdx(idx : Int) {
-				var prev = hxd.Math.pow(getLodRatioFromIdx(idx) / getLodRatioFromIdx(0) , lodPow);
-				var current = hxd.Math.pow(getLodRatioFromIdx(idx+1) / getLodRatioFromIdx(0), lodPow);
+				var prev = hxd.Math.pow(getLodRatioFromIdx(idx) / getLodRatioFromIdx(0) , LOD_POW);
+				var current = hxd.Math.pow(getLodRatioFromIdx(idx+1) / getLodRatioFromIdx(0), LOD_POW);
 				return Math.max(prev - current, 0);
 			}
 
@@ -1086,9 +1106,9 @@ class Model extends FileView {
 
 			// Collision edition
 			var modelName = mesh.name;
-			var collisionEditor = element.find(".collision-editor");
-			new Element('<label class="title">Collision settings</label>').appendTo(collisionEditor);
-			collisionList = new hide.comp.FancyArray(collisionEditor, null, "Collision settings", fileState);
+			var collisionEl = new Element('<div class="group collision-editor" name="Collision"></div>');
+			properties.add(collisionEl);
+			collisionList = new hide.comp.FancyArray(collisionEl.children(".content"), null, "Collision settings", fileState);
 			collisionList.getItems = function() {
 				return collisionSettings.get(modelName);
 			};
@@ -1566,397 +1586,74 @@ class Model extends FileView {
 		if (joints.length == 0)
 			return;
 
-		var skin = joints[0].skin;
+		var chainEditor = new hide.comp.DynamicChainEditor(this, joints);
+		sceneEditor.properties.add(new Element(chainEditor.element));
 
-		var dynJointEl = new Element('<div class="group" name="Dynamic bone">
-			<dt>Scope</dt>
-			<dd>
-				<select id="scope">
-					<option value="folder">Folder</option>
-					<option value="model">Model</option>
-				</select>
-			</dd>
-			<div id="scope-select"><dt>Folder</dt><dd id="folder-select"></dd></div>
-			<dt>Apply changes on children</dt><dd><input id="sync-changes" type="checkbox"/></dd>
-			<div class="group dynamic-edition" name="Global parameters">
-				<dt>Force</dt><dd class="vector"><input id="force-x" type="number"/><input id="force-y" type="number"/><input id="force-z" type="number"/></dd>
-			</div>
-			<div class="group" name="Local parameters">
-				<dt>Is Dynamic</dt><dd><input id="dynamic" type="checkbox"/></dd>
-				<div class="dynamic-edition">
-					<dt title="Should dynamic movement be applied on existing animation movement or not">Additive</dt><dd><input type="checkbox" id="additive"/></dd>
-					<dt title="Lock axis">Lock axis</dt><dd class="checkboxs"><label>X</label><input type="checkbox" id="lockAxisX"/><label>Y</label><input type="checkbox" id="lockAxisY"/><label>Z</label><input type="checkbox" id="lockAxisZ"/></dd>
-					<dt title="Reduction of the amplitude of the oscillation movement">Damping</dt><dd><input id="damping" type="number" step="0.1" min="0" max="1"/></dd>
-					<dt title="Reduction factor applied on globale force">Resistance</dt><dd><input id="resistance" type="number" step="0.1" min="0" max="1"/></dd>
-					<dt title="Rigidity of the bone">Stiffness</dt><dd><input id="stiffness" type="number" step="0.1" min="0" max="1"/></dd>
-					<dt title="Elasticity of the bone">Slackness</dt><dd><input id="slackness" type="number" step="0.1" min="0" max="1"/></dd>
-				</div>
-			</div>
-		</div>');
-
-		// Sync is used to propagate parent changes on children dynamic bones if checked
-		var synced : Bool = globalState.get("dynamic-bones-sync", false);
-
-		var scopeSelect = dynJointEl.find("#scope-select");
-		var folderSelect = new hide.comp.FileSelect(null, null, null);
-		folderSelect.directory = true;
-		folderSelect.element.appendTo(dynJointEl.find("#folder-select"));
-
-		function refreshScope() {
-			scopeSelect.show();
-			if (dynamicJointsScope == "model")
-				scopeSelect.hide();
-			else {
-				if (dynamicJointsConfFolder == null) {
-					var dir = ide.getPath(state.path.substr(0, state.path.lastIndexOf("/")));
-					var p = dir + "/" + h3d.prim.ModelDatabase.FILE_NAME;
-
-					var data : Dynamic = null;
-					if (sys.FileSystem.exists(p))
-						data = haxe.Json.parse(sys.io.File.getContent(p));
-					var defaultConf : h3d.prim.ModelDatabase.ModelProps = Reflect.field(data, h3d.prim.ModelDatabase.DEFAULT_CONFIG_ENTRY);
-					while (defaultConf?.dynamicBones == null) {
-						dir = dir.substr(0, dir.lastIndexOf("/"));
-						if (dir == ide.projectDir) {
-							dir = null;
-							break;
-						}
-						p = dir + "/" + h3d.prim.ModelDatabase.FILE_NAME;
-						data = sys.FileSystem.exists(p) ? haxe.Json.parse(sys.io.File.getContent(p)) : null;
-						defaultConf = Reflect.field(data, h3d.prim.ModelDatabase.DEFAULT_CONFIG_ENTRY);
-					}
-
-					dynamicJointsConfFolder = dir == null ? null : ide.makeRelative(dir);
-				}
-				folderSelect.path = dynamicJointsConfFolder;
-			}
-		}
-
-		folderSelect.onChange = () -> {
-			var prevP = dynamicJointsConfFolder;
-			dynamicJointsConfFolder = folderSelect.path;
-			var newP = dynamicJointsConfFolder;
-			undo.change(Custom((undo) -> {
-				dynamicJointsConfFolder = undo ? prevP : newP;
-				refreshScope();
-			}));
-		}
-
-		// Initialize scope
-		if (dynamicJointsScope == null) {
-			dynamicJointsScope = "model";
-			var defaultConf = h3d.prim.ModelDatabase.current.getDefaultDynamicBonesConfig(ide.getDirPath(state.path));
-			var conf = @:privateAccess h3d.prim.ModelDatabase.current.getModelData(ide.getDirPath(state.path), state.path.substr(state.path.lastIndexOf("/") + 1), joints[0].skin.name);
-			if (defaultConf != null && conf == null)
-				dynamicJointsScope = "folder";
-		}
-		refreshScope();
-
-		var scope = dynJointEl.find("#scope");
-		scope.val(dynamicJointsScope);
-		scope.on("change", function(e) {
-			var prev = dynamicJointsScope;
-			var newScope = scope.val();
-			dynamicJointsScope = newScope;
-			scopeSelect.hide();
-			refreshScope();
-			undo.change(Custom((undo) -> {
-				scope.val(undo ? prev : newScope);
-				dynamicJointsScope = scope.val();
-				refreshScope();
-			}));
-		});
-
-		var syncEl = dynJointEl.find("#sync-changes");
-		syncEl.get(0).toggleAttribute('checked', synced);
-		syncEl.change(function(e) {
-			synced = !synced;
-			globalState.set("dynamic-bones-sync", synced);
-		});
-
-
-		function refreshEdition() {
-			var skinData = skin.getSkinData();
-			var jointsData = [];
-			for (j in joints) {
-				for (j2 in skinData.allJoints) {
-					if (j.name == j2.name)
-						jointsData.push(j2);
-				}
-			}
-
-			function cloneSkinData() {
-				var clone = skinData.allJoints.copy();
-				for (idx in 0...skinData.allJoints.length) {
-					clone[idx] = Type.createInstance(Type.getClass(clone[idx]), []);
-					for (f in Reflect.fields(skinData.allJoints[idx]))
-						Reflect.setField(clone[idx], f, Reflect.field(skinData.allJoints[idx], f));
-				}
-
-				for (idx in 0...skinData.allJoints.length) {
-					clone[idx].parent = clone[skinData.allJoints.indexOf(skinData.allJoints[idx].parent)];
-					if (skinData.allJoints[idx].subs == null)
-						continue;
-					clone[idx].subs = [for (s in skinData.allJoints[idx].subs) clone[skinData.allJoints.indexOf(s)]];
-				}
-
-				return clone;
-			}
-
-			// Find params that are common to the joints that are selected
-			var dynFields = ["damping", "resistance", "stiffness", "slackness", "additive", "lockAxis"];
-			var commonProperties : Dynamic = null;
-			for (j in jointsData) {
-				var dyn = Std.downcast(j?.subs[0], h3d.anim.Skin.DynamicJoint);
-				if (commonProperties == null) {
-					commonProperties = {
-						isDynamic: dyn != null,
-						lockAxis: dyn?.lockAxis,
-						damping: dyn?.damping,
-						resistance: dyn?.resistance,
-						stiffness: dyn?.stiffness,
-						slackness: dyn?.slackness,
-						additive: dyn?.additive
-					}
-				}
-				else {
-					for (f in Reflect.fields(commonProperties)) {
-						if (f == "isDynamic") {
-							if ((dyn != null) != Reflect.field(commonProperties, f))
-								Reflect.deleteField(commonProperties, "isDynamic");
-							continue;
-						}
-
-						if (Reflect.field(dyn, f) != Reflect.field(commonProperties, f))
-							Reflect.deleteField(commonProperties, f);
-					}
-				}
-			}
-
-			dynJointEl.find("#dynamic");
-			var isDynEl = dynJointEl.find("#dynamic");
-			if (Reflect.hasField(commonProperties, "isDynamic")) {
-				isDynEl.prop('checked', Reflect.field(commonProperties, "isDynamic"));
-				isDynEl.removeClass("indeterminate");
-			}
-			else {
-				isDynEl.addClass("indeterminate");
-			}
-
-			isDynEl.change(function(e) {
-				function toggleDynamicJoint(j : h3d.anim.Skin.Joint, isDynamic : Bool) {
-					var newJ = isDynamic ? new h3d.anim.Skin.DynamicJoint() : new h3d.anim.Skin.Joint();
-					newJ.index = j.index;
-					newJ.name = j.name;
-					newJ.bindIndex = j.bindIndex;
-					newJ.splitIndex = j.splitIndex;
-					newJ.defMat = j.defMat;
-					newJ.transPos = j.transPos;
-					newJ.parent = j.parent;
-					newJ.follow = j.follow;
-					newJ.subs = j.subs;
-					newJ.offsets = j.offsets;
-					newJ.offsetRay = j.offsetRay;
-					newJ.retargetAnim = j.retargetAnim;
-					skinData.allJoints[j.index] = newJ;
-
-					var idx = j.parent?.subs.indexOf(j);
-					j.parent?.subs.remove(j);
-					j.parent?.subs.insert(idx, newJ);
-					if (j.subs != null)
-						for (sub in j.subs)
-							sub.parent = newJ;
-
-					if (!isDynamic) {
-						// Dynamic bone can't exist with a non-dynamic parent. Check
-						// whether or not a sibling bone is dynamic too (meaning that
-						// we can't set parent to static bone)
-
-						if (j.parent != null) {
-							for (idx in 0...j.parent.subs.length) {
-								if (Std.isOfType(j.parent.subs[idx], h3d.anim.Skin.DynamicJoint))
-									toggleDynamicJoint(j.parent.subs[idx], isDynamic);
-							}
-
-							if (Std.isOfType(j.parent, h3d.anim.Skin.DynamicJoint))
-								toggleDynamicJoint(j.parent, isDynamic);
-						}
-
-						if (synced) {
-							for (idx in 0...j.subs.length)
-								toggleDynamicJoint(j.subs[idx], isDynamic);
-						}
-					}
-					else {
-						for (idx in 0...j.subs.length)
-							toggleDynamicJoint(j.subs[idx], isDynamic);
-					}
-
-				}
-
-				var v : Dynamic = isDynEl.is(':checked');
-				var oldValues = cloneSkinData();
-				for (j in jointsData)
-					for (s in j.subs)
-						if (!(Std.isOfType(s, h3d.anim.Skin.DynamicJoint) && v))
-							toggleDynamicJoint(s, v);
-				skin.setSkinData(skinData);
-				var newValues = cloneSkinData();
-				refreshEdition();
-
-				function exec(undo) {
-					for (idx in 0...skinData.allJoints.length)
-						skinData.allJoints[idx] = undo ? oldValues[idx] : newValues[idx];
-					skin.setSkinData(skinData);
-					refreshEdition();
-				}
-
-				sceneEditor.properties.undo.change(Custom(exec));
-			});
-
-			// Hide dynamic edition in certain cases
-			dynJointEl.show();
-			dynJointEl.find(".dynamic-edition").show();
-			if (!Reflect.field(commonProperties, "isDynamic"))
-				dynJointEl.find(".dynamic-edition").hide();
-			for (j in jointsData)
-				if (j?.subs[0] == null)
-					dynJointEl.hide();
-
-			// Edition of dynamic joints params
-			var dynJoin = Std.downcast(jointsData[0]?.subs[0], h3d.anim.Skin.DynamicJoint);
-			if (dynJoin != null) {
-				for (param in dynFields) {
-					var el = dynJointEl.find('#$param');
-					var isBoolean = el.is(':checkbox');
-					if (Reflect.hasField(commonProperties, param)) {
-						if (param == "lockAxis") {
-							for (f in ["X", "Y", "Z"]) {
-								el = dynJointEl.find('#$param'+f);
-								el.prop("checked", Reflect.field(Reflect.field(dynJoin, param), f.toLowerCase()) == 1);
-								el.removeClass("indeterminate");
-							}
-						}
-						else {
-							if (isBoolean) {
-								el.prop("checked", Reflect.field(dynJoin, param));
-								el.removeClass("indeterminate");
-							}
-							else
-								el.val(Reflect.field(dynJoin, param));
-						}
-					}
-					else {
-						if (param == "lockAxis") {
-							for (f in ["X", "Y", "Z"]) {
-								el = dynJointEl.find('#$param'+f);
-								el.addClass("indeterminate");
-							}
-						}
-						else {
-							if (isBoolean) {
-								el.addClass("indeterminate");
-							}
-							else {
-								el.attr("placeholder", "-");
-								el.val("");
-							}
-						}
-					}
-
-					function onChange(e) {
-						function apply(j : h3d.anim.Skin.Joint, param : String, v : Dynamic) {
-							Reflect.setField(j, param, v);
-							if (synced && j.subs != null) {
-								for (s in j.subs)
-									apply(s, param, v);
-							}
-						}
-
-						var v : Dynamic = isBoolean ? el.is(':checked') : Std.parseFloat(el.val());
-						if (param == "lockAxis") {
-							v = new h3d.Vector(dynJointEl.find("#lockAxisX").is(':checked') ? 1 : 0,
-							dynJointEl.find("#lockAxisY").is(':checked') ? 1 : 0,
-							dynJointEl.find("#lockAxisZ").is(':checked') ? 1 : 0);
-						}
-
-						var oldValues = cloneSkinData();
-						for (j in jointsData)
-							for (s in j.subs)
-								apply(s, param, v);
-						var newValues = cloneSkinData();
-
-						function exec(undo) {
-							for (idx in 0...skinData.allJoints.length)
-								skinData.allJoints[idx] = undo ? oldValues[idx] : newValues[idx];
-							skin.setSkinData(skinData);
-							refreshEdition();
-						}
-
-						sceneEditor.properties.undo.change(Custom(exec));
-					}
-
-					if (param == "lockAxis") {
-						for (f in ["X", "Y", "Z"]) {
-							el = dynJointEl.find('#$param'+f);
-							el.change(onChange);
-						}
-					}
-					else {
-						el.change(onChange);
-					}
-				}
-
-				var forceEl = dynJointEl.find(".vector");
-				var xEl = forceEl.find("#force-x");
-				xEl.val(dynJoin.globalForce.x);
-				var yEl = forceEl.find("#force-y");
-				yEl.val(dynJoin.globalForce.y);
-				var zEl = forceEl.find("#force-z");
-				zEl.val(dynJoin.globalForce.z);
-
-				function onForceChanged() {
-					var newGlobalForce = new h3d.Vector(Std.parseFloat(xEl.val()), Std.parseFloat(yEl.val()), Std.parseFloat(zEl.val()));
-					var oldGlobalForce = new h3d.Vector(0, 0, 0);
-					for (s in skinData.allJoints) {
-						var d = Std.downcast(s, h3d.anim.Skin.DynamicJoint);
-						if (d == null)
-							continue;
-
-						oldGlobalForce.load(d.globalForce);
-						break;
-					}
-
-					function exec(undo) {
-						var force = undo ? oldGlobalForce : newGlobalForce;
-						for (s in skinData.allJoints) {
-							var d = Std.downcast(s, h3d.anim.Skin.DynamicJoint);
-							if (d != null)
-								d.globalForce.load(force);
-						}
-
-						xEl.val(force.x);
-						yEl.val(force.y);
-						zEl.val(force.z);
-					}
-					exec(false);
-					sceneEditor.properties.undo.change(Custom(exec));
-				}
-
-				xEl.change((e) -> onForceChanged());
-				yEl.change((e) -> onForceChanged());
-				zEl.change((e) -> onForceChanged());
-			}
-		}
-
-		refreshEdition();
-
-		sceneEditor.properties.add(dynJointEl, null, function(pname) {});
+		var editor = new hide.comp.DynamicBonesEditor(this, joints);
+		sceneEditor.properties.add(new Element(editor.element), null, function(pname) {});
 	}
-
 
 	// Scene editor bindings
 	inline function get_scene() return sceneEditor.scene;
+
+	public function setSelection(elts : Array<Dynamic>) {
+		tree.clearSelection();
+		for (e in elts)
+			tree.selectItem(e, false, false);
+		tree.queueRefresh(FocusCurrent);
+		tree.onSelectionChanged(false);
+	}
+
+	public function createDynamicChain(skin : h3d.scene.Skin, anchor : String) {
+		var skinData = skin.getSkinData();
+		var chain = new h3d.anim.skin.DynamicChain(anchor);
+
+		var previousJoints : Array<h3d.anim.skin.Joint> = [];
+		function exec(isUndo : Bool) {
+			if (isUndo) {
+				skinData.dynamicChains.remove(chain);
+				for (j in previousJoints)
+					skinData.replaceJoint(skinData.allJoints[j.index], j);
+			}
+			else {
+				skinData.dynamicChains.push(chain);
+				previousJoints = [for (j in chain.getJoints(skinData)) j.joint];
+				chain.apply(skinData);
+			}
+			refreshSkinJoints(skin);
+		}
+		exec(false);
+		undo.change(Custom(exec));
+	}
+
+	public function deleteDynamicChain(skin : h3d.scene.Skin, chain : h3d.anim.skin.DynamicChain) {
+		var skinData = skin.getSkinData();
+		var index = skinData.dynamicChains.indexOf(chain);
+		var previousJoints : Array<h3d.anim.skin.Joint> = [];
+		function exec(isUndo : Bool) {
+			if (isUndo) {
+				skinData.dynamicChains.insert(index, chain);
+				for (j in previousJoints)
+					skinData.replaceJoint(skinData.allJoints[j.index], j);
+			}
+			else {
+				previousJoints = [for (j in chain.getJoints(skinData)) j.joint];
+				skinData.dynamicChains.remove(chain);
+
+				var parentChain = Lambda.find(skinData.dynamicChains, (c) -> Lambda.exists(c.getJoints(skinData), (j) -> j.joint.name == chain.anchor));
+				for (j in previousJoints)
+					skinData.replaceJoint(j, parentChain != null ? parentChain.makeJoint() : new h3d.anim.skin.Joint());
+			}
+			refreshSkinJoints(skin);
+		}
+		exec(false);
+		undo.change(Custom(exec));
+	}
+
+	public function refreshSkinJoints(skin : h3d.scene.Skin) {
+		skin.setSkinData(skin.getSkinData());
+		onTreeSelectionChanged(tree.getSelectedItems());
+	}
 
 	function onSceneReady() {
 		root = new hrt.prefab.Prefab(null, null);
@@ -2005,6 +1702,185 @@ class Model extends FileView {
 				settings.push(new CollisionSettings(Default, { useDefault : true }));
 
 			collisionSettings.set(o.name, settings);
+		}
+	}
+
+	function buildTree() {
+		tree = new hide.comp.FancyTree<Dynamic>(null);
+		tree.element.addClass("small");
+		tree.getChildren = (item: Dynamic) -> {
+			if (item == null)
+				return obj.name == null ? @:privateAccess obj.children : [obj];
+
+			var skin = Std.downcast(item, h3d.scene.Skin);
+			var obj = Std.downcast(item, h3d.scene.Object);
+			var join = Std.downcast(item, h3d.scene.Skin.Joint);
+			var children : Array<Dynamic> = [];
+
+			if (obj != null && @:privateAccess obj.children != null) {
+				for (c in @:privateAccess obj.children)
+					if (!Std.isOfType(c, h3d.scene.Graphics))
+						children.push(c);
+			}
+
+			if (skin != null) {
+				var joints = skin.getSkinData().rootJoints;
+				for (j in joints)
+					children.push(skin.getObjectByName(j.name));
+			}
+
+			if (obj != null) {
+				var mats = item.getMaterials(null, false);
+				children = children.concat(mats);
+			}
+
+			if (join != null) {
+				var sObj : h3d.scene.Object = join;
+				while (!Std.isOfType(sObj, h3d.scene.Skin))
+					sObj = sObj.parent;
+				var skin : h3d.scene.Skin = cast sObj;
+				for (j in @:privateAccess skin.getSkinData().allJoints[join.index].subs)
+					children.push(skin.getObjectByName(j.name));
+			}
+
+			return children;
+		};
+		tree.getName = (item: Dynamic) -> {
+			var obj = Std.downcast(item, h3d.scene.Object);
+			if (obj != null) return obj.name;
+
+			var mat = Std.downcast(item, h3d.mat.Material);
+			if (mat != null) return mat.name;
+
+			var join = Std.downcast(item, h3d.scene.Skin.Joint);
+			if (join != null) return join.name;
+
+			return "";
+		};
+		tree.getUniqueName = (item: Dynamic) -> {
+			var o = Std.downcast(item, h3d.scene.Object);
+			if (o == null) return item.name;
+			var path = o.name;
+			var parent = o.parent;
+			while (parent != null) {
+				path = '${parent.name}/${path}';
+				parent = parent.parent;
+			}
+			return path;
+		};
+		tree.getIcon = (item: Dynamic) -> {
+			var skin = Std.downcast(item, h3d.anim.Skin);
+			if (skin != null) return '<div class="ico ico-male"></div>';
+
+			var mat = Std.downcast(item, h3d.mat.Material);
+			if (mat != null) return '<div class="ico ico-photo"></div>';
+
+			var join = Std.downcast(item, h3d.scene.Skin.Joint);
+			if (join != null) return '<div class="ico ico-gg"></div>';
+
+			var obj = Std.downcast(item, h3d.scene.Object);
+			if (obj != null) return '<div class="ico ico-cube"></div>';
+
+			return null;
+		};
+		tree.onSelectionChanged = (enterKey : Bool) -> {
+			var selection = tree.getSelectedItems();
+			onTreeSelectionChanged(selection);
+		};
+		tree.onSelectionCleared = () -> {
+			element[0].querySelector(".collision-editor")?.remove();
+			var shouldRefresh = false;
+			for (k in shapesEditor.keys()) {
+				shapesEditor.get(k).remove();
+				shouldRefresh = true;
+			}
+			if (shouldRefresh)
+				sceneEditor.updateCollidersVisibility();
+		}
+		tree.onDoubleClick = (item: Dynamic) -> {
+			var obj = Std.downcast(item, h3d.scene.Object);
+			if (obj == null) return;
+			sceneEditor.focusObjects([obj]);
+		};
+		function ctxMenu(item : Dynamic, event : js.html.MouseEvent) {
+			var item = item;
+			var menuItems : Array<hrt.ui.HuiMenu.MenuItem> = [
+				{ label : "Merge all meshes", enabled : true, click: () -> mergeModels(cast [for (m in obj.findAll(o -> Std.downcast(o, h3d.scene.Mesh))) m]) },
+				{ label : "Copy Name", enabled : true, click: () ->  {
+					trace(item);
+					var obj = Std.downcast(item, h3d.scene.Object);
+					if (obj == null) return;
+					var name = item.name;
+					hide.Ide.inst.setClipboard(name);
+					hide.Ide.inst.quickMessage('Copied \'$name\' to the clipboard');
+				}}
+			];
+
+			var joint = Std.downcast(item, h3d.scene.Skin.Joint);
+			if (joint != null) {
+				var skinData = joint.skin.getSkinData();
+				var chain = Lambda.find(skinData.dynamicChains, (c) -> c.anchor == joint.name);
+				menuItems.push({ isSeparator: true });
+				if (chain == null)
+					menuItems.push({ label: "Create dynamic chain", enabled: skinData.allJoints[joint.index].subs.length > 0, click: () -> createDynamicChain(joint.skin, joint.name) });
+				else
+					menuItems.push({ label: "Delete dynamic chain", click: () -> deleteDynamicChain(joint.skin, chain) });
+			}
+
+			hide.comp.ContextMenu.createFromEvent(cast event, menuItems);
+		};
+		tree.onContextMenu = ctxMenu;
+		tree.getButtons = (item : Dynamic) -> {
+			var obj = Std.downcast(item, h3d.scene.Object);
+			if (obj == null || Std.isOfType(obj, h3d.scene.Skin.Joint) || Std.isOfType(obj, h3d.mat.Material))
+				return [];
+
+			var buttons: Array<hide.comp.FancyTree.TreeButton<Dynamic>> = [];
+			buttons.push({
+				getIcon: (e:Dynamic) -> obj.visible ? '<div class="ico ico-eye"></div>' : '<div class="ico ico-eye-slash"></div>',
+				click: (e:Dynamic) -> {
+					function setChildrenVisibility(item: hide.comp.FancyTree.TreeItemData<Dynamic>, visible: Bool) {
+						for (c in item.children) {
+							var obj = Std.downcast(c.item, h3d.scene.Object);
+							if (c.buttons?.length > 0 && !obj.visible)
+								continue;
+
+							@:privateAccess tree.genElement(c);
+							if (visible)
+								c.element?.classList?.remove("hidden");
+							else
+								c.element?.classList?.add("hidden");
+							setChildrenVisibility(c, visible);
+						}
+					}
+
+					var treeItemData : hide.comp.FancyTree.TreeItemData<Dynamic> = null;
+					var itemMap = @:privateAccess tree.itemMap;
+					for (h in itemMap.keys()) {
+						if (itemMap.get(h).item == e)
+							treeItemData = itemMap.get(h);
+					}
+
+					obj.visible = !obj.visible;
+					if (obj.visible && obj.parent.visible)
+						treeItemData.element.classList.remove("hidden");
+					else
+						treeItemData.element.classList.add("hidden");
+					setChildrenVisibility(treeItemData, obj.visible);
+				},
+				forceVisiblity: (e:Dynamic) -> true,
+			});
+			return buttons;
+		}
+
+		tree.applyStyle = (item: Dynamic, elt : js.html.Element) -> {
+			if (hide.Ide.inst.currentConfig.get("highlightUnsetMats") ?? false) {
+				var mat = Std.downcast(item, h3d.mat.Material);
+				if (mat != null) {
+					var props : Dynamic = h3d.mat.MaterialSetup.current.loadMaterialProps(mat);
+					elt.classList.toggle("model-view-mat-not-set", props == null || props.__ref == null);
+				}
+			}
 		}
 	}
 
@@ -2099,175 +1975,9 @@ class Model extends FileView {
 		}
 		hidePropsRec(obj);
 
-		if( tree != null ) tree.remove();
-		tree = new hide.comp.FancyTree<Dynamic>(overlay);
-		tree.element.addClass("overlay");
-		tree.getChildren = (item: Dynamic) -> {
-			if (item == null)
-				return obj.name == null ? @:privateAccess obj.children : [obj];
-
-			var skin = Std.downcast(item, h3d.scene.Skin);
-			var obj = Std.downcast(item, h3d.scene.Object);
-			var join = Std.downcast(item, h3d.scene.Skin.Joint);
-			var children : Array<Dynamic> = [];
-
-			if (obj != null && @:privateAccess obj.children != null) {
-				for (c in @:privateAccess obj.children)
-					if (!Std.isOfType(c, h3d.scene.Graphics))
-						children.push(c);
-			}
-
-			if (skin != null) {
-				var joints = skin.getSkinData().rootJoints;
-				for (j in joints)
-					children.push(skin.getObjectByName(j.name));
-			}
-
-			if (obj != null) {
-				var mats = item.getMaterials(null, false);
-				children = children.concat(mats);
-			}
-
-			if (join != null) {
-				var sObj : h3d.scene.Object = join;
-				while (!Std.isOfType(sObj, h3d.scene.Skin))
-					sObj = sObj.parent;
-				var skin : h3d.scene.Skin = cast sObj;
-				for (j in @:privateAccess skin.getSkinData().allJoints[join.index].subs)
-					children.push(skin.getObjectByName(j.name));
-			}
-
-			return children;
-		};
-		tree.getName = (item: Dynamic) -> {
-			var obj = Std.downcast(item, h3d.scene.Object);
-			if (obj != null) return obj.name;
-
-			var mat = Std.downcast(item, h3d.mat.Material);
-			if (mat != null) return mat.name;
-
-			var join = Std.downcast(item, h3d.scene.Skin.Joint);
-			if (join != null) return join.name;
-
-			return "";
-		};
-		tree.getUniqueName = (item: Dynamic) -> {
-			var o = Std.downcast(item, h3d.scene.Object);
-			if (o == null) return item.name;
-			var path = o.name;
-			var parent = o.parent;
-			while (parent != null) {
-				path = '${parent.name}/${path}';
-				parent = parent.parent;
-			}
-			return path;
-		};
-		tree.getIcon = (item: Dynamic) -> {
-			var skin = Std.downcast(item, h3d.anim.Skin);
-			if (skin != null) return '<div class="ico ico-male"></div>';
-
-			var mat = Std.downcast(item, h3d.mat.Material);
-			if (mat != null) return '<div class="ico ico-photo"></div>';
-
-			var join = Std.downcast(item, h3d.scene.Skin.Joint);
-			if (join != null) return '<div class="ico ico-gg"></div>';
-
-			var obj = Std.downcast(item, h3d.scene.Object);
-			if (obj != null) return '<div class="ico ico-cube"></div>';
-
-			return null;
-		};
-		tree.onSelectionChanged = (enterKey : Bool) -> {
-			var selection = tree.getSelectedItems();
-			onTreeSelectionChanged(selection);
-		};
-		tree.onSelectionCleared = () -> {
-			element.find(".collision-editor").empty();
-			var shouldRefresh = false;
-			for (k in shapesEditor.keys()) {
-				shapesEditor.get(k).remove();
-				shouldRefresh = true;
-			}
-			if (shouldRefresh)
-				sceneEditor.updateCollidersVisibility();
-		}
-		tree.onDoubleClick = (item: Dynamic) -> {
-			var obj = Std.downcast(item, h3d.scene.Object);
-			if (obj == null) return;
-			sceneEditor.focusObjects([obj]);
-		};
-		function ctxMenu(item : Dynamic, event : js.html.MouseEvent) {
-			var item = item;
-			var menuItems : Array<hrt.ui.HuiMenu.MenuItem> = [
-				{ label : "Merge selected", enabled : false /*canMergeElements(selectedElements)*/, click: () -> mergeModels(cast selectedElements) },
-				{ label : "Merge all meshes", enabled : true, click: () -> mergeModels(cast [for (m in obj.findAll(o -> Std.downcast(o, h3d.scene.Mesh))) m]) },
-				{ label : "Copy Name", enabled : true, click: () ->  {
-					trace(item);
-					var obj = Std.downcast(item, h3d.scene.Object);
-					if (obj == null) return;
-					var name = item.name;
-					hide.Ide.inst.setClipboard(name);
-					hide.Ide.inst.quickMessage('Copied \'$name\' to the clipboard');
-				}}
-			];
-
-			hide.comp.ContextMenu.createFromEvent(cast event, menuItems);
-		};
-		tree.onContextMenu = ctxMenu;
-		tree.getButtons = (item : Dynamic) -> {
-			var obj = Std.downcast(item, h3d.scene.Object);
-			if (obj == null || Std.isOfType(obj, h3d.scene.Skin.Joint) || Std.isOfType(obj, h3d.mat.Material))
-				return [];
-
-			var buttons: Array<hide.comp.FancyTree.TreeButton<Dynamic>> = [];
-			buttons.push({
-				getIcon: (e:Dynamic) -> obj.visible ? '<div class="ico ico-eye"></div>' : '<div class="ico ico-eye-slash"></div>',
-				click: (e:Dynamic) -> {
-					function setChildrenVisibility(item: hide.comp.FancyTree.TreeItemData<Dynamic>, visible: Bool) {
-						for (c in item.children) {
-							var obj = Std.downcast(c.item, h3d.scene.Object);
-							if (c.buttons?.length > 0 && !obj.visible)
-								continue;
-
-							@:privateAccess tree.genElement(c);
-							if (visible)
-								c.element?.classList?.remove("hidden");
-							else
-								c.element?.classList?.add("hidden");
-							setChildrenVisibility(c, visible);
-						}
-					}
-
-					var treeItemData : hide.comp.FancyTree.TreeItemData<Dynamic> = null;
-					var itemMap = @:privateAccess tree.itemMap;
-					for (h in itemMap.keys()) {
-						if (itemMap.get(h).item == e)
-							treeItemData = itemMap.get(h);
-					}
-
-					obj.visible = !obj.visible;
-					if (obj.visible && obj.parent.visible)
-						treeItemData.element.classList.remove("hidden");
-					else
-						treeItemData.element.classList.add("hidden");
-					setChildrenVisibility(treeItemData, obj.visible);
-				},
-				forceVisiblity: (e:Dynamic) -> true,
-			});
-			return buttons;
-		}
+		@:privateAccess tree.selection.clear();
 		tree.rebuildTree();
 		tree.openItem(obj, true);
-
-		tree.applyStyle = (item: Dynamic, elt : js.html.Element) -> {
-			if (hide.Ide.inst.currentConfig.get("highlightUnsetMats") ?? false) {
-				var mat = Std.downcast(item, h3d.mat.Material);
-				if (mat != null) {
-					var props : Dynamic = h3d.mat.MaterialSetup.current.loadMaterialProps(mat);
-					elt.classList.toggle("model-view-mat-not-set", props == null || props.__ref == null);
-				}
-			}
-		}
 
 		tools.clear();
 		var a = fileState.get(KEY_ANIM_PLAYING);
@@ -2282,18 +1992,6 @@ class Model extends FileView {
 
 		tools.addSeparator();
 
-		var axes = makeAxes(0.5, 100.0, "overlay", 0.75);
-		axes.visible = false;
-
-		selectedAxes = makeAxes(3.0, 1.0, "overlay");
-		selectedAxes.visible = false;
-
-		tools.addToggle("localTransformsToggle", "location-arrow", "Toggle Axis", function(v) {
-			axes.visible = v;
-			showSelectionAxes = v;
-			refreshSelectionHighlight(lastSelectedObject);
-		});
-
 		var toolsDefs : Array<hide.comp.Toolbar.ToolDef> = [];
 
 		toolsDefs.push({id: "showViewportOverlays", title : "Viewport Overlays", icon : "eye", type : Toggle((v) -> { sceneEditor.updateViewportOverlays(); }) });
@@ -2305,8 +2003,6 @@ class Model extends FileView {
 		toolsDefs.push({id: "snap-menu", title : "", icon: "", type : Popup((e) -> new hide.comp.SceneEditor.SnapSettingsPopup(e, sceneEditor))});
 
 
-		//toolsDefs.push({id: "iconVisibility", title : "Toggle 3d icons visibility", icon : "image", type : Toggle((v) -> { hide.Ide.inst.show3DIcons = v; }), defaultValue: true });
-		//toolsDefs.push({id: "iconVisibility-menu", title : "", icon: "", type : Popup((e) -> new hide.comp.SceneEditor.IconVisibilityPopup(null, e, sceneEditor))});
 		tools.makeToolbar(toolsDefs);
 
 		tools.addSeparator();
@@ -2437,7 +2133,7 @@ class Model extends FileView {
 				var line = sceneEditor.properties.element.find(".line");
 				var cursor = sceneEditor.properties.element.find(".cursor");
 				if (cursor.length > 0) {
-					cursor?.css({left: '${line.position().left + line.width() * hxd.Math.clamp((1 - hxd.Math.pow(screenRatio / maxLod, lodPow)), 0, 1)}px'});
+					cursor?.css({left: '${line.position().left + line.width() * hxd.Math.clamp((1 - hxd.Math.pow(screenRatio / maxLod, LOD_POW)), 0, 1)}px'});
 					cursor?.find(".ratio").text('${round(hxd.Math.max(screenRatio * 100, 0), 2)}%');
 				}
 
@@ -2448,25 +2144,6 @@ class Model extends FileView {
 			}
 
 		}
-	}
-
-
-	function canMergeElements(objects : Array<Dynamic>) {
-		if (objects == null || objects.length <= 1)
-			return false;
-
-		var format : hxd.BufferFormat = null;
-		for (o in objects) {
-			var m = Std.downcast(o, h3d.scene.Mesh);
-			if (m == null)
-				return false;
-			if (format == null)
-				format = m.primitive.buffer.format;
-			if (format != m.primitive.buffer.format)
-				return false;
-		}
-
-		return true;
 	}
 
 	function mergeModels(models : Array<h3d.scene.Object>) {
@@ -2569,7 +2246,6 @@ class Model extends FileView {
 				var d2 = hxd.fmt.fbx.Writer.getPrimitiveInfos(p2, newFormat, lodIdx);
 
 				var vertexCount = Std.int((d1.vertexBuffer.length + d2.vertexBuffer.length) / d1.vertexFormat.stride);
-				var indexCount = d1.indexesBuffer.length + d2.indexesBuffer.length;
 
 				var g = new hxd.fmt.hmd.Data.Geometry();
 				g.bounds = new h3d.col.Bounds();
@@ -2698,6 +2374,31 @@ class Model extends FileView {
 			params);
 	}
 
+	function reloadConvertedModel( meshName : String, lodConfig : Array<Float> ) {
+		var selectedNames = [];
+		for (e in tree.getSelectedItems()) {
+			var o = Std.downcast(e, h3d.scene.Object);
+			if (o != null)
+				selectedNames.push(o.name);
+		}
+		if (modified)
+			save();
+		else
+			onRefresh();
+		var mesh = Std.downcast(obj.getObjectByName(meshName), h3d.scene.Mesh);
+		var hmd = mesh == null ? null : Std.downcast(mesh.primitive, h3d.prim.HMDModel);
+		if (hmd != null && lodConfig.length > 0 && haxe.Json.stringify(lodConfig) != haxe.Json.stringify(hmd.getLodConfig())) {
+			@:privateAccess hmd.lodConfig = lodConfig;
+			modified = true;
+			save();
+		}
+		var reselected = [for (name in selectedNames) obj.getObjectByName(name)].filter(o -> o != null);
+		for (i => o in reselected)
+			tree.selectItem(o, false, i == 0);
+		if (reselected.length > 0)
+			tree.onSelectionChanged(false);
+	}
+
 	function loadProps() {
 		var propsPath = getPropsPath();
 		var hideData : h3d.prim.ModelCache.HideProps;
@@ -2726,14 +2427,8 @@ class Model extends FileView {
 
 		hrt.prefab.rfx.Outline.setHighlight(root, false);
 
-		if (selectedObj == null)
-			selectedAxes.visible = false;
-
 		if (!highlightSelection || selectedObj == null)
 			return;
-
-		selectedAxes.follow = selectedObj;
-		selectedAxes.visible = showSelectionAxes;
 
 		hrt.prefab.rfx.Outline.setHighlight(selectedObj, true);
 	}
@@ -2785,32 +2480,6 @@ class Model extends FileView {
 
 		return out;
 	}
-
-	function makeAxes(width: Float = 1.0, length: Float = 1.0, ?pass:String = null, alpha:Float = 1.0) {
-		var g = new h3d.scene.Graphics(scene.s3d);
-		g.lineStyle(width,0xFF0000, alpha);
-		g.lineTo(length,0,0);
-		g.lineStyle(width,0x00FF00, alpha);
-		g.moveTo(0,0,0);
-		g.lineTo(0,length,0);
-		g.lineStyle(width,0x0000FF, alpha);
-		g.moveTo(0,0,0);
-		g.lineTo(0,0,length);
-		g.lineStyle();
-
-		for(m in g.getMaterials()) {
-			if (pass != null)
-				m.mainPass.setPassName(pass);
-			m.mainPass.depth(false, Always);
-			if (alpha != 1.0) {
-				m.blendMode = Alpha;
-			}
-		}
-
-		return g;
-	}
-
-
 
 	function setRetargetAnim(b:Bool) {
 		for( m in obj.getMeshes() ) {
@@ -2871,30 +2540,9 @@ class Model extends FileView {
 			@:privateAccess skin.prevAbsPosFrame = -1;
 		refreshTimelineView();
 		getTimeline()?.frameAll();
-		buildEventPanel();
 		modified = false;
 
 		fileState.set(KEY_ANIM_PLAYING, file);
-	}
-
-	function buildEventPanel(){
-		eventList.empty();
-		var events = @:privateAccess obj.currentAnimation?.events;
-		var fbxEventList = new Element('<div></div>');
-		fbxEventList.append(new Element('<div class="title"><label>Events</label></div>'));
-		function addEvent( n : String, f : Float, root : Element ){
-			var e = new Element('<div class="event"><span class="label">"$n"</span><span class="label">$f</span></div>');
-			root.append(e);
-		}
-		if(events != null) {
-			for( i in 0...events.length ) {
-				var el = events[i];
-				if( el == null || el.length == 0 ) continue;
-				for( e in el )
-					addEvent(e.name, i, fbxEventList);
-			}
-		}
-		eventList.append(fbxEventList);
 	}
 
 	function getTimeline() {
@@ -3006,7 +2654,6 @@ class Model extends FileView {
 				e.name = m.name;
 			}
 			refreshTimelineView();
-			buildEventPanel();
 			getTimeline()?.selectMarkers([for (m in dst) if (m != null) m]);
 		}
 		apply(from, to);
@@ -3061,14 +2708,8 @@ class Model extends FileView {
 	public function setRenderPropsEditionVisibility(visible : Bool) {
 		if (element == null)
 			return;
-		var renderPropsEditionEl = this.element.find('.render-props-edition');
-
-		if (!visible) {
-			renderPropsEditionEl.css({ display : 'none' });
-			return;
-		}
-
-		renderPropsEditionEl.css({ display : 'block' });
+		var renderPropsSection = element[0].querySelector(".render-props-edition");
+		renderPropsSection.style.display = visible ? "" : "none";
 	}
 
 	static var _ = Extension.registerExtension(Model,["hmd","fbx"],{ icon : "cube", name: "Model" });

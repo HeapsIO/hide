@@ -9,6 +9,8 @@ import hrt.ui.HuiSelect.HuiSelectOption;
 **/
 @:keep
 class Select extends WebComponent {
+	static var formAssociated = true;
+
 	@:attr public var label : Null<String>;
 
 	/**
