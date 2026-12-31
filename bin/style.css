@@ -4100,6 +4100,88 @@ hide-form {
 	}
 }
 
+.generate-lod-popup {
+	min-width: 420px;
+	min-height: 600px;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	box-sizing: border-box;
+
+	> .lod-preview {
+		flex: 1 1 0;
+		min-height: 100px;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+
+		> .lod-preview-scene {
+			flex: 1 1 0;
+			min-height: 0;
+			overflow: hidden;
+		}
+
+		> .lod-preview-bar {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+
+			> .lod-preview-toggles {
+				display: flex;
+				gap: 12px;
+
+				> label {
+					display: flex;
+					align-items: center;
+					gap: 4px;
+				}
+
+				input {
+					top: 0;
+					transform: none;
+				}
+			}
+		}
+	}
+
+	> .lods-list {
+		flex: 0 1 auto;
+		min-height: 0;
+		max-height: 40%;
+		overflow: auto;
+
+		.lod0-header {
+			margin-bottom: 2px;
+
+			fancy-button {
+				visibility: hidden;
+			}
+		}
+
+		fancy-item-header {
+			cursor: pointer;
+		}
+
+		.selected > fancy-item-header {
+			background-color: var(--theme-accent-dimmed);
+
+			&, * {
+				color: var(--theme-foreground);
+			}
+		}
+	}
+
+	> .buttons {
+		display: flex;
+		gap: 4px;
+
+		> hide-button {
+			flex: 1 1;
+			min-width: 0;
+		}
+	}
+}
+
 div.color-picker {
 	--window-padding: 8px;
 	padding: var(--window-padding);
@@ -5260,12 +5342,37 @@ div.gradient-box {
 		}
 	}
 
-	#buttons {
+	#generate-lods {
 		width: 100%;
+		margin-top: 2px;
+	}
 
-		input {
-			width: 100%;
-			margin-top: 2px;
+	.own-lods {
+		margin-top: 2px;
+		text-align: center;
+		color: var(--theme-text);
+		font-size: 11px;
+	}
+
+	.ratios-header {
+		display: flex;
+		align-items: center;
+		margin: 2px 0;
+		color: var(--theme-text);
+		font-size: 11px;
+
+		> span {
+			flex: 0 0 90px;
+			text-align: right;
+		}
+
+		#max-lod {
+			width: 48px;
+			margin: 0 auto 0 8px;
+		}
+
+		fancy-button {
+			--size: 22px;
 		}
 	}
 }
@@ -8075,6 +8182,12 @@ fancy-gallery-item {
 
 			&:hover {
 				background-color: hsl(from var(--theme-widget-flat-background) h s calc(l + 10));
+			}
+
+			&:disabled {
+				background-color: var(--theme-widget-flat-background);
+				opacity: 0.6;
+				cursor: default;
 			}
 		}
 

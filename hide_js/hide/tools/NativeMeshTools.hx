@@ -18,6 +18,11 @@ class NativeMeshTools {
 		hxd.tools.MeshTools.mikktspace = mikktspace;
 		hxd.tools.MeshTools.optimize = optimize;
 		hxd.tools.MeshTools.convexHulls = convexHulls;
+		if( prims.simplifyWithUpdate == null ) return;
+		hxd.tools.MeshTools.simplifyLod = hxd.tools.MeshTools.simplifyLodNative;
+		hxd.tools.MeshTools.remapVertices = remapVertices;
+		hxd.tools.MeshTools.simplify = simplify;
+		hxd.tools.MeshTools.optimizeVertexOrder = optimizeVertexOrder;
 	}
 
 	static inline function addr( b : haxe.io.Bytes ) {
@@ -62,6 +67,35 @@ class NativeMeshTools {
 		prims.optimize_overdraw(idx, idx, indexCount, v, vertexCount, vertexSize, 1.05);
 		vertexCount = prims.optimize_vertex_fetch(v, idx, indexCount, v, vertexCount, vertexSize);
 		return { vertexCount : vertexCount, indexCount : indexCount };
+	}
+
+	static function remapVertices( indexes : haxe.io.Bytes, indexCount : Int, vertices : haxe.io.Bytes, vertexCount : Int, vertexSize : Int, out : haxe.io.Bytes ) : Int {
+		var idx = addr(indexes);
+		var remap = haxe.io.Bytes.alloc(vertexCount << 2);
+		var uniqueVertexCount : Int = prims.generate_vertex_remap(addr(remap), idx, indexCount, addr(vertices), vertexCount, vertexSize);
+		prims.remap_index_buffer(idx, idx, indexCount, addr(remap));
+		prims.remap_vertex_buffer(addr(out), addr(vertices), vertexCount, vertexSize, addr(remap));
+		return uniqueVertexCount;
+	}
+
+	static function simplify( indexes : haxe.io.Bytes, indexCount : Int, vertices : haxe.io.Bytes, vertexCount : Int, vertexSize : Int, targetIndexCount : Int, targetError : Float, options : Int, attributesOffset : Int, weights : Array<Float>, lock : haxe.io.Bytes, resultError : haxe.io.Bytes ) : Int {
+		var idx = addr(indexes);
+		var v = addr(vertices);
+		var err = addr(resultError);
+		if( weights == null )
+			return prims.simplify(idx, idx, indexCount, v, vertexCount, vertexSize, targetIndexCount, targetError, options, err);
+		var w = haxe.io.Bytes.alloc(weights.length << 2);
+		for( i => weight in weights )
+			w.setFloat(i << 2, weight);
+		return prims.simplifyWithUpdate(idx, indexCount, v, vertexCount, vertexSize, v + attributesOffset, vertexSize, addr(w), weights.length, addr(lock), targetIndexCount, targetError, options, err);
+	}
+
+	static function optimizeVertexOrder( indexes : haxe.io.Bytes, indexCount : Int, vertices : haxe.io.Bytes, vertexCount : Int, vertexSize : Int ) : Int {
+		var idx = addr(indexes);
+		var v = addr(vertices);
+		prims.optimize_vertex_cache(idx, idx, indexCount, vertexCount);
+		prims.optimize_overdraw(idx, idx, indexCount, v, vertexCount, vertexSize, 1.05);
+		return prims.optimize_vertex_fetch(v, idx, indexCount, v, vertexCount, vertexSize);
 	}
 
 	static function convexHulls( vertices : haxe.io.Bytes, vertexCount : Int, indexes : haxe.io.Bytes, triangleCount : Int, maxConvexHulls : Int, resolution : Int ) : Array<hxd.tools.MeshTools.ConvexHullData> {

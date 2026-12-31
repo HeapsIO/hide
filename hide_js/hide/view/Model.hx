@@ -346,6 +346,7 @@ class Model extends FileView {
 	var ignoreReload : Int = 0;
 
 	var maxLod: Float = 1.0;
+	var generateLodPopup : GenerateLodPopup;
 
 	var highlightSelection : Bool = true;
 	var shader = new h3d.shader.FixedColor(0xffffff);
@@ -483,6 +484,12 @@ class Model extends FileView {
 		getTimeline()?.clear();
 	}
 
+	override function onBeforeClose() {
+		if (generateLodPopup != null && !generateLodPopup.confirmClose())
+			return false;
+		return super.onBeforeClose();
+	}
+
 	override function destroy() {
 		for (s in shapesEditor)
 			s.remove();
@@ -615,9 +622,11 @@ class Model extends FileView {
 		}
 		else if (ignoreReload > 0) {
 			onRefresh();
+			generateLodPopup?.onModelChanged();
 		} else {
 			super.onFileChanged(wasDeleted, false);
 			onRefresh();
+			generateLodPopup?.onModelChanged();
 		}
 	}
 
@@ -862,15 +871,21 @@ class Model extends FileView {
 			var lodsEl = new Element('
 				<div class="group lods" name="LODs">
 					<dt>LOD Count</dt><dd>${hmd.lodCount()}</dd>
-					<dt>Force display LOD</dt>
+					<dt>Force display</dt>
 					<dd>
 						<select id="select-lods">
 							<option value="-1">None</option>
-							${[ for(idx in 0...hmd.lodCount() + 1) '<option value="${idx}">LOD ${idx}</option>'].join("")}
+							${[ for(idx in 0...hmd.lodCount()) '<option value="${idx}">LOD ${idx}</option>'].join("")}
 						</select>
 					</dd>
 					<dt>LOD Vertexes</dt><dd id="vertexes-count">-</dd>
-					<dt>Max Lod</dt><dd><input value="100" id="max-lod"/></dd>
+					<div class="ratios-header">
+						<span>Max Lod</span>
+						<input value="100" id="max-lod"/>
+						<fancy-button class="quieter" id="copy-lods" title="Copy screen ratios"><div class="ico ico-copy"></div></fancy-button>
+						<fancy-button class="quieter" id="paste-lods" title="Paste screen ratios"><div class="ico ico-paste"></div></fancy-button>
+						<fancy-button class="quieter" id="reset-lods" title="Reset screen ratios to defaults"><div class="ico ico-undo"></div></fancy-button>
+					</div>
 					<div class="lods-line" title="Change the maximum range of lod editable in the editor">
 						<div class="line"></div>
 						<div class="cursor">
@@ -878,14 +893,27 @@ class Model extends FileView {
 							<p class="ratio">100%</p>
 						</div>
 					</div>
-					<div id="buttons">
-						<input type="button" value="Copy" id="copy-lods"/>
-						<input type="button" value="Paste" id="paste-lods"/>
-						<input type="button" value="Reset defaults" id="reset-lods"/>
+					<div>
+						<input type="button" value="Generate LODs..." id="generate-lods" title="LODs generated from LOD 0 at conversion, saved for this mesh in model.props"/>
+						<div class="own-lods" hidden>FBX already has its own LODs</div>
 					</div>
 				</div>
 			');
 			properties.add(lodsEl, null, null);
+
+			var generateLodsButton = lodsEl.find("#generate-lods");
+			if (animOnly || !GenerateLodPopup.canGenerate(state.path, mesh))
+				generateLodsButton.closest("div").hide();
+			else if (GenerateLodPopup.hasOwnLods(state.path, hmd)) {
+				generateLodsButton.prop("disabled", true);
+				lodsEl.find(".own-lods").prop("hidden", false);
+			}
+			else
+				generateLodsButton.on("click", function(_) {
+					if (generateLodPopup != null && !generateLodPopup.tryClose())
+						return;
+					generateLodPopup = new GenerateLodPopup(generateLodsButton.parent(), this, mesh.name);
+				});
 
 			function getLodRatioFromIdx(idx : Int) {
 				var lodConfig = hmd.getLodConfig();
@@ -2344,6 +2372,31 @@ class Model extends FileView {
 			Ide.inst.getPath(filePath),
 			onDone,
 			params);
+	}
+
+	function reloadConvertedModel( meshName : String, lodConfig : Array<Float> ) {
+		var selectedNames = [];
+		for (e in tree.getSelectedItems()) {
+			var o = Std.downcast(e, h3d.scene.Object);
+			if (o != null)
+				selectedNames.push(o.name);
+		}
+		if (modified)
+			save();
+		else
+			onRefresh();
+		var mesh = Std.downcast(obj.getObjectByName(meshName), h3d.scene.Mesh);
+		var hmd = mesh == null ? null : Std.downcast(mesh.primitive, h3d.prim.HMDModel);
+		if (hmd != null && lodConfig.length > 0 && haxe.Json.stringify(lodConfig) != haxe.Json.stringify(hmd.getLodConfig())) {
+			@:privateAccess hmd.lodConfig = lodConfig;
+			modified = true;
+			save();
+		}
+		var reselected = [for (name in selectedNames) obj.getObjectByName(name)].filter(o -> o != null);
+		for (i => o in reselected)
+			tree.selectItem(o, false, i == 0);
+		if (reselected.length > 0)
+			tree.onSelectionChanged(false);
 	}
 
 	function loadProps() {
