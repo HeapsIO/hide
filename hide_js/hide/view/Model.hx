@@ -1563,12 +1563,18 @@ class Model extends FileView {
 
 		var editor = new hide.comp.DynamicBonesEditor(this, joints);
 		sceneEditor.properties.add(new Element(editor.element), null, function(pname) {});
-
 	}
-
 
 	// Scene editor bindings
 	inline function get_scene() return sceneEditor.scene;
+
+	public function setSelection(elts : Array<Dynamic>) {
+		tree.clearSelection();
+		for (e in elts)
+			tree.selectItem(e, false, false);
+		tree.queueRefresh(FocusCurrent);
+		tree.onSelectionChanged(false);
+	}
 
 	public function createDynamicChain(skin : h3d.scene.Skin, anchor : String) {
 		var skinData = skin.getSkinData();

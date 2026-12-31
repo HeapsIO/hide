@@ -8022,6 +8022,13 @@ fancy-gallery-item {
 			}
 		}
 
+		.dynamic-chain hide-button {
+			box-sizing: border-box;
+			justify-content: center;
+			width: 100%;
+			margin-top: 5px;
+		}
+
 		.vector {
 			gap: 2px;
 		}
